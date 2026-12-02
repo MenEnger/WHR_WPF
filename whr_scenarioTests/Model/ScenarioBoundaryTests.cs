@@ -14,6 +14,27 @@ namespace whr_wpf.Model.Tests
             files?.Dispose();
         }
 
+        [TestMethod]
+        public void ScenarioStartAndWeeklyResultsAreRepeatableWithTheSameSeed()
+        {
+            files = new ScenarioFiles();
+            var first = ScenerioLoadUtil.LoadFile(files.DirectoryPath, null!, new Random(73));
+            var second = ScenerioLoadUtil.LoadFile(files.DirectoryPath, null!, new Random(73));
+            foreach (var game in new[] { first, second })
+            {
+                game.Difficulty = DifficultyLevelEnum.Normal;
+                game.StartMode(game.Modes.Single());
+            }
+
+            Assert.AreEqual(first.CalcEconomicIndex(), second.CalcEconomicIndex());
+            for (int i = 0; i < 8; i++)
+            {
+                CollectionAssert.AreEqual(first.NextWeek(), second.NextWeek());
+                Assert.AreEqual((first.Year, first.Month, first.Week, first.Money, first.income, first.outlay, first.CalcEconomicIndex()),
+                    (second.Year, second.Month, second.Week, second.Money, second.income, second.outlay, second.CalcEconomicIndex()));
+            }
+        }
+
         [DataTestMethod]
         [DataRow(false)]
         [DataRow(true)]

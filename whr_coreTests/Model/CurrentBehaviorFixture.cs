@@ -1,20 +1,18 @@
-using System.Reflection;
-
 namespace whr_wpf.Model.Tests
 {
     // 現状の状態変更を記録するための小さなシナリオ。原作への適合は判定しない。
     internal static class CurrentBehaviorFixture
     {
-        internal static GameInfo Game()
+        internal static GameInfo Game(Random? random = null)
         {
-            var game = UnstartedGame();
+            var game = UnstartedGame(random);
             game.StartMode(game.Modes.Single());
             return game;
         }
 
-        internal static GameInfo UnstartedGame()
+        internal static GameInfo UnstartedGame(Random? random = null)
         {
-            var game = new GameInfo
+            var game = new GameInfo(random ?? new FixedEconomyRandom())
             {
                 Difficulty = DifficultyLevelEnum.Normal, BasicYear = 1880, SteamYear = 1970,
                 TechCost = 100, LineMakeCost = 100, Rpm = 100, FarePerKm = 10,
@@ -29,11 +27,14 @@ namespace whr_wpf.Model.Tests
                 LineSettings = new List<Mode.LineDefaultSetting>(),
                 KeitoDefaultSettings = new List<Mode.KeitoDefaultSetting>()
             });
-            // 本体を変えずに乱数で決まる景気の初期位相だけ固定する。
-            // 貨物単価の乱数を含むテストでは金額の範囲と収支の整合性を確認する。
-            typeof(GameInfo).GetField("economyTrends", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .SetValue(game, new double[] { 90, 90, 90, 90 });
             return game;
+        }
+
+        private sealed class FixedEconomyRandom : Random
+        {
+            // 景気の初期位相だけ固定し、貨物単価は従来どおり範囲で検査する。
+            public override int Next(int minValue, int maxValue)
+                => (minValue, maxValue) == (0, 360) ? 90 : base.Next(minValue, maxValue);
         }
 
         internal static Station Town(string name, int population)

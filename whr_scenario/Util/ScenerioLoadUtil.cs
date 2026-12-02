@@ -24,8 +24,12 @@ namespace whr_wpf.Util
 		/// </summary>
 		/// <param name="prepareMap">地図参照先の通知。画像を使わない利用側では省略する。</param>
 		public static GameInfo LoadFile(string baseDir, Action<string> prepareMap)
+			=> LoadFile(baseDir, prepareMap, null);
+
+		/// <summary>指定した乱数源で初期化し、設定検証後・CSV解析前に地図の参照先を通知する。</summary>
+		public static GameInfo LoadFile(string baseDir, Action<string> prepareMap, Random random)
 		{
-			var gameInfo = new GameInfo();
+			var gameInfo = new GameInfo(random);
 
 			//mod読み込み
 			string modPath = Path.Combine(baseDir, "index.mod");
