@@ -23,6 +23,7 @@ namespace whr_wpf.ViewModel
 
 		private GameInfo GameInfo { get; set; }
 		private GamePage page;
+		private readonly Action<GameOverFailure> handleGameOver;
 		public ICommand KeitoDaiya { get; set; }
 		public ICommand NextWeek { get; set; }
 		public ICommand NextMonth { get; set; }
@@ -81,9 +82,15 @@ namespace whr_wpf.ViewModel
 		bool inProcessing = false;
 
 		public GamePageViewModel(GameInfo gameInfo, GamePage page)
+			: this(gameInfo, page, ShowGameOver)
+		{
+		}
+
+		public GamePageViewModel(GameInfo gameInfo, GamePage page, Action<GameOverFailure> handleGameOver)
 		{
 			this.GameInfo = gameInfo;
 			this.page = page;
+			this.handleGameOver = handleGameOver;
 
 			KeitoDaiya = new KeitoDaiyaCommand(this);
 			NextWeek = new NextWeekCommand(this);
@@ -111,9 +118,9 @@ namespace whr_wpf.ViewModel
 
 		private void DoNextWeek()
 		{
-			List<GameEvent> events = GameInfo.NextWeek();
 			try
 			{
+				List<GameEvent> events = GameInfo.NextWeek();
 				if (events.Count > 0)
 				{
 					MessageBox.Show(WeeklyEventFormatter.FormatMany(events));
@@ -121,8 +128,7 @@ namespace whr_wpf.ViewModel
 			}
 			catch (GameOverException e)
 			{
-				MessageBox.Show(GameFailureFormatter.Format(e.Failure), "ゲームオーバー", MessageBoxButton.OK, MessageBoxImage.Information);
-				ApplicationUtil.ForceExit();
+				handleGameOver(e.Failure);
 			}
 		}
 
@@ -143,9 +149,14 @@ namespace whr_wpf.ViewModel
 			}
 			catch (GameOverException e)
 			{
-				MessageBox.Show(GameFailureFormatter.Format(e.Failure), "ゲームオーバー", MessageBoxButton.OK, MessageBoxImage.Information);
-				ApplicationUtil.ForceExit();
+				handleGameOver(e.Failure);
 			}
+		}
+
+		private static void ShowGameOver(GameOverFailure failure)
+		{
+			MessageBox.Show(GameFailureFormatter.Format(failure), "ゲームオーバー", MessageBoxButton.OK, MessageBoxImage.Information);
+			ApplicationUtil.ForceExit();
 		}
 
 		//上部メニューで使うコマンド
