@@ -26,6 +26,7 @@ namespace whr_wpf.ViewModel
 		private GamePage page;
 		private readonly Action<GameOverFailure> handleGameOver;
 		public ICommand KeitoDaiya { get; set; }
+		public ICommand AdvanceWeeks { get; }
 		public ICommand NextWeek { get; set; }
 		public ICommand NextMonth { get; set; }
 		public ICommand Line { get; set; }
@@ -107,6 +108,7 @@ namespace whr_wpf.ViewModel
 			this.handleGameOver = handleGameOver;
 
 			KeitoDaiya = new KeitoDaiyaCommand(this);
+			AdvanceWeeks = new AdvanceWeeksCommand(this);
 			NextWeek = new NextWeekCommand(this);
 			NextMonth = new NextMonthCommand(this);
 			Line = new LineCommand(this);
@@ -186,6 +188,31 @@ namespace whr_wpf.ViewModel
 				var page = new DiagramInfoPage(vm.GameInfo.lastSeenKeito ?? vm.GameInfo.diagrams[0], vm.GameInfo);
 				var window = new ToolWindow(page);
 				window.ShowDialog();
+			}
+		}
+
+		class AdvanceWeeksCommand : CommandBase
+		{
+			private readonly GamePageViewModel vm;
+			public AdvanceWeeksCommand(GamePageViewModel vm) => this.vm = vm;
+			public override bool CanExecute(object parameter) => !vm.inProcessing;
+
+			public override void Execute(object parameter)
+			{
+				if (!CanExecute(parameter)) return;
+				var window = new MultiWeekAdvanceWindow(vm.GameInfo);
+				vm.inProcessing = true;
+				try
+				{
+					window.ShowDialog();
+				}
+				finally
+				{
+					vm.inProcessing = false;
+					vm.InvokeAllNotify();
+				}
+
+				if (window.Advance?.Failure is GameOverFailure failure) vm.handleGameOver(failure);
 			}
 		}
 
