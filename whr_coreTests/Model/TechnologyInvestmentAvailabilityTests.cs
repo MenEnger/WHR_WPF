@@ -158,12 +158,14 @@ namespace whr_wpf.Model.Tests
             else { game.NextWeek(); }
             Assert.AreEqual((1881, 1, 1), (game.Year, game.Month, game.Week));
             Assert.AreEqual(200L, game.AccumulatedInvest.steam);
+            Assert.AreEqual(200L, game.PaidTechnologyInvestment.steam);
             CollectionAssert.AreEqual(new[] { (1881, InvestmentAmountEnum.Nothing, 999800L) }, stopped);
             if (!annualFailure)
             {
                 game.NextWeek();
                 Assert.AreEqual(999800L, game.Money);
                 Assert.AreEqual(200L, game.AccumulatedInvest.steam);
+                Assert.AreEqual(200L, game.PaidTechnologyInvestment.steam);
                 Assert.AreEqual(1, stopped.Count);
             }
         }
@@ -207,6 +209,7 @@ namespace whr_wpf.Model.Tests
             Assert.AreEqual(InvestmentAmountEnum.Nothing, game.weeklyInvestment.diesel);
             Assert.AreEqual(1000000L, game.Money);
             Assert.AreEqual(accumulated, game.AccumulatedInvest);
+            Assert.AreEqual(default(InvestmentAmountAccumulated), game.PaidTechnologyInvestment);
             Assert.AreEqual((1880, 1, 1), (game.Year, game.Month, game.Week));
         }
 

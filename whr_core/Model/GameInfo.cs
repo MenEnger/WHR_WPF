@@ -86,6 +86,7 @@ namespace whr_wpf.Model
 		/// <param name="value"></param>
 		private void ApplyModeSetting(Mode value)
 		{
+			paidTechnologyInvestment = default;
 			Year = value.Year;
 			Money = value.Money;
 			MYear = value.MYear;
@@ -480,9 +481,14 @@ namespace whr_wpf.Model
 		public InvestmentAmount weeklyInvestment;
 
 		/// <summary>
-		/// 累計投資額
+		/// 開発判定用の累計値。シナリオの初期技術に相当する進捗を含む。
 		/// </summary>
 		public InvestmentAmountAccumulated AccumulatedInvest;
+
+		private InvestmentAmountAccumulated paidTechnologyInvestment;
+
+		/// <summary>開始後に会計へ計上した部門別の技術投資の支払累計（10万円単位）。</summary>
+		public InvestmentAmountAccumulated PaidTechnologyInvestment => paidTechnologyInvestment;
 
 		/// <summary>
 		/// 乗り継ぎ
