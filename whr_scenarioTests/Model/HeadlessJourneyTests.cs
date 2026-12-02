@@ -6,6 +6,71 @@ namespace whr_wpf.Model.Tests
     public class HeadlessJourneyTests
     {
         [TestMethod]
+        public void ScheduledOperationsReplaySharedStockAndReturnItOnSuspension()
+        {
+            using var files = new ScenarioFiles();
+            files.ReplaceProperty("money:5000", "money:10000000\nmmoney:1");
+            (int Week, Action<GameInfo> Apply)[] operations =
+            {
+                (1, game =>
+                {
+                    game.lines.Single().Construct(60, RailTypeEnum.Iron, false,
+                        RailGaugeEnum.Narrow, 1, TaihisenEnum.Every20km, game);
+                    game.DevelopVehicle("蒸気車", 40, PowerEnum.Steam, CarGaugeEnum.Narrow, SeatEnum.Semi, CarTiltEnum.None);
+                    var stock = game.CreateComposition("共用編成", new Dictionary<Car, int> { [game.vehicles.Single()] = 1 });
+                    stock.Purchase(game, 5);
+                }),
+                (1, game =>
+                {
+                    var line = game.lines.Single();
+                    var through = game.diagrams.Single();
+                    var stock = game.compositions.Single();
+                    Assert.AreSame(line, through.route.Single());
+                    Assert.AreSame(through, line.belongingKeitoDiagrams.Single());
+                    line.SettingComposition(stock, 3, DiagramType.Regular, game);
+                    through.SettingComposition(stock, 2, game);
+                    Assert.AreSame(stock, line.useComposition);
+                    Assert.AreSame(stock, through.useComposition);
+                    Assert.IsTrue(line.useCompositionNum > 0 && through.useCompositionNum > 0);
+                    Assert.AreEqual(5, stock.HeldUnits + line.useCompositionNum + through.useCompositionNum);
+                }),
+                (2, game =>
+                {
+                    Assert.AreEqual((1880, 1, 2), (game.Year, game.Month, game.Week));
+                    var line = game.lines.Single();
+                    Assert.IsTrue(line.incomeLastWeek > 0);
+                    line.ReduceOrRemoveLane(game);
+                }),
+            };
+
+            var first = ScenarioOperationRunner.Run(files.DirectoryPath, 0, DifficultyLevelEnum.Normal, new Random(73), 2, operations);
+            var second = ScenarioOperationRunner.Run(files.DirectoryPath, 0, DifficultyLevelEnum.Normal, new Random(73), 2, operations);
+
+            Assert.AreEqual(2, first.WeeklyEvents.Count);
+            Assert.AreEqual(new GoalsAchievedEvent(1920, 2300), first.WeeklyEvents[0].Single());
+            Assert.AreEqual(0, first.WeeklyEvents[1].Count);
+            Assert.AreEqual(first.WeeklyEvents.Count, second.WeeklyEvents.Count);
+            for (int i = 0; i < first.WeeklyEvents.Count; i++)
+            {
+                CollectionAssert.AreEqual(first.WeeklyEvents[i].ToArray(), second.WeeklyEvents[i].ToArray());
+            }
+
+            var line = first.Game.lines.Single();
+            var through = first.Game.diagrams.Single();
+            Assert.AreEqual((1880, 1, 3), (first.Game.Year, first.Game.Month, first.Game.Week));
+            Assert.IsTrue(line.IsSuspended);
+            Assert.AreSame(line, through.route.Single());
+            Assert.IsNull(line.useComposition);
+            Assert.IsNull(through.useComposition);
+            Assert.AreEqual((0, 0, 0, 0, 0L), (line.runningPerDay, line.useCompositionNum,
+                through.runningPerDay, through.useCompositionNum, line.incomeLastWeek));
+            Assert.AreEqual(5, first.Game.compositions.Single().HeldUnits);
+            Assert.AreEqual(
+                (first.Game.Money, line.totalBalance, first.Game.compositions.Single().HeldUnits),
+                (second.Game.Money, second.Game.lines.Single().totalBalance, second.Game.compositions.Single().HeldUnits));
+        }
+
+        [TestMethod]
         public void ScenarioEmitsTechnologyGoalAndWartimeEventsAcrossTwoYears()
         {
             using var files = new ScenarioFiles();
