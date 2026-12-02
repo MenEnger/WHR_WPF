@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Text;
 using System.Windows;
 using System.Windows.Input;
@@ -14,30 +15,41 @@ namespace whr_wpf.ViewModel.Vehicle
 	class CompositionManageViewModel : ViewModelBase
 	{
 		public CompositionManageViewModel(GameInfo gameInfo, Window window)
+			: this(gameInfo, window,
+				message => MessageBox.Show(window, message, "編成定義の削除", MessageBoxButton.YesNo,
+					MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes,
+				message => MessageBox.Show(window, message, "編成定義の削除", MessageBoxButton.OK, MessageBoxImage.Information))
+		{
+		}
+
+		public CompositionManageViewModel(GameInfo gameInfo, Window window, Func<string, bool> confirmDeletion, Action<string> showDeletionError)
 		{
 			this.gameInfo = gameInfo;
 			this.window = window;
 
-			Compositions = gameInfo.compositions;
+			Compositions = gameInfo.compositions.ToArray();
 
 			QuantUp = new UpCommand(this);
 			QuantDown = new DownCommand(this);
 			Buy = new BuyCommand(this);
 			Sale = new SaleCommand(this);
+			Delete = new DeleteCommand(this, confirmDeletion, showDeletionError);
 		}
 
 		GameInfo gameInfo;
 		private IComposition composition;
 		private int quantity;
 
-		public List<IComposition> Compositions { get; set; }
+		public IReadOnlyList<IComposition> Compositions { get; private set; }
 		public IComposition Composition
 		{
 			get => composition; set
 			{
 				composition = value;
+				OnPropertyChanged(nameof(Composition));
 				OnPropertyChanged(nameof(Description));
 				OnPropertyChanged(nameof(PriceInfo));
+				CommandManager.InvalidateRequerySuggested();
 			}
 		}
 
@@ -111,6 +123,7 @@ namespace whr_wpf.ViewModel.Vehicle
 		public ICommand QuantDown { get; set; }
 		public ICommand Buy { get; set; }
 		public ICommand Sale { get; set; }
+		public ICommand Delete { get; }
 
 
 		/// <summary>
@@ -122,7 +135,7 @@ namespace whr_wpf.ViewModel.Vehicle
 			private const int increments = 1;
 
 			public UpCommand(CompositionManageViewModel viewModel) => vm = viewModel;
-			public override bool CanExecute(object parameter) => true;
+			public override bool CanExecute(object parameter) => vm.Composition != null;
 			public override void Execute(object parameter) => vm.Quantity += increments;
 		}
 
@@ -146,7 +159,7 @@ namespace whr_wpf.ViewModel.Vehicle
 		{
 			private CompositionManageViewModel vm;
 			public BuyCommand(CompositionManageViewModel viewModel) => vm = viewModel;
-			public override bool CanExecute(object parameter) => vm.Quantity > 0;
+			public override bool CanExecute(object parameter) => vm.Composition != null && vm.Quantity > 0;
 
 			public override void Execute(object parameter)
 			{
@@ -180,6 +193,59 @@ namespace whr_wpf.ViewModel.Vehicle
 			}
 
 			private void Sale() => vm.Composition.Sale(vm.gameInfo, vm.Quantity);
+		}
+
+		private sealed class DeleteCommand : CommandBase
+		{
+			private readonly CompositionManageViewModel vm;
+			private readonly Func<string, bool> confirm;
+			private readonly Action<string> showError;
+
+			public DeleteCommand(CompositionManageViewModel vm, Func<string, bool> confirm, Action<string> showError)
+			{
+				this.vm = vm;
+				this.confirm = confirm;
+				this.showError = showError;
+			}
+
+			public override bool CanExecute(object parameter) => vm.Composition != null;
+
+			public override void Execute(object parameter)
+			{
+				var selected = vm.Composition;
+				if (selected == null) return;
+				var check = vm.gameInfo.CheckCompositionDeletion(selected, out var quote);
+				if (check != CompositionDeletionStatus.Allowed)
+				{
+					showError(DescribeRejection(check));
+					return;
+				}
+
+				string confirmation = quote.Quantity > 0
+					? $"「{selected.Name}」の余剰{quote.Quantity}編成を合計{quote.Proceeds * 10m:N0}万円で売却し、編成定義を削除しますか？"
+					: $"「{selected.Name}」の編成定義を削除しますか？";
+				if (!confirm(confirmation)) return;
+
+				var result = vm.gameInfo.SellAndDeleteComposition(selected, quote);
+				if (result != CompositionDeletionStatus.Allowed)
+				{
+					showError(DescribeRejection(result));
+					return;
+				}
+
+				vm.Composition = null;
+				vm.Quantity = 0;
+				vm.Compositions = vm.gameInfo.compositions.ToArray();
+				vm.OnPropertyChanged(nameof(Compositions));
+			}
+
+			private static string DescribeRejection(CompositionDeletionStatus status) => status switch
+			{
+				CompositionDeletionStatus.InUse => "路線または系統に設定されている編成は削除できません。",
+				CompositionDeletionStatus.QuoteChanged => "余剰編成数か売却額が変わりました。もう一度確認してください。",
+				CompositionDeletionStatus.InvalidSale => "余剰編成数、売却額、または売却後の所持金が有効範囲外です。",
+				_ => "この編成の登録状態では削除できません。",
+			};
 		}
 	}
 }

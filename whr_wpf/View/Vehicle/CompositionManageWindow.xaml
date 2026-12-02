@@ -9,7 +9,7 @@
     <Grid>
         <StackPanel>
             <Label Content="編成" Foreground="White" FontSize="14"/>
-            <ComboBox ItemsSource="{Binding Compositions}" SelectedItem="{Binding Composition}" DisplayMemberPath="Name"/>
+            <ComboBox x:Name="CompositionList" ItemsSource="{Binding Compositions}" SelectedItem="{Binding Composition}" DisplayMemberPath="Name"/>
             <Border Height="10" />
             <TextBlock Text="{Binding Description}" Foreground="White"/>
 
@@ -21,6 +21,7 @@
             </StackPanel>
             <Button Content="買う" Command="{Binding Buy}"/>
             <Button Content="売る" Command="{Binding Sale}"/>
+            <Button x:Name="DeleteCompositionButton" Content="編成定義を削除" Command="{Binding Delete}" Margin="0,8,0,0"/>
             <Border Height="20" />
             <TextBlock Text="{Binding PriceInfo}" Foreground="White"/>
         </StackPanel>
