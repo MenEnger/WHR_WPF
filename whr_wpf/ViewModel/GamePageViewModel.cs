@@ -40,6 +40,18 @@ namespace whr_wpf.ViewModel
 		public ObservableCollection<Line> Lines { get; set; }
 		public ObservableCollection<Station> Stations { get; set; }
 
+		private bool showStationNames = true;
+		public bool ShowStationNames
+		{
+			get => showStationNames;
+			set
+			{
+				if (showStationNames == value) return;
+				showStationNames = value;
+				OnPropertyChanged(nameof(ShowStationNames));
+			}
+		}
+
 		public HorizontalAlignment InfoPosiX
 			=> GameInfo.InfoPosi == InfoPosiEnum.TopLeft || GameInfo.InfoPosi == InfoPosiEnum.BottomLeft ? HorizontalAlignment.Left : HorizontalAlignment.Right;
 		public VerticalAlignment InfoPosiY
