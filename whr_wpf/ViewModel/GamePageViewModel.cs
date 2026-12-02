@@ -182,9 +182,10 @@ namespace whr_wpf.ViewModel
 		{
 			GamePageViewModel vm;
 			public KeitoDaiyaCommand(GamePageViewModel vm) => this.vm = vm;
-			public override bool CanExecute(object parameter) => true;
+			public override bool CanExecute(object parameter) => !vm.inProcessing && vm.GameInfo.diagrams.Count > 0;
 			public override void Execute(object parameter)
 			{
+				if (!CanExecute(parameter)) return;
 				var page = new DiagramInfoPage(vm.GameInfo.lastSeenKeito ?? vm.GameInfo.diagrams[0], vm.GameInfo);
 				var window = new ToolWindow(page);
 				window.ShowDialog();
@@ -252,9 +253,10 @@ namespace whr_wpf.ViewModel
 		{
 			GamePageViewModel viewModel;
 			public LineCommand(GamePageViewModel vm) => this.viewModel = vm;
-			public override bool CanExecute(object parameter) => true;
+			public override bool CanExecute(object parameter) => !viewModel.inProcessing && viewModel.GameInfo.lines.Count > 0;
 			public override void Execute(object parameter)
 			{
+				if (!CanExecute(parameter)) return;
 				var page = new LineInfoPage(viewModel.GameInfo.lastSeenLine ?? viewModel.GameInfo.lines[0], viewModel.GameInfo);
 				var window = new ToolWindow(page);
 				window.ShowDialog();
