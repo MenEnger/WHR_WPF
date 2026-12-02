@@ -19,8 +19,19 @@ namespace whr_wpf.Model
 		}
 		public event PropertyChangedEventHandler PropertyChanged;
 
-		public GameInfo()
+		public GameInfo() : this(null)
 		{
+		}
+
+		/// <summary>指定した乱数源で景気の初期位相と週次の貨物単価を決める。nullなら通常の抽選を行う。</summary>
+		public GameInfo(Random random)
+		{
+			this.random = random;
+			economyTrends = new double[4];
+			for (int i = 0; i < economyTrends.Length; i++)
+			{
+				economyTrends[i] = NextRandom(0, 360);
+			}
 		}
 
 		/// <summary>
@@ -478,12 +489,15 @@ namespace whr_wpf.Model
 		/// </summary>
 		public List<Longway> longwayList;
 
-		private static Random Rnd() => new Random();
+		[NonSerialized]
+		private readonly Random random;
+
+		private int NextRandom(int min, int max) => (random ?? new Random()).Next(min, max);
 
 		/// <summary>
 		/// 経済動向
 		/// </summary>
-		double[] economyTrends = { Rnd().Next(0, 360), Rnd().Next(0, 360), Rnd().Next(0, 360), Rnd().Next(0, 360) };
+		private readonly double[] economyTrends;
 
 
 		/// <summary>

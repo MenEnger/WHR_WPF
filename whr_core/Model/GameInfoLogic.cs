@@ -235,7 +235,7 @@ namespace whr_wpf.Model
 			ApplyWeeklyPassengerAdjustments();
 			AccumulateWeeklyFreight();
 			UpdateWeeklyPassengerIncome();
-			int kamotsuTanka = new Random().Next(35, 46);
+			int kamotsuTanka = NextRandom(35, 46);
 			AdjustWeeklyTransportCapacity();
 			SettleWeeklyRailwayAccounts(kamotsuTanka);
 			ApplyWeeklySubsidy();
