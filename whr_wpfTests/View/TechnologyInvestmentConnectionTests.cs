@@ -114,6 +114,36 @@ namespace whr_wpf.View.Tests
             return ((Grid)panel.Children[1]).Children.OfType<ComboBox>().OrderBy(Grid.GetRow).ToArray();
         }
 
+        [TestMethod]
+        public void ActualWindowShowsOnlyPaidInvestmentFromThisGame()
+        {
+            OnStaThread(() =>
+            {
+                var game = Game();
+                Assert.IsTrue(game.AccumulatedInvest.steam > 0 && game.AccumulatedInvest.linearMotor < 0);
+                var window = new TechnologyDevelopWindow(game);
+                try
+                {
+                    PumpBindings(window);
+                    var grid = (Grid)InvestmentCombos(window)[0].Parent;
+                    var column = grid.Children.OfType<Label>().Where(label => Grid.GetColumn(label) == 2)
+                        .OrderBy(Grid.GetRow).ToArray();
+                    Assert.AreEqual("累計支払額", column[0].Content);
+                    CollectionAssert.AreEqual(new[] { "0円", "0円", "0円", "0円", "0円" },
+                        column.Skip(1).Select(label => (string)label.Content).ToArray());
+
+                    game.SetSteamInvestment(InvestmentAmountEnum.MN2000);
+                    PumpBindings(window);
+                    Assert.AreEqual("0円", column[1].Content);
+                    game.NextWeek();
+                    PumpBindings(window);
+                    Assert.AreEqual("2000万円", column[1].Content);
+                    Assert.AreEqual("0円", column[4].Content);
+                }
+                finally { window.Close(); }
+            });
+        }
+
         private static void PumpBindings(TechnologyDevelopWindow window)
             => window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
 

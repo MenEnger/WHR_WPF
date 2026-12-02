@@ -365,28 +365,21 @@ namespace whr_wpf.Model
 		/// </summary>
 		private void ChargeWeeklyTechnologyInvestments()
 		{
-			//技術開発
-			int steamAmount = (int)weeklyInvestment.steam;
-			AddMoney(-steamAmount);
-			AccumulatedInvest.steam += steamAmount;
+			ChargeTechnologyInvestment((int)weeklyInvestment.steam, ref AccumulatedInvest.steam, ref paidTechnologyInvestment.steam);
+			ChargeTechnologyInvestment((int)weeklyInvestment.electricMotor, ref AccumulatedInvest.electricMotor, ref paidTechnologyInvestment.electricMotor);
+			ChargeTechnologyInvestment((int)weeklyInvestment.diesel, ref AccumulatedInvest.diesel, ref paidTechnologyInvestment.diesel);
+			ChargeTechnologyInvestment((int)weeklyInvestment.linearMotor, ref AccumulatedInvest.linearMotor, ref paidTechnologyInvestment.linearMotor);
+			ChargeTechnologyInvestment((int)weeklyInvestment.newPlan, ref AccumulatedInvest.newPlan, ref paidTechnologyInvestment.newPlan);
 
-			int electAmount = (int)weeklyInvestment.electricMotor;
-			AddMoney(-electAmount);
-			AccumulatedInvest.electricMotor += electAmount;
-
-			int dieselAmount = (int)weeklyInvestment.diesel;
-			AddMoney(-dieselAmount);
-			AccumulatedInvest.diesel += dieselAmount;
-
-			int linearAmount = (int)weeklyInvestment.linearMotor;
-			AddMoney(-linearAmount);
-			AccumulatedInvest.linearMotor += linearAmount;
-
-			int newPlanAmount = (int)weeklyInvestment.newPlan;
-			AddMoney(-newPlanAmount);
-			AccumulatedInvest.newPlan += newPlanAmount;
-
+			// 進捗と支払額は、既存の週次投資通知でまとめて読み直す。
 			OnPropertyChanged(nameof(AccumulatedInvest));
+		}
+
+		private void ChargeTechnologyInvestment(int amount, ref long progress, ref long paid)
+		{
+			AddMoney(-amount);
+			progress += amount;
+			if (amount > 0) paid += amount;
 		}
 
 		/// <summary>

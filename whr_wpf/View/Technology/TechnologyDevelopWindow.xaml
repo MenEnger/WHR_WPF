@@ -29,7 +29,8 @@
                 
                 <Label Content="部門" Foreground="White" Grid.Row="0" Grid.Column="0" HorizontalAlignment="Center"/>
                 <Label Content="週次投資額" Foreground="White" Grid.Row="0" Grid.Column="1" HorizontalAlignment="Center"/>
-                <Label Content="累計投資額" Foreground="White" Grid.Row="0" Grid.Column="2" HorizontalAlignment="Center"/>
+                <Label Content="累計支払額" ToolTip="ゲーム開始後に実際に支払った投資額" Foreground="White"
+                       Grid.Row="0" Grid.Column="2" HorizontalAlignment="Center"/>
                 <Border BorderBrush="Azure" BorderThickness="0 0 0 1" Grid.Column="0" Grid.Row="0" Grid.ColumnSpan="3" />
 
                 <Label Content="蒸気機関" Foreground="White" Grid.Row="1" Grid.Column="0"/>

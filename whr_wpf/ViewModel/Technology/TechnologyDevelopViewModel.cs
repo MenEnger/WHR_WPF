@@ -91,7 +91,7 @@ namespace whr_wpf.ViewModel.Technology
 		/// <summary>
 		/// 蒸気機関累計投資額
 		/// </summary>
-		public string SteamAccumuInvestment => MoneyDisplayFormatter.Format(gameInfo.AccumulatedInvest.steam);
+		public string SteamAccumuInvestment => MoneyDisplayFormatter.Format(gameInfo.PaidTechnologyInvestment.steam);
 
 
 		/// <summary>
@@ -113,7 +113,7 @@ namespace whr_wpf.ViewModel.Technology
 		/// <summary>
 		/// 電気モーター累計投資額
 		/// </summary>
-		public string ElectricAccumuInvestment => MoneyDisplayFormatter.Format(gameInfo.AccumulatedInvest.electricMotor);
+		public string ElectricAccumuInvestment => MoneyDisplayFormatter.Format(gameInfo.PaidTechnologyInvestment.electricMotor);
 
 
 		/// <summary>
@@ -135,7 +135,7 @@ namespace whr_wpf.ViewModel.Technology
 		/// <summary>
 		/// ディーゼル累計投資額
 		/// </summary>
-		public string DieselAccumuInvestment => MoneyDisplayFormatter.Format(gameInfo.AccumulatedInvest.diesel);
+		public string DieselAccumuInvestment => MoneyDisplayFormatter.Format(gameInfo.PaidTechnologyInvestment.diesel);
 
 
 		/// <summary>
@@ -157,7 +157,7 @@ namespace whr_wpf.ViewModel.Technology
 		/// <summary>
 		/// リニアモーター累計投資額
 		/// </summary>
-		public string LinearAccumuInvestment => MoneyDisplayFormatter.Format(gameInfo.AccumulatedInvest.linearMotor);
+		public string LinearAccumuInvestment => MoneyDisplayFormatter.Format(gameInfo.PaidTechnologyInvestment.linearMotor);
 
 
 		/// <summary>
@@ -179,7 +179,7 @@ namespace whr_wpf.ViewModel.Technology
 		/// <summary>
 		/// 新企画累計投資額
 		/// </summary>
-		public string NewPlanAccumuInvestment => MoneyDisplayFormatter.Format(gameInfo.AccumulatedInvest.newPlan);
+		public string NewPlanAccumuInvestment => MoneyDisplayFormatter.Format(gameInfo.PaidTechnologyInvestment.newPlan);
 
 		/// <summary>
 		/// 閉じるコマンド
