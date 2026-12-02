@@ -9,6 +9,7 @@ using whr_wpf.Model;
 using whr_wpf.Util;
 using whr_wpf.View;
 using whr_wpf.View.Info;
+using whr_wpf.View.Line;
 using whr_wpf.View.Technology;
 using whr_wpf.View.Vehicle;
 
@@ -30,6 +31,7 @@ namespace whr_wpf.ViewModel
 		public ICommand Line { get; set; }
 		public ICommand TechDevelop { get; set; }
 		public ICommand Vehicle { get; set; }
+		public ICommand LineFinancialOverview { get; }
 		public ICommand InfoDiag { get; set; }
 		public ICommand Save { get; set; }
 		public ICommand Exit { get; set; }
@@ -110,6 +112,7 @@ namespace whr_wpf.ViewModel
 			Line = new LineCommand(this);
 			TechDevelop = new TechDevCommand(this);
 			Vehicle = new VehicleCommand(this);
+			LineFinancialOverview = new LineFinancialOverviewCommand(this);
 			InfoDiag = new InfoDiagCommand(this);
 			Save = new SaveCommand(this);
 			Exit = new ExitCommand(this);
@@ -257,6 +260,18 @@ namespace whr_wpf.ViewModel
 			public InfoDiagCommand(GamePageViewModel vm) => this.vm = vm;
 			public override bool CanExecute(object parameter) => !vm.inProcessing;
 			public override void Execute(object parameter) => new InfoWindow(vm.GameInfo).ShowDialog();
+		}
+
+		class LineFinancialOverviewCommand : CommandBase
+		{
+			private readonly GamePageViewModel vm;
+			public LineFinancialOverviewCommand(GamePageViewModel vm) => this.vm = vm;
+			public override bool CanExecute(object parameter) => !vm.inProcessing;
+			public override void Execute(object parameter)
+			{
+				var window = new LineFinancialOverviewWindow(vm.GameInfo.lines, line => vm.LineInfo.Execute(line));
+				window.ShowDialog();
+			}
 		}
 
 		class SaveCommand : CommandBase

@@ -35,7 +35,7 @@
                     <Button Content="自動ダイヤ設定"  IsEnabled="False" ToolTip="未実装です"/>
                     <Button Content="技術開発" Command="{Binding TechDevelop}"/>
                     <Button Content="車両" Command="{Binding Vehicle}"/>
-                    <Button Content="収支情報"  IsEnabled="False" ToolTip="未実装です"/>
+                    <Button Content="収支情報" Command="{Binding LineFinancialOverview}"/>
                     <Button Content="情報表示" Command="{Binding InfoDiag}"/>
                     <ToggleButton x:Name="StationNameToggle" Content="駅名表示" IsChecked="{Binding ShowStationNames, Mode=TwoWay}"/>
                     <Button Content="前のマップ"  IsEnabled="False" ToolTip="未実装です"/>

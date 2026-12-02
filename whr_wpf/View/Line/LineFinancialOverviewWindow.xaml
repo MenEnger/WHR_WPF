@@ -1,0 +1,32 @@
+<Window x:Class="whr_wpf.View.Line.LineFinancialOverviewWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="路線別収支" Width="1050" Height="450" MinWidth="480" MinHeight="240"
+        WindowStartupLocation="CenterScreen">
+    <DockPanel Margin="12">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+            <TextBlock Text="収支率は収入 ÷ 支出。— は算出不可。" VerticalAlignment="Center" Margin="0,0,16,0"/>
+            <Button Content="閉じる" IsCancel="True" Padding="12,4"/>
+        </StackPanel>
+        <DataGrid x:Name="Routes" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                  HeadersVisibility="Column" EnableRowVirtualization="True">
+            <DataGrid.Columns>
+                <DataGridTemplateColumn Header="路線" SortMemberPath="Caption" Width="*" MinWidth="160">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Button x:Name="LineDetailsButton" Content="{Binding Caption}" Click="OpenLine_Click" Padding="6,2" HorizontalAlignment="Left"/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="状態" Binding="{Binding Status}"/>
+                <DataGridTextColumn Header="前週収支（万円）" Binding="{Binding WeeklyBalance, StringFormat=N0}"/>
+                <DataGridTextColumn Header="前週収支（万円/km）" Binding="{Binding WeeklyBalancePerKilometer, StringFormat=N1, TargetNullValue=—}"/>
+                <DataGridTextColumn Header="前週収支率（%）" Binding="{Binding WeeklyIncomeToExpense, StringFormat=N1, TargetNullValue=—}"/>
+                <DataGridTextColumn Header="前週乗車数（人）" Binding="{Binding WeeklyPassengers, StringFormat=N0}"/>
+                <DataGridTextColumn Header="乗車率（%）" Binding="{Binding Occupancy, StringFormat=N0}"/>
+                <DataGridTextColumn Header="累計収支（万円）" Binding="{Binding TotalBalance, StringFormat=N0}"/>
+                <DataGridTextColumn Header="累計収支（万円/km）" Binding="{Binding TotalBalancePerKilometer, StringFormat=N1, TargetNullValue=—}"/>
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</Window>
