@@ -1,7 +1,11 @@
 using System.IO;
+using System.Reflection;
 using System.Runtime.ExceptionServices;
+using System.Text;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
 using whr_wpf.Util;
 using whr_wpf.View;
 
@@ -10,6 +14,119 @@ namespace whr_wpf.Model.Tests
     [TestClass]
     public class ScenarioPresentationTests
     {
+        [DataTestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void ScenarioButtonPassesBothModesFromTheSelectedFolder(bool shiftJis)
+        {
+            OnStaThread(() =>
+            {
+                using var files = new ScenarioFiles(shiftJis);
+                var encoding = shiftJis ? Encoding.GetEncoding(932) : new UTF8Encoding(false);
+                File.AppendAllText(Path.Combine(files.DirectoryPath, "index.mod"),
+                    "\n#mode:二番目\nyear:1900\nmoney:6000\nmessage:説明\nmyear:1950\n#end\n", encoding);
+                var errors = new List<Exception>();
+                var menu = CreateScenarioMenu(() => files.DirectoryPath, errors);
+                var frame = NavigateToMenu(menu);
+                Click(frame, menu, "Scenario");
+
+                var difficulty = frame.Content as DifficultyLevelSelectPage;
+                Assert.IsNotNull(difficulty);
+                File.Delete(Path.Combine(files.DirectoryPath, "map.bmp"));
+                Click(frame, difficulty, "Medium");
+                var modes = frame.Content as ModeSelectPage;
+                Assert.IsNotNull(modes);
+                modes.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+                var first = (Button)modes.FindName("mode0");
+                var second = (Button)modes.FindName("mode1");
+                Assert.IsTrue(first.IsEnabled && second.IsEnabled);
+                Assert.AreEqual("検証", first.Content);
+                Assert.AreEqual("二番目", second.Content);
+                Assert.AreEqual(0, errors.Count);
+            });
+        }
+
+        [TestMethod]
+        public void CancellingScenarioSelectionKeepsTheMenuOpen()
+        {
+            OnStaThread(() =>
+            {
+                var errors = new List<Exception>();
+                var menu = CreateScenarioMenu(() => null, errors);
+                var frame = NavigateToMenu(menu);
+                Click(frame, menu, "Scenario");
+
+                Assert.AreSame(menu, frame.Content);
+                Assert.AreEqual(0, errors.Count);
+                StringAssert.Contains(((TextBlock)menu.FindName("ScenarioStatus")).Text, "キャンセル");
+            });
+        }
+
+        [DataTestMethod]
+        [DataRow("missing")]
+        [DataRow("version")]
+        [DataRow("mode")]
+        public void InvalidSelectedFolderReportsTheFailureAndAllowsRetry(string invalidInput)
+        {
+            OnStaThread(() =>
+            {
+                using var invalid = new ScenarioFiles();
+                using var valid = new ScenarioFiles();
+                var indexPath = Path.Combine(invalid.DirectoryPath, "index.mod");
+                if (invalidInput == "version") { invalid.ReplaceProperty("version:3", "version:0"); }
+                else if (invalidInput == "mode")
+                {
+                    var lines = File.ReadAllLines(indexPath);
+                    File.WriteAllLines(indexPath, lines.TakeWhile(line => !line.StartsWith("#mode:", StringComparison.Ordinal)));
+                }
+                else { File.Delete(indexPath); }
+                var errors = new List<Exception>();
+                var selections = new Queue<string?>(new[] { invalid.DirectoryPath, valid.DirectoryPath });
+                var menu = CreateScenarioMenu(selections.Dequeue, errors);
+                var frame = NavigateToMenu(menu);
+                Click(frame, menu, "Scenario");
+
+                Assert.AreSame(menu, frame.Content);
+                if (invalidInput == "version")
+                {
+                    Assert.AreEqual(ScenarioValidationError.InvalidVersion, ((ScenarioValidationException)errors.Single()).Error);
+                }
+                else
+                {
+                    var error = (ScenarioReadException)errors.Single();
+                    var expected = invalidInput == "mode"
+                        ? (ScenarioReadStage.Modes, ScenarioReadError.MissingValue, "#mode")
+                        : (ScenarioReadStage.Settings, ScenarioReadError.FileNotFound, (string?)null);
+                    Assert.AreEqual(expected, (error.Stage, error.Error, error.PropertyName));
+                    Assert.AreEqual(indexPath, error.FilePath);
+                }
+                Click(frame, menu, "Scenario");
+                Assert.IsInstanceOfType<DifficultyLevelSelectPage>(frame.Content);
+                Assert.AreEqual(1, errors.Count);
+            });
+        }
+
+        private static MainMenuPage CreateScenarioMenu(Func<string?> chooseFolder, List<Exception> errors)
+            => (MainMenuPage)Activator.CreateInstance(typeof(MainMenuPage), BindingFlags.Instance | BindingFlags.NonPublic,
+                null, new object[] { chooseFolder, (Action<Exception>)errors.Add }, null)!;
+
+        private static Frame NavigateToMenu(MainMenuPage menu)
+        {
+            var frame = new Frame();
+            Assert.IsTrue(frame.Navigate(menu));
+            frame.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            Assert.AreSame(menu, frame.Content);
+            return frame;
+        }
+
+        private static void Click(Frame frame, Page page, string name)
+        {
+            var button = (Button)page.FindName(name);
+            Assert.IsTrue(button.IsEnabled);
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            frame.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        }
+
         [TestMethod]
         public void ModeSelectionReloadCannotOfferAnotherStartForTheSameGame()
         {

@@ -3,6 +3,7 @@ using System.Reflection;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using Microsoft.Win32;
 using whr_wpf.Model;
 using whr_wpf.Util;
 using whr_wpf.View;
@@ -14,9 +15,18 @@ namespace whr_wpf
 	/// </summary>
 	public partial class MainMenuPage : Page
 	{
-		public MainMenuPage()
+		private readonly Func<string> chooseScenarioFolder;
+		private readonly Action<Exception> reportScenarioReadError;
+
+		public MainMenuPage() : this(null, ShowScenarioReadError)
+		{
+		}
+
+		internal MainMenuPage(Func<string> chooseScenarioFolder, Action<Exception> reportScenarioReadError)
 		{
 			InitializeComponent();
+			this.chooseScenarioFolder = chooseScenarioFolder ?? ChooseScenarioFolder;
+			this.reportScenarioReadError = reportScenarioReadError;
 
 			Loaded += MainMenuPage_Loaded;
 		}
@@ -47,35 +57,76 @@ namespace whr_wpf
 
 		private void NewStart_Click(object sender, RoutedEventArgs e)
 		{
+			ScenarioStatus.Text = string.Empty;
+			StartScenario(Path.Combine(AppContext.BaseDirectory, "jnr"), exitOnValidationError: true);
+		}
+
+		private void Scenario_Click(object sender, RoutedEventArgs e)
+		{
+			ScenarioStatus.Text = string.Empty;
+			string directory = chooseScenarioFolder();
+			if (directory == null)
+			{
+				ScenarioStatus.Text = "シナリオの選択をキャンセルしました。";
+				return;
+			}
+
+			StartScenario(directory, exitOnValidationError: false);
+		}
+
+		private string ChooseScenarioFolder()
+		{
+			var dialog = new OpenFolderDialog
+			{
+				Title = "index.mod があるシナリオフォルダーを選択",
+				Multiselect = false,
+				AddToRecent = false
+			};
+			var owner = Window.GetWindow(this);
+			var result = owner == null ? dialog.ShowDialog() : dialog.ShowDialog(owner);
+			return result == true ? dialog.FolderName : null;
+		}
+
+		private void StartScenario(string directory, bool exitOnValidationError)
+		{
 			ScenarioPresentation presentation;
 			try
 			{
 				// 設定検証・地図確保・CSV解析を従来の順序で実行する。
-				presentation = ScenarioPresentation.LoadScenario(Path.Combine(AppContext.BaseDirectory, "jnr"));
-			}
-			catch (ScenarioValidationException ex)
-			{
-				MessageBox.Show(ScenarioPresentation.FormatValidationError(ex));
-				// 不正な版・基準年で終了する従来のUI方針は表示側で維持する。
-				ApplicationUtil.ForceExit();
-				return;
-			}
-			catch (ScenarioReadException ex)
-			{
-				var logPath = ScenarioReadDiagnostics.TryWrite(ex);
-				MessageBox.Show(ScenarioPresentation.WithDiagnosticLog(ScenarioPresentation.FormatReadError(ex), logPath), "シナリオ読み込みエラー", MessageBoxButton.OK, MessageBoxImage.Error);
-				return;
+				presentation = ScenarioPresentation.LoadScenario(directory);
+				if (!exitOnValidationError && presentation.GameInfo.Modes.Count == 0)
+				{
+					throw new ScenarioReadException(ScenarioReadError.MissingValue, ScenarioReadStage.Modes,
+						Path.Combine(directory, "index.mod"), propertyName: "#mode");
+				}
 			}
 			catch (Exception ex)
 			{
-				var logPath = ScenarioReadDiagnostics.TryWrite(ex);
-				MessageBox.Show(ScenarioPresentation.WithDiagnosticLog(ScenarioPresentation.FormatUnexpectedReadError(), logPath), "シナリオ読み込みエラー", MessageBoxButton.OK, MessageBoxImage.Error);
+				reportScenarioReadError(ex);
+				// 既定シナリオの版・基準年が不正な場合だけ従来どおり終了する。
+				if (exitOnValidationError && ex is ScenarioValidationException) { ApplicationUtil.ForceExit(); }
 				return;
 			}
 
 			// Pageインスタンスを渡して遷移
 			var page = new DifficultyLevelSelectPage(presentation);
 			NavigationService.Navigate(page);
+		}
+
+		private static void ShowScenarioReadError(Exception error)
+		{
+			if (error is ScenarioValidationException validation)
+			{
+				MessageBox.Show(ScenarioPresentation.FormatValidationError(validation));
+				return;
+			}
+
+			var logPath = ScenarioReadDiagnostics.TryWrite(error);
+			var message = error is ScenarioReadException readError
+				? ScenarioPresentation.FormatReadError(readError)
+				: ScenarioPresentation.FormatUnexpectedReadError();
+			MessageBox.Show(ScenarioPresentation.WithDiagnosticLog(message, logPath),
+				"シナリオ読み込みエラー", MessageBoxButton.OK, MessageBoxImage.Error);
 		}
 
 		private void ContinueStart_Click(object sender, RoutedEventArgs e)
