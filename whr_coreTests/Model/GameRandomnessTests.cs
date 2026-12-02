@@ -52,6 +52,29 @@ namespace whr_wpf.Model.Tests
             Assert.AreEqual(9L, (high.Game.Money - high.MoneyBefore) - (low.Game.Money - low.MoneyBefore));
         }
 
+        [TestMethod]
+        public void InvalidOrExternallyInjectedStateCannotBeRestored()
+        {
+            var game = new GameInfo();
+            var original = game.CaptureRandomState();
+            Assert.AreEqual(1, original.Version);
+            Assert.IsTrue(original.FortyMonthPhase is >= 0 and < 360 && original.SixtyYearPhase is >= 0 and < 360);
+
+            Assert.ThrowsException<ArgumentException>(() => game.RestoreRandomState(original with { Version = 2, GeneratorState = 0 }));
+            Assert.AreEqual(original, game.CaptureRandomState());
+            Assert.ThrowsException<ArgumentException>(() => game.RestoreRandomState(original with
+            {
+                GeneratorState = original.GeneratorState ^ 1UL,
+                FortyMonthPhase = original.FortyMonthPhase + 1,
+                TwentyYearPhase = double.NaN,
+            }));
+            Assert.AreEqual(original, game.CaptureRandomState());
+
+            var injected = new GameInfo(new ScriptedRandom([90, 90, 90, 90]));
+            Assert.ThrowsException<NotSupportedException>(() => injected.CaptureRandomState());
+            Assert.ThrowsException<NotSupportedException>(() => injected.RestoreRandomState(original));
+        }
+
         private sealed class ScriptedRandom(IEnumerable<int> values) : Random
         {
             private readonly Queue<int> values = new(values);

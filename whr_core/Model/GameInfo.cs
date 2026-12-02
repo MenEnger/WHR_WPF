@@ -27,6 +27,8 @@ namespace whr_wpf.Model
 		public GameInfo(Random random)
 		{
 			this.random = random;
+			if (random == null)
+				generatorState = unchecked((ulong)Random.Shared.NextInt64(long.MinValue, long.MaxValue));
 			economyTrends = new double[4];
 			for (int i = 0; i < economyTrends.Length; i++)
 			{
@@ -497,8 +499,6 @@ namespace whr_wpf.Model
 
 		[NonSerialized]
 		private readonly Random random;
-
-		private int NextRandom(int min, int max) => (random ?? new Random()).Next(min, max);
 
 		/// <summary>
 		/// 経済動向
