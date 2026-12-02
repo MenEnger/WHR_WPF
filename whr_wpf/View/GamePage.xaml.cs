@@ -43,6 +43,29 @@ namespace whr_wpf
 			});
 		}
 
+		private void MapContextMenu_Opening(object sender, ContextMenuEventArgs e)
+		{
+			// キーボードから開く場合はマップ共通の項目だけを表示する。
+			var target = e.CursorLeft == -1 ? null : FindMapTarget(e.OriginalSource as DependencyObject);
+			MapLineInfo.CommandParameter = target as Model.Line;
+			MapTownInfo.CommandParameter = target as Station;
+			MapLineInfo.Visibility = target is Model.Line ? Visibility.Visible : Visibility.Collapsed;
+			MapTownInfo.Visibility = target is Station ? Visibility.Visible : Visibility.Collapsed;
+			MapTargetSeparator.Visibility = target != null ? Visibility.Visible : Visibility.Collapsed;
+		}
+
+		private object FindMapTarget(DependencyObject source)
+		{
+			for (var element = source; element != null && element != DispGrid;)
+			{
+				// 駅名の文字の DataContext は表示文字列の場合があるため、親もたどる。
+				if (element is FrameworkElement { DataContext: Station or Model.Line } target)
+					return target.DataContext;
+				element = element is Visual ? VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element);
+			}
+			return null;
+		}
+
 		//ゲーム画面の描画
 		public void DrawMap()
 		{
@@ -77,6 +100,7 @@ namespace whr_wpf
 			foreach (Station station in info.stations)
 			{
 				var ellipse = new Ellipse();
+				ellipse.DataContext = station;
 				ellipse.Width = (int)station.Size / 4 * 1.5;
 				ellipse.Height = (int)station.Size / 4 * 1.5;
 				ellipse.Margin = new Thickness(station.X, station.Y, 0, 0);
