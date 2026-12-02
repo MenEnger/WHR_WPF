@@ -6,6 +6,58 @@ namespace whr_wpf.Model.Tests
     public class HeadlessJourneyTests
     {
         [TestMethod]
+        public void ScenarioEmitsTechnologyGoalAndWartimeEventsAcrossTwoYears()
+        {
+            using var files = new ScenarioFiles();
+            files.ReplaceProperty("steamyear:0", "steamyear:1881");
+            files.ReplaceProperty("#mode:検証", "warmode:1881,1882,120\n#mode:検証");
+            files.ReplaceProperty("myear:1920", "myear:1880\nmtec:1,45");
+            var game = ScenerioLoadUtil.LoadFile(files.DirectoryPath, null!, new Random(73));
+            game.Difficulty = DifficultyLevelEnum.Normal;
+            var mode = game.Modes.Single();
+            game.StartMode(mode);
+
+            // 最初の週に蒸気を45まで開発して目標を達成し、元の期限を越えて遊べる。
+            long initialMoney = game.Money;
+            game.SetSteamInvestment(InvestmentAmountEnum.OK5);
+            CollectionAssert.AreEqual(new GameEvent[]
+            {
+                new EngineDevelopedEvent(PowerEnum.Steam, EngineDevelopmentKind.SpeedImproved, 40, 45),
+                new GoalsAchievedEvent(1880, 2300),
+            }, game.NextWeek());
+            Assert.AreEqual((45, 2300), (game.genkaiJoki, game.MYear));
+            Assert.AreEqual(initialMoney + 10 - (int)InvestmentAmountEnum.OK5, game.Money);
+            game.SetSteamInvestment(InvestmentAmountEnum.Nothing);
+
+            AdvanceWeeksWithoutEvents(game, 46);
+            Assert.AreEqual((1880, 12, 4), (game.Year, game.Month, game.Week));
+            Assert.IsNull(game.modss);
+            CollectionAssert.AreEqual(new GameEvent[]
+            {
+                new SteamAvailabilityEndedEvent(1881),
+                new WarStartedEvent(1881, 1882, 120),
+            }, game.NextWeek());
+            Assert.AreEqual((1881, 1, 1), (game.Year, game.Month, game.Week));
+            Assert.AreSame(game.warModeList.Single(), game.modss);
+            Assert.IsFalse(game.IsSteamAvailable());
+
+            AdvanceWeeksWithoutEvents(game, 47);
+            Assert.AreEqual((1881, 12, 4), (game.Year, game.Month, game.Week));
+            Assert.AreSame(game.warModeList.Single(), game.modss);
+            CollectionAssert.AreEqual(new GameEvent[] { new WarEndedEvent(1881, 1882, 120) }, game.NextWeek());
+            Assert.AreEqual((1882, 1, 1), (game.Year, game.Month, game.Week));
+            Assert.IsNull(game.modss);
+        }
+
+        private static void AdvanceWeeksWithoutEvents(GameInfo game, int weeks)
+        {
+            for (int i = 0; i < weeks; i++)
+            {
+                Assert.AreEqual(0, game.NextWeek().Count, $"{game.Year}年{game.Month}月第{game.Week}週");
+            }
+        }
+
+        [TestMethod]
         public void ScenarioCanBuildAndOperateThroughYearEndThenSuspendWithoutUi()
         {
             using var files = new ScenarioFiles();
