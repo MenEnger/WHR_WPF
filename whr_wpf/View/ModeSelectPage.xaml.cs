@@ -25,26 +25,27 @@ namespace whr_wpf
 
 		private void InitializeButtons(object sender, RoutedEventArgs e)
 		{
+			bool canStart = !gameInfo.HasStarted;
 			switch (gameInfo.Modes.Count)
 			{
 				default: // 7以上Modeを指定しても6つまで表示されるようにしておく
 				case 6:
-					mode5.Content = gameInfo.Modes[5].Name; mode5.IsEnabled = true;
+					mode5.Content = gameInfo.Modes[5].Name; mode5.IsEnabled = canStart;
 					goto case 5;
 				case 5:
-					mode4.Content = gameInfo.Modes[4].Name; mode4.IsEnabled = true;
+					mode4.Content = gameInfo.Modes[4].Name; mode4.IsEnabled = canStart;
 					goto case 4;
 				case 4:
-					mode3.Content = gameInfo.Modes[3].Name; mode3.IsEnabled = true;
+					mode3.Content = gameInfo.Modes[3].Name; mode3.IsEnabled = canStart;
 					goto case 3;
 				case 3:
-					mode2.Content = gameInfo.Modes[2].Name; mode2.IsEnabled = true;
+					mode2.Content = gameInfo.Modes[2].Name; mode2.IsEnabled = canStart;
 					goto case 2;
 				case 2:
-					mode1.Content = gameInfo.Modes[1].Name; mode1.IsEnabled = true;
+					mode1.Content = gameInfo.Modes[1].Name; mode1.IsEnabled = canStart;
 					goto case 1;
 				case 1:
-					mode0.Content = gameInfo.Modes[0].Name; mode0.IsEnabled = true;
+					mode0.Content = gameInfo.Modes[0].Name; mode0.IsEnabled = canStart;
 					break;
 				case 0:
 					const string Message = "#modeを指定してください";
@@ -96,7 +97,8 @@ namespace whr_wpf
 
 		private void NavigateGame(Mode mode)
 		{
-			gameInfo.SelectedMode = mode;
+			if (gameInfo.HasStarted) { return; }
+			gameInfo.StartMode(mode);
 
 			var page = new GamePage(presentation);
 			NavigationService.Navigate(page);

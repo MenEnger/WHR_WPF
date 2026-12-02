@@ -11,6 +11,26 @@ namespace whr_wpf.Model.Tests
     public class ScenarioPresentationTests
     {
         [TestMethod]
+        public void ModeSelectionReloadCannotOfferAnotherStartForTheSameGame()
+        {
+            OnStaThread(() =>
+            {
+                using var files = new ScenarioFiles();
+                var presentation = ScenarioPresentation.LoadScenario(files.DirectoryPath);
+                var page = new ModeSelectPage(presentation);
+                var modeButton = (Button)page.FindName("mode0");
+                var backButton = (Button)page.FindName("Back");
+                page.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.FrameworkElement.LoadedEvent));
+                Assert.IsTrue(modeButton.IsEnabled);
+
+                presentation.GameInfo.StartMode(presentation.GameInfo.Modes.Single());
+                page.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.FrameworkElement.LoadedEvent));
+                Assert.IsFalse(modeButton.IsEnabled);
+                Assert.IsTrue(backButton.IsEnabled);
+            });
+        }
+
+        [TestMethod]
         public void MapRenderingReusesUiImageAndReleasesTheSourceFile()
         {
             OnStaThread(() =>

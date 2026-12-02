@@ -37,6 +37,9 @@ namespace whr_wpf.Model.Tests
             KeitoDefaultSettings = new List<Mode.KeitoDefaultSetting>()
         };
         private static GameInfo Game(params Station[] towns)
+            => Game(EmptyMode(), towns);
+
+        private static GameInfo Game(Mode mode, params Station[] towns)
         {
             var game = new GameInfo
             {
@@ -44,7 +47,8 @@ namespace whr_wpf.Model.Tests
                 warModeList = new List<GameInfo.WarMode>(), TechCost = 100, BasicYear = 1880,
                 Difficulty = DifficultyLevelEnum.Normal
             };
-            game.SelectedMode = EmptyMode();
+            game.Modes.Add(mode);
+            game.StartMode(mode);
             return game;
         }
         private static void AdvanceYear(GameInfo game)
@@ -216,12 +220,11 @@ namespace whr_wpf.Model.Tests
         public void ModePopulationAndTechnologyApplyBeforeApInitialization()
         {
             var town = Town("A", 50);
-            var game = Game(town);
             var mode = EmptyMode();
             mode.peopleNume = 8;
             mode.peopleDenom = 5;
             mode.genkaiDenki = 60;
-            game.SelectedMode = mode;
+            var game = Game(mode, town);
             Assert.AreEqual(80, town.Population);
             Assert.AreEqual(153, game.Ap);
             game.MYear = 2300;

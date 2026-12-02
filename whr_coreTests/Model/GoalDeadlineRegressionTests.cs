@@ -102,15 +102,15 @@ namespace whr_wpf.Model.Tests
 
         private static GameInfo Scenario1880()
         {
-            var game = Game();
-            var mode = game.SelectedMode;
+            var game = UnstartedGame();
+            var mode = game.Modes.Single();
             mode.Year = 1919;
             mode.MYear = 1920;
             mode.genkaiJoki = 100;
             mode.goalLineMake = LineGoalTargetEnum.MostImportant;
             mode.goalTechDevelop.Add(PowerEnum.Steam, 100);
             // モード適用時に実行中の期限もコピーされる通常の開始経路を使う。
-            game.SelectedMode = mode;
+            game.StartMode(mode);
             return game;
         }
     }

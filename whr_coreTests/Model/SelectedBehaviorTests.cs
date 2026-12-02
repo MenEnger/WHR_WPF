@@ -64,18 +64,18 @@ namespace whr_wpf.Model.Tests
         [TestMethod]
         public void ApplyingModeClearsPreviousSuspension()
         {
-            var game = Game();
+            var game = UnstartedGame();
             var line = Line(game);
             line.LaneNum = 1;
             line.ReduceOrRemoveLane(game);
-            var mode = game.SelectedMode;
+            var mode = game.Modes.Single();
             mode.LineSettings.Add(new Mode.LineDefaultSetting
             {
                 IsExist = true, Type = RailTypeEnum.Iron, gauge = RailGaugeEnum.Narrow,
                 IsElectrified = false, bestSpeed = 60, LaneNum = 2, retentionRate = 10000,
                 taihisen = TaihisenEnum.Every20km
             });
-            game.SelectedMode = mode;
+            game.StartMode(mode);
             Assert.AreEqual((true, false, 2), (line.IsExist, line.IsSuspended, line.LaneNum));
         }
 

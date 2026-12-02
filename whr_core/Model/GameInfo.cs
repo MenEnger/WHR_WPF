@@ -29,14 +29,43 @@ namespace whr_wpf.Model
 		public DifficultyLevelEnum? Difficulty { get; set; } = null;
 
 		/// <summary>
-		/// 選択されたモード set時にgameInfoの設定を初期化していく
+		/// 選択されたモード。設定時は StartMode と同じ開始処理を行う。
 		/// </summary>
 		public Mode SelectedMode
 		{
-			get => _selectedMode; set
+			get => _selectedMode;
+			set => StartMode(value);
+		}
+
+		/// <summary>モードの初期設定を最後まで適用できたか。</summary>
+		public bool HasStarted { get; private set; }
+
+		private bool _isStarting;
+
+		/// <summary>このゲームに登録されているモードでゲームを開始する。</summary>
+		public void StartMode(Mode mode)
+		{
+			ArgumentNullException.ThrowIfNull(mode);
+			if (HasStarted || _isStarting)
 			{
-				_selectedMode = value;
-				ApplyModeSetting(value);
+				throw new InvalidOperationException("開始済みまたは開始処理中のゲームには、モードを適用できません。");
+			}
+			if (!Modes.Exists(candidate => ReferenceEquals(candidate, mode)))
+			{
+				throw new ArgumentException("このゲームに登録されたモードを指定してください。", nameof(mode));
+			}
+
+			// 初期化中の通知から同じゲームの開始処理に入り直さないようにする。
+			_isStarting = true;
+			try
+			{
+				_selectedMode = mode;
+				ApplyModeSetting(mode);
+				HasStarted = true;
+			}
+			finally
+			{
+				_isStarting = false;
 			}
 		}
 

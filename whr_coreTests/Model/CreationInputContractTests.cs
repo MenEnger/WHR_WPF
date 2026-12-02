@@ -191,10 +191,11 @@ namespace whr_wpf.Model.Tests
         [TestMethod]
         public void ScenarioInitialCompositionIsNotSubjectToNewCreationLimit()
         {
-            var game = Game();
+            var game = UnstartedGame();
             var initial = new DefautltComposition { Name = "初期編成", CarCount = 17 };
-            game.SelectedMode.DefautltCompositions.Add(initial);
-            game.SelectedMode = game.SelectedMode;
+            var mode = game.Modes.Single();
+            mode.DefautltCompositions.Add(initial);
+            game.StartMode(mode);
             Assert.AreSame(initial, game.compositions.Single());
             Assert.AreEqual(17, initial.CarCount);
             Assert.AreEqual(0, game.vehicles.Count);

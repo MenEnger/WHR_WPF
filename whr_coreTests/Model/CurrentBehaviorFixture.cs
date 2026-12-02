@@ -7,6 +7,13 @@ namespace whr_wpf.Model.Tests
     {
         internal static GameInfo Game()
         {
+            var game = UnstartedGame();
+            game.StartMode(game.Modes.Single());
+            return game;
+        }
+
+        internal static GameInfo UnstartedGame()
+        {
             var game = new GameInfo
             {
                 Difficulty = DifficultyLevelEnum.Normal, BasicYear = 1880, SteamYear = 1970,
@@ -15,13 +22,13 @@ namespace whr_wpf.Model.Tests
                 warModeList = new List<GameInfo.WarMode>(),
                 stations = new List<Station> { Town("A", 100), Town("B", 150) }
             };
-            game.SelectedMode = new Mode
+            game.Modes.Add(new Mode
             {
                 Year = 1880, MYear = 2300, Money = 1000000,
                 DefautltCompositions = new List<DefautltComposition>(),
                 LineSettings = new List<Mode.LineDefaultSetting>(),
                 KeitoDefaultSettings = new List<Mode.KeitoDefaultSetting>()
-            };
+            });
             // 本体を変えずに乱数で決まる景気の初期位相だけ固定する。
             // 貨物単価の乱数を含むテストでは金額の範囲と収支の整合性を確認する。
             typeof(GameInfo).GetField("economyTrends", BindingFlags.Instance | BindingFlags.NonPublic)!
