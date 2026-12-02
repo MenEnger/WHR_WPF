@@ -46,7 +46,7 @@ namespace whr_wpf
 		//ゲーム画面の描画
 		public void DrawMap()
 		{
-			MapCanvas.Children.Clear();
+			StationMarkerCanvas.Children.Clear();
 
 			var info = gameInfo;
 
@@ -73,27 +73,9 @@ namespace whr_wpf
 			//	MapCanvas.Children.Add(lineShape);
 			//}
 
-			// 駅と駅名
+			// 駅記号を路線の手前に描き、駅名が非表示でも端点から都市情報を開けるようにする。
 			foreach (Station station in info.stations)
 			{
-
-				//if (station.nameShown)
-				//{
-				//	var slabel = new Label();
-				//	slabel.Content = station.Name;
-				//	slabel.Margin = new Thickness(station.X, station.Y - (int)station.Size, 0, 0);
-				//	slabel.FontSize = (int)station.Size;
-				//	slabel.Foreground = Brushes.White;
-				//	slabel.MouseLeftButtonDown += (sender, e) =>
-				//	{
-				//		var vm = new TownViewModel(station);
-				//		var window = new TownWindow(vm, gameInfo);
-				//		window.ShowDialog();
-				//	};
-
-				//	MapCanvas.Children.Add(slabel);
-				//}
-
 				var ellipse = new Ellipse();
 				ellipse.Width = (int)station.Size / 4 * 1.5;
 				ellipse.Height = (int)station.Size / 4 * 1.5;
@@ -107,7 +89,7 @@ namespace whr_wpf
 					var window = new TownWindow(vm, gameInfo);
 					window.ShowDialog();
 				};
-				MapCanvas.Children.Add(ellipse);
+				StationMarkerCanvas.Children.Add(ellipse);
 
 			}
 		}

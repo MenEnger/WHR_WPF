@@ -37,7 +37,7 @@
                     <Button Content="車両" Command="{Binding Vehicle}"/>
                     <Button Content="収支情報"  IsEnabled="False" ToolTip="未実装です"/>
                     <Button Content="情報表示" Command="{Binding InfoDiag}"/>
-                    <Button Content="駅名表示"  IsEnabled="False" ToolTip="未実装です"/>
+                    <ToggleButton x:Name="StationNameToggle" Content="駅名表示" IsChecked="{Binding ShowStationNames, Mode=TwoWay}"/>
                     <Button Content="前のマップ"  IsEnabled="False" ToolTip="未実装です"/>
                     <Button Content="次のマップ"  IsEnabled="False" ToolTip="未実装です"/>
                     <Separator/>
@@ -73,7 +73,9 @@
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
             </ItemsControl>
-            <ItemsControl ItemsSource="{Binding Stations}">
+            <Canvas x:Name="StationMarkerCanvas" Height="684" Width="980"/>
+            <ItemsControl x:Name="StationNames" ItemsSource="{Binding Stations}"
+                          Visibility="{Binding ShowStationNames, Converter={StaticResource BoolToVisibility}}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate >
                         <Label Content="{Binding Name}" Foreground="White" Padding="0" RenderTransformOrigin="0,0">
