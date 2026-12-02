@@ -1,0 +1,33 @@
+<Window x:Class="whr_wpf.View.MultiWeekAdvanceWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="週送り" Width="420" Height="340" MinWidth="360" MinHeight="300" WindowStartupLocation="CenterScreen">
+    <DockPanel Margin="16">
+        <StackPanel DockPanel.Dock="Bottom">
+            <TextBlock x:Name="StatusText" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="StartButton" Content="開始" IsDefault="True" Click="Start_Click" Padding="15,4" Margin="0,0,8,0"/>
+                <Button x:Name="CancelButton" Content="キャンセル" Click="Cancel_Click" Padding="15,4"/>
+            </StackPanel>
+        </StackPanel>
+        <Grid>
+            <StackPanel x:Name="SettingsPanel">
+                <TextBlock Text="停止条件を1つ以上指定してください。数値の空欄は条件に含めません。" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="88"/></Grid.ColumnDefinitions>
+                    <Label Target="{Binding ElementName=WeekLimitBox}" Content="指定週数に達したとき（1～999週）"/>
+                    <TextBox x:Name="WeekLimitBox" Grid.Column="1" VerticalContentAlignment="Center"/>
+                </Grid>
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="88"/></Grid.ColumnDefinitions>
+                    <Label Target="{Binding ElementName=TargetFundsBox}" Content="目標資金に達したとき（億円）"/>
+                    <TextBox x:Name="TargetFundsBox" Grid.Column="1" VerticalContentAlignment="Center"/>
+                </Grid>
+                <CheckBox x:Name="NewYearBox" Content="年を越したとき" Margin="0,4,0,8"/>
+                <CheckBox x:Name="TechnologyBox" Content="技術開発・改良が完了したとき"/>
+            </StackPanel>
+            <TextBox x:Name="EventSummary" Visibility="Collapsed" IsReadOnly="True" TextWrapping="Wrap"
+                     VerticalScrollBarVisibility="Auto" Margin="0,0,0,8"/>
+        </Grid>
+    </DockPanel>
+</Window>
