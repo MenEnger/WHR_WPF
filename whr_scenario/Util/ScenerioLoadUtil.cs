@@ -13,6 +13,8 @@ namespace whr_wpf.Util
 {
 	public class ScenerioLoadUtil
 	{
+		public const int MaximumMapCount = 16;
+
 		/// <summary>
 		/// ファイル読み込み
 		/// </summary>
@@ -22,7 +24,7 @@ namespace whr_wpf.Util
 		/// <summary>
 		/// 設定検証後・CSV解析前に、利用側で参照資源を確保して読み込む。
 		/// </summary>
-		/// <param name="prepareMap">地図参照先の通知。画像を使わない利用側では省略する。</param>
+		/// <param name="prepareMap">番号順に各地図参照先を通知する。画像を使わない利用側では省略する。</param>
 		public static GameInfo LoadFile(string baseDir, Action<string> prepareMap)
 			=> LoadFile(baseDir, prepareMap, null);
 
@@ -44,8 +46,21 @@ namespace whr_wpf.Util
 			gameInfo.Rpm = context.Number(context.Property(modLines, "rpm", true), "rpm");
 			gameInfo.LineMakeCost = context.Number(context.Property(modLines, "linemc", true), "linemc");
 			gameInfo.TechCost = context.Number(context.Property(modLines, "tecc", true), "tecc");
-			//mapは省略
-			gameInfo.InfoPosi = (InfoPosiEnum)context.Number(context.Property(modLines, "infoh", true), "infoh");
+			string mapSetting = context.Property(modLines, "map");
+			gameInfo.Maps = mapSetting == null ? 1 : Math.Max(1, context.Number(mapSetting, "map"));
+			if (gameInfo.Maps > MaximumMapCount)
+				throw context.Error(ScenarioReadError.NumberOutOfRange, property: "map");
+			string infoPosition = context.Property(modLines, "infoh", true);
+			if (gameInfo.Maps > 1)
+			{
+				var positions = infoPosition.Split(',').Select(value => (InfoPosiEnum)context.Number(value, "infoh")).ToArray();
+				if (positions.Length > gameInfo.Maps)
+					throw context.Error(ScenarioReadError.InvalidSetting, property: "infoh");
+				gameInfo.MapInfoPositions = Enumerable.Range(0, gameInfo.Maps)
+					.Select(index => positions[Math.Min(index, positions.Length - 1)]).ToArray();
+				gameInfo.InfoPosi = positions[0];
+			}
+			else gameInfo.InfoPosi = (InfoPosiEnum)context.Number(infoPosition, "infoh");
 
 			var hojo = context.Property(modLines, "hojo", true).Split(",");
 			gameInfo.HojoStartYear = context.Number(context.Field(hojo, 0, "hojo"), "hojo");
@@ -82,13 +97,20 @@ namespace whr_wpf.Util
 			}
 
 			// 地図は参照先のみ記録し、画像の読込は表示側へ任せる。
-			gameInfo.MapImagePath = Path.GetFullPath(Path.Combine(baseDir, "map.bmp"));
-			prepareMap?.Invoke(gameInfo.MapImagePath);
+			string primary = Path.GetFullPath(Path.Combine(baseDir, "map.bmp"));
+			string numbered = Path.GetFullPath(Path.Combine(baseDir, "map1.bmp"));
+			gameInfo.MapImagePath = !File.Exists(primary) && File.Exists(numbered) ? numbered : primary;
+			if (prepareMap != null)
+			{
+				prepareMap(gameInfo.MapImagePath);
+				for (int number = 2; number <= gameInfo.Maps; number++)
+					prepareMap(Path.GetFullPath(Path.Combine(baseDir, $"map{number}.bmp")));
+			}
 
 			//初期化
 
 			//駅
-			gameInfo.stations = CreateStationFromFile(baseDir);
+			gameInfo.stations = CreateStationFromFile(baseDir, gameInfo.Maps);
 
 			//路線
 			gameInfo.lines = CreateLineFromFile(baseDir, gameInfo);
@@ -126,7 +148,7 @@ namespace whr_wpf.Util
 		}
 
 		//town.csv読み込み
-		private static List<Station> CreateStationFromFile(string basePath)
+		private static List<Station> CreateStationFromFile(string basePath, int mapCount)
 		{
 			using var csv = new CsvInput(Path.Combine(basePath, "town.csv"), ScenarioReadStage.Stations);
 			var stationList = new List<Station>();
@@ -134,9 +156,13 @@ namespace whr_wpf.Util
 			{
 				var cols = csv.ReadFields();
 				var context = csv.Context;
+				int mapNumber = mapCount == 1 ? 0 : Number(Field(cols, 1, context, "マップ番号"), context, "マップ番号");
+				if (mapNumber < 0 || mapNumber > mapCount)
+					throw context.Error(ScenarioReadError.InvalidReference, property: "マップ番号");
 				stationList.Add(new Station
 				{
 					Name = Field(cols, 0, context),
+					MapNumber = mapNumber,
 					Size = (StationSize)Number(Field(cols, 2, context), context),
 					X = Number(Field(cols, 3, context), context),
 					Y = Number(Field(cols, 4, context), context),

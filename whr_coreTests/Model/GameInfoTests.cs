@@ -84,6 +84,34 @@ namespace whr_wpf.Model.Tests
             Assert.AreEqual(66666, result[b]);
             Assert.AreEqual(50, a.Population);
         }
+
+        [TestMethod]
+        public void MultipleMapsAllocateOneCityShareUsingConnectionsOnBothMaps()
+        {
+            var first = Town("共通都市", 50);
+            first.MapNumber = 1;
+            var alias = Town("共通都市", 900);
+            alias.MapNumber = 2;
+            var firstNeighbor = Town("A", 90);
+            var secondNeighbor = Town("B", 120);
+            Connect(first, firstNeighbor);
+            Connect(alias, secondNeighbor);
+            var game = new GameInfo { Maps = 2 };
+            var towns = new[] { first, alias, firstNeighbor, secondNeighbor };
+            var withBothConnections = game.CalculateStationPopulationDistribution(towns, new Longway[0], BasePopulation);
+
+            Assert.AreEqual(withBothConnections[first], withBothConnections[alias]);
+            var comparisonFirst = Town("共通都市", 50);
+            var comparisonA = Town("A", 90);
+            var comparisonB = Town("B", 120);
+            Connect(comparisonFirst, comparisonA);
+            Connect(comparisonFirst, comparisonB);
+            var singleMap = Distribute(new[] { comparisonFirst, comparisonA, comparisonB });
+            Assert.AreEqual(singleMap[comparisonFirst], withBothConnections[first]);
+            Assert.AreEqual(singleMap[comparisonA], withBothConnections[firstNeighbor]);
+            Assert.AreEqual(singleMap[comparisonB], withBothConnections[secondNeighbor]);
+            Assert.AreEqual(900, alias.Population);
+        }
         [DataTestMethod]
         [DataRow(20)]
         [DataRow(17)]

@@ -232,6 +232,53 @@ namespace whr_wpf.Model.Tests
         }
 
         [TestMethod]
+        public void MultipleMapImagesArePreparedInOrderBeforeCsvAndIndependentlyOfTheSourceFiles()
+        {
+            OnStaThread(() =>
+            {
+                using var files = new ScenarioFiles();
+                files.ReplaceProperty("version:3", "version:3\nmap:2");
+                files.ReplaceProperty("infoh:0", "infoh:3");
+                var primary = Path.Combine(files.DirectoryPath, "map.bmp");
+                var numberedFirst = Path.Combine(files.DirectoryPath, "map1.bmp");
+                var second = Path.Combine(files.DirectoryPath, "map2.bmp");
+                File.Copy(primary, numberedFirst);
+                File.Move(primary, second);
+                var stations = Path.Combine(files.DirectoryPath, "town.csv");
+                File.WriteAllText(stations, "京都,1,1,10,20,1000,10\n大阪,2,1,30,40,2000,20\n");
+                var paths = new List<string>();
+                var presentation = ScenarioPresentation.LoadScenario(files.DirectoryPath, path =>
+                {
+                    paths.Add(path);
+                    var image = ScenarioPresentation.LoadMap(path);
+                    File.Delete(path);
+                    return image;
+                });
+                CollectionAssert.AreEqual(new[] { numberedFirst, second }, paths);
+                Assert.AreEqual(2, presentation.GameInfo.Maps);
+                CollectionAssert.AreEqual(new[] { InfoPosiEnum.TopRight, InfoPosiEnum.TopRight }, presentation.GameInfo.MapInfoPositions);
+                CollectionAssert.AreEqual(new[] { 1, 2 }, presentation.GameInfo.stations.Select(station => station.MapNumber).ToArray());
+                Assert.AreSame(presentation.GameInfo.stations[1], presentation.GameInfo.lines.Single().End);
+                Assert.IsTrue(presentation.MapImage.IsFrozen);
+                Assert.IsFalse(File.Exists(numberedFirst));
+                Assert.IsFalse(File.Exists(second));
+            });
+        }
+
+        [TestMethod]
+        public void MissingSecondMapPrecedesMissingStationCsv()
+        {
+            OnStaThread(() =>
+            {
+                using var files = new ScenarioFiles();
+                files.ReplaceProperty("version:3", "version:3\nmap:2");
+                File.Delete(Path.Combine(files.DirectoryPath, "town.csv"));
+                var error = Assert.ThrowsException<FileNotFoundException>(() => ScenarioPresentation.LoadScenario(files.DirectoryPath));
+                Assert.AreEqual(Path.Combine(files.DirectoryPath, "map2.bmp"), error.FileName);
+            });
+        }
+
+        [TestMethod]
         public void InvalidSettingsPrecedeMapPreparation()
         {
             using var files = new ScenarioFiles();

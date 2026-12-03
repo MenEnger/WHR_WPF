@@ -310,12 +310,13 @@ namespace whr_wpf.Model
 		/// <summary>
 		/// マップ数 最初は使わない
 		/// </summary>
-		public int Maps { get; set; }
+		public int Maps { get; set; } = 1;
 
 		/// <summary>
 		/// 情報表示位置
 		/// </summary>
 		public InfoPosiEnum InfoPosi { get; set; }
+		public InfoPosiEnum[] MapInfoPositions { get; set; } = [];
 
 		/// <summary>
 		/// 政府補助金 開始年 hojo

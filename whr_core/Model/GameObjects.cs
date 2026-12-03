@@ -502,6 +502,9 @@ namespace whr_wpf.Model
 		/// </summary>
 		public string Name { get; set; }
 
+		/// <summary>表示するマップ番号。0はすべてのマップ。</summary>
+		public int MapNumber { get; set; }
+
 		/// <summary>
 		/// 駅の大きさ
 		/// </summary>

@@ -38,8 +38,10 @@
                     <Button Content="収支情報" Command="{Binding LineFinancialOverview}"/>
                     <Button Content="情報表示" Command="{Binding InfoDiag}"/>
                     <ToggleButton x:Name="StationNameToggle" Content="駅名表示" IsChecked="{Binding ShowStationNames, Mode=TwoWay}"/>
-                    <Button Content="前のマップ"  IsEnabled="False" ToolTip="未実装です"/>
-                    <Button Content="次のマップ"  IsEnabled="False" ToolTip="未実装です"/>
+                    <Button x:Name="PreviousMap" Content="前のマップ" IsEnabled="False" Click="PreviousMap_Click"/>
+                    <Button x:Name="NextMap" Content="次のマップ" IsEnabled="False" Click="NextMap_Click"/>
+                    <TextBlock x:Name="MapNumberLabel" Visibility="Collapsed" VerticalAlignment="Center" Margin="3,0"
+                               AutomationProperties.LiveSetting="Polite"/>
                     <Separator/>
                     <Button Content="セーブ" Command="{Binding Save}" />
                     <Button Content="終了" Command="{Binding Exit}"/>
@@ -122,7 +124,7 @@
                     </Style>
                 </ItemsControl.ItemContainerStyle>
             </ItemsControl>
-            <StackPanel Margin="20" HorizontalAlignment="{Binding InfoPosiX}" VerticalAlignment="{Binding InfoPosiY}" Height="160">
+            <StackPanel x:Name="MapInfoPanel" Margin="20" HorizontalAlignment="{Binding InfoPosiX}" VerticalAlignment="{Binding InfoPosiY}" Height="160">
                 <TextBlock Text="{Binding Date}" Foreground="White" FontSize="24" TextAlignment="Left" />
                 <TextBlock Text="{Binding Money}" Foreground="{Binding MoneyColor}" FontSize="24" TextAlignment="Left" />
                 <TextBlock Text="{Binding Income}" Foreground="White" FontSize="24" TextAlignment="Left" />

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
@@ -38,14 +39,20 @@ namespace whr_wpf.View
             return (owner == null ? dialog.ShowDialog() : dialog.ShowDialog(owner)) == true ? dialog.FileName : null;
         }
 
-        internal static void Write(string path, ScenarioPresentation presentation, bool showStationNames)
+        internal static void Write(string path, ScenarioPresentation presentation, int mapNumber, bool showStationNames)
         {
             if (presentation.MapImage == null) throw new InvalidOperationException("ゲームの地図がありません。");
+            GameSaveArchive.Write(path, presentation.GameInfo,
+                presentation.MapImages.Select(EncodeMap).ToArray(), mapNumber, showStationNames);
+        }
+
+        private static byte[] EncodeMap(BitmapImage image)
+        {
             var encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(presentation.MapImage));
+            encoder.Frames.Add(BitmapFrame.Create(image));
             using var png = new MemoryStream();
             encoder.Save(png);
-            GameSaveArchive.Write(path, presentation.GameInfo, png.ToArray(), showStationNames);
+            return png.ToArray();
         }
 
         internal static bool IsFileOperationFailure(Exception error) => error is
