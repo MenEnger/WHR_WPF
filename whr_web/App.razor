@@ -1,5 +1,6 @@
 @using Microsoft.Extensions.Logging
 @inject ILogger<App> Logger
+@inject Func<DifficultyLevelEnum, GameInfo> StartGame
 
 <header class="topbar">
     <div class="brand">
@@ -128,7 +129,7 @@
 
     private void Start()
     {
-        game = CoastalScenario.Start(difficulty);
+        game = StartGame(difficulty);
         ChooseStation(game.stations[0]);
         moveFocus = true;
     }

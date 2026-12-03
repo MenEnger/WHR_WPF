@@ -17,6 +17,7 @@ Web版は .NET 10 SDK で起動します。独自シナリオで地図上の駅�
 ```sh
 dotnet run --project whr_web --urls http://localhost:5070
 dotnet publish whr_web -c Release -o artifacts/web-publish
+dotnet test whr_webTests
 ```
 
 静的サーバーや GitHub Pages で配信するときは、`artifacts/web-publish/wwwroot` の中身を配信元にします。ブラウザから `index.html` を HTTP または HTTPS で開きます。既存のWindows版のビルド手順は別に記載しています。
