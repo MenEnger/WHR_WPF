@@ -1,3 +1,6 @@
+@using Microsoft.Extensions.Logging
+@inject ILogger<App> Logger
+
 <header class="topbar">
     <div class="brand">
         <span class="brand-mark" aria-hidden="true"><span></span><span></span></span>
@@ -5,7 +8,7 @@
     </div>
     @if (game is not null)
     {
-        <button type="button" class="quiet-button" @onclick="() => confirmExit = true">タイトルへ</button>
+        <button type="button" class="quiet-button" disabled="@(activeAdvance is not null || showWeeks)" @onclick="() => confirmExit = true">タイトルへ</button>
     }
 </header>
 
@@ -40,7 +43,11 @@
             <div><h1 id="game-heading" tabindex="-1" @ref="title">@game.SelectedMode.Name</h1>
                 <p>@(freeMode ? "フリーモード" : $"目標：{game.MYear}年末までに所持金{GameText.Yen(game.SelectedMode.goalMoney ?? 0)}")</p>
             </div>
-            <button type="button" class="primary advance" disabled="@(gameOver is not null || confirmExit)" @onclick="AdvanceWeek">次の週へ <span aria-hidden="true">→</span></button>
+            <div class="time-actions" role="group" aria-label="時間を進める">
+                <button type="button" class="quiet-button" disabled="@ControlsLocked" @onclick="() => showWeeks = true">複数週</button>
+                <button type="button" class="quiet-button" disabled="@ControlsLocked" @onclick="AdvanceMonth">次の月へ</button>
+                <button type="button" class="primary advance" disabled="@ControlsLocked" @onclick="AdvanceWeek">次の週へ <span aria-hidden="true">→</span></button>
+            </div>
         </section>
         @if (confirmExit)
         {
@@ -49,6 +56,21 @@
                 <div><button type="button" class="quiet-button" @onclick="() => confirmExit = false">続ける</button>
                     <button type="button" class="primary" @onclick="ReturnToTitle">タイトルに戻る</button></div>
             </section>
+        }
+        @if (showWeeks)
+        {
+            <AdvanceSettings Start="RunWeeks" Close="() => showWeeks = false" />
+        }
+        @if (activeAdvance is { } advance)
+        {
+            <section class="notice panel" aria-label="週送りを実行中">
+                <p role="status">週送りを実行中です。@advance.CompletedWeeks 週完了。</p>
+                <div><button type="button" class="quiet-button" disabled="@advance.StopReason.HasValue" @onclick="advance.Cancel" @ref="batchFocus">週送りを中断</button></div>
+            </section>
+        }
+        else if (batchSummary is not null)
+        {
+            <p class="notice" role="status" tabindex="-1" @ref="batchFocus">@batchSummary</p>
         }
         <dl class="stats" aria-label="経営状況">
             <div class="stat"><dt>現在の日付</dt><dd aria-live="polite">@GameText.Date(game)</dd></div>
@@ -60,7 +82,7 @@
         {
             <p class="notice error" role="alert">@GameText.EndMessage(failure, freeMode)</p>
         }
-        else if (events.Count > 0)
+        @if (events.Count > 0)
         {
             <ul class="notice events" aria-live="polite">
                 @foreach (var message in events)
@@ -84,7 +106,7 @@
             </section>
             <NetworkPanel Game="game" Stations="game.stations" Lines="game.lines" SelectedStation="selectedStation" SelectedLine="selectedLine"
                 ShowRoutes="showRoutes" ChangeList="ChangeList" SelectStation="ChooseStation" SelectLine="ChooseLine"
-                CanOperate="@(gameOver is null && !confirmExit)" Applied="StateHasChanged" />
+                CanOperate="@(!ControlsLocked)" Applied="StateHasChanged" />
         </div>
     }
 </main>
@@ -96,8 +118,13 @@
     private Line? selectedLine;
     private List<string> events = [];
     private GameOverFailure? gameOver;
-    private bool hasAdvanced, freeMode, confirmExit, moveFocus, showRoutes;
+    private bool hasAdvanced, freeMode, confirmExit, moveFocus, showRoutes, showWeeks;
+    private MultiWeekAdvance? activeAdvance;
+    private string? batchSummary;
     private ElementReference title;
+    private ElementReference batchFocus;
+    private bool moveBatchFocus;
+    private bool ControlsLocked => gameOver is not null || confirmExit || showWeeks || activeAdvance is not null;
 
     private void Start()
     {
@@ -124,15 +151,12 @@
 
     private void AdvanceWeek()
     {
-        if (game is null || gameOver is not null || confirmExit) return;
+        if (game is null || ControlsLocked) return;
         events.Clear();
+        batchSummary = null;
         try
         {
-            foreach (var item in game.NextWeek())
-            {
-                if (item is GoalsAchievedEvent) freeMode = true;
-                if (GameText.Event(item) is { } message) events.Add(message);
-            }
+            CaptureEvents(game.NextWeek());
         }
         catch (GameOverException error)
         {
@@ -141,12 +165,59 @@
         hasAdvanced = true;
     }
 
+    private Task AdvanceMonth() => RunWeeks(new WeekAdvanceOptions(4, null, false, false));
+
+    private async Task RunWeeks(WeekAdvanceOptions options)
+    {
+        if (game is null || gameOver is not null || confirmExit || activeAdvance is not null) return;
+        showWeeks = false;
+        batchSummary = null;
+        events.Clear();
+        var advance = new MultiWeekAdvance(game, options);
+        activeAdvance = advance;
+        moveBatchFocus = true;
+        try
+        {
+            while (advance.StopReason is null)
+            {
+                // 週の境界でブラウザに制御を返し、中断操作や描画を処理する。
+                await Task.Delay(1);
+                advance.AdvanceOneWeek();
+                if (advance.CompletedWeeks % 8 == 0) StateHasChanged();
+            }
+            batchSummary = $"{advance.CompletedWeeks}週完了。{GameText.StopMessage(advance.StopReason.Value)}";
+        }
+        catch (Exception error)
+        {
+            Logger.LogError(error, "複数週送りの処理中にエラーが発生しました。");
+            batchSummary = $"{advance.CompletedWeeks}週完了。エラーが発生したため週送りを中断しました。";
+        }
+        finally
+        {
+            CaptureEvents(advance.Events);
+            gameOver = advance.Failure;
+            hasAdvanced |= advance.CompletedWeeks > 0 || gameOver is not null;
+            activeAdvance = null;
+            moveBatchFocus = true;
+        }
+    }
+
+    private void CaptureEvents(IEnumerable<GameEvent> received)
+    {
+        foreach (var item in received)
+        {
+            if (item is GoalsAchievedEvent) freeMode = true;
+            events.Add(GameText.Event(item));
+        }
+    }
+
     private void ReturnToTitle()
     {
         game = null;
         selectedStation = null;
         selectedLine = null;
         gameOver = null;
+        batchSummary = null;
         events.Clear();
         hasAdvanced = freeMode = confirmExit = false;
         moveFocus = true;
@@ -154,6 +225,11 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (moveBatchFocus)
+        {
+            moveBatchFocus = false;
+            await batchFocus.FocusAsync();
+        }
         if (!moveFocus) return;
         moveFocus = false;
         await title.FocusAsync();

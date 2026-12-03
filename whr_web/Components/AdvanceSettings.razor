@@ -1,0 +1,71 @@
+<section class="notice panel" aria-labelledby="week-settings-title">
+    <h2 id="week-settings-title" tabindex="-1" @ref="heading">複数週送り</h2>
+    <p>停止条件を1つ以上指定してください。</p>
+    <div class="advance-fields">
+        <label for="week-limit">週数上限（1〜@MultiWeekAdvance.MaximumWeekLimit）</label>
+        <input id="week-limit" type="text" inputmode="numeric" @bind="weeks">
+        <label for="funds-target">目標資金（億円）</label>
+        <input id="funds-target" type="text" inputmode="numeric" @bind="funds">
+        <label><input type="checkbox" @bind="atNewYear">年が変わったら停止</label>
+        <label><input type="checkbox" @bind="atTechnology">技術開発・改良で停止</label>
+    </div>
+    @if (error is not null)
+    {
+        <p class="work-message" role="alert">@error</p>
+    }
+    <div class="work-actions">
+        <button type="button" class="quiet-button" @onclick="Close">取り消す</button>
+        <button type="button" class="primary" @onclick="StartAsync">週送りを開始</button>
+    </div>
+</section>
+
+@code {
+    [Parameter] public EventCallback<WeekAdvanceOptions> Start { get; set; }
+    [Parameter] public EventCallback Close { get; set; }
+
+    private const int UnitsPerOkuYen = 1_000;
+    private const long MaximumFunds = long.MaxValue / UnitsPerOkuYen;
+    private ElementReference heading;
+    private string weeks = "", funds = "";
+    private string? error;
+    private bool atNewYear, atTechnology;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await heading.FocusAsync();
+    }
+
+    private Task StartAsync()
+    {
+        error = null;
+        int? weekLimit = null;
+        if (weeks.Length > 0)
+        {
+            if (!int.TryParse(weeks, NumberStyles.None, CultureInfo.InvariantCulture, out int count) ||
+                count is < 1 or > MultiWeekAdvance.MaximumWeekLimit)
+            {
+                error = $"週数は1〜{MultiWeekAdvance.MaximumWeekLimit}の整数で指定してください。";
+                return Task.CompletedTask;
+            }
+            weekLimit = count;
+        }
+
+        long? target = null;
+        if (funds.Length > 0)
+        {
+            if (!long.TryParse(funds, NumberStyles.None, CultureInfo.InvariantCulture, out long amount) ||
+                amount > MaximumFunds)
+            {
+                error = "目標資金は入力範囲内の0以上の整数で指定してください。";
+                return Task.CompletedTask;
+            }
+            target = amount * UnitsPerOkuYen;
+        }
+        if (weekLimit is null && target is null && !atNewYear && !atTechnology)
+        {
+            error = "停止条件を1つ以上指定してください。";
+            return Task.CompletedTask;
+        }
+        return Start.InvokeAsync(new WeekAdvanceOptions(weekLimit, target, atNewYear, atTechnology));
+    }
+}

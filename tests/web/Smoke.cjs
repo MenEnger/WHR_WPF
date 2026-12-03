@@ -32,6 +32,13 @@ function tenThousandYen(text) {
     return Number(parts[1] || 0) * 10_000 + Number(parts[2] || 0);
 }
 
+function weekIndex(text) {
+    const parts = /^(\d+)年(\d+)月・第([1-4])週$/.exec(text);
+    if (!parts) throw new Error(`日付を読めません: ${text}`);
+    const [, year, month, week] = parts.map(Number);
+    return year * 48 + (month - 1) * 4 + (week - 1);
+}
+
 async function main() {
     const directory = process.argv[2];
     if (!directory) throw new Error("公開ビルドの wwwroot を指定してください。");
@@ -74,6 +81,9 @@ async function main() {
         await desktop.getByText("1880年1月・第1週").waitFor();
         await desktop.getByRole("button", { name: "次の週へ" }).click();
         await desktop.getByText("1880年1月・第2週").waitFor();
+        await desktop.getByRole("button", { name: "次の月へ" }).click();
+        await desktop.getByText("1880年2月・第2週").waitFor();
+        await desktop.getByText("4週完了。指定週数に達しました。").waitFor();
         await desktop.getByRole("button", { name: "タイトルへ", exact: true }).click();
         await desktop.getByRole("button", { name: "続ける" }).click();
         await detail.getByText("未敷設").waitFor();
@@ -125,6 +135,54 @@ async function main() {
         await works.getByText("路線を再建しました。").waitFor();
         assert.equal(tenThousandYen(await balance.textContent()), tenThousandYen(balanceBeforeReconstruction) - reconstructionCost);
         assert.match(await route.getAttribute("class"), /\bbuilt\b/);
+
+        const dateDisplay = desktop.locator(".stat dd[aria-live]");
+        const beforeBatch = await dateDisplay.textContent();
+        const beforeBatchMoney = await balance.textContent();
+        const openBatch = desktop.getByRole("button", { name: "複数週", exact: true });
+        const batchSettings = desktop.getByRole("region", { name: "複数週送り" });
+        const startBatch = batchSettings.getByRole("button", { name: "週送りを開始" });
+        const limit = batchSettings.getByLabel(/^週数上限/);
+        const target = batchSettings.getByLabel(/目標資金/);
+        await openBatch.click();
+        await startBatch.click();
+        await batchSettings.getByRole("alert").getByText("停止条件を1つ以上指定してください。").waitFor();
+        await limit.fill("1000");
+        await startBatch.click();
+        await batchSettings.getByRole("alert").getByText(/週数は1〜999/).waitFor();
+        const stopAtYear = batchSettings.getByLabel("年が変わったら停止");
+        await stopAtYear.check();
+        await limit.fill("1e");
+        await startBatch.click();
+        await batchSettings.getByRole("alert").getByText(/週数は1〜999/).waitFor();
+        assert.equal(await dateDisplay.textContent(), beforeBatch);
+        await stopAtYear.uncheck();
+        await limit.fill("");
+        await target.fill("9223372036854776");
+        await startBatch.click();
+        await batchSettings.getByRole("alert").getByText(/目標資金は/).waitFor();
+        await target.fill("0");
+        await startBatch.click();
+        await desktop.getByText("0週完了。目標資金に達しました。").waitFor();
+        assert.equal(await dateDisplay.textContent(), beforeBatch);
+        assert.equal(await balance.textContent(), beforeBatchMoney);
+
+        await openBatch.click();
+        await limit.fill("999");
+        await startBatch.click();
+        const stop = desktop.getByRole("button", { name: "週送りを中断" });
+        await stop.waitFor();
+        assert.equal(await desktop.getByRole("button", { name: "タイトルへ", exact: true }).isDisabled(), true);
+        assert.equal(await works.count(), 0);
+        await stop.click();
+        const stopped = desktop.getByText(/\d+週完了。週送りを中断しました。/);
+        const completedWeeks = Number((await stopped.textContent()).match(/^\d+/)[0]);
+        assert.equal(weekIndex(await dateDisplay.textContent()) - weekIndex(beforeBatch), completedWeeks);
+        await openBatch.click();
+        await batchSettings.getByLabel("年が変わったら停止").check();
+        await startBatch.click();
+        await desktop.getByText(/週完了。年を越しました。/).waitFor();
+        assert.match(await dateDisplay.textContent(), /年1月・第1週$/);
 
         await desktop.getByRole("button", { name: "タイトルへ", exact: true }).click();
         await desktop.getByRole("button", { name: "タイトルに戻る" }).click();
