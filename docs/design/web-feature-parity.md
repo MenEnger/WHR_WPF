@@ -8,6 +8,8 @@
 
 段階3は [週次技術投資](../decisions/0064-web-technology-investment.md)、[車両開発](../decisions/0065-web-vehicle-development.md)、[編成作成](../decisions/0066-web-composition-creation.md)、[編成の売買と削除](../decisions/0067-web-composition-trading.md) を扱う。
 
+段階4は [路線の直接ダイヤ設定](../decisions/0068-web-direct-service.md) から進める。速度・輸送力と運行の詳細表示、系統ダイヤ、半自動・自動設定は後続の対象。
+
 段階5の時間進行は [次月と複数週送り](../decisions/0060-web-week-advance.md) で扱う。全体情報と路線別収支の一覧は後続の対象。
 
 段階6のシナリオ取り込み、モード、複数マップ、駅名表示は [ローカルシナリオと地図切替](../decisions/0061-web-local-scenario.md) で扱う。地図や選択に応じた文脈メニューは後続の対象。
