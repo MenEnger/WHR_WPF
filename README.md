@@ -48,6 +48,10 @@ powershell.exe -NoProfile -STA -ExecutionPolicy RemoteSigned -File tests/e2e/Sta
 
 `-Journey Deadline` は、複数週送りで期限に達し、結果画面を閉じてゲームオーバーの通知とアプリ終了まで確認します。
 
+`-Journey RouteDetails` は、路線別収支の同名2路線から区間の異なる路線を選び、実際の詳細画面を開いて区間名を確認します。
+
+`-Journey All` でこれら4導線を続けて実行できます。
+
 テストは専用の小さなシナリオでゲームを起動し、週送りの前後で画面の日付と所持金を確認します。原作の配布データは不要です。成功時は起動から終了までの秒数、失敗時は確認できなかった操作とゲームの状態を出力します。実行ごとのビルドのコピーとシナリオは `artifacts/e2e/run-*` に残ります。確認後に削除できます。通常の `dotnet test` と、実画面での手動チェックとは別に実行します。
 
 対象の選び方と実測結果は [ADR 0055](docs/decisions/0055-wpf-e2e-first-week.md) を参照してください。

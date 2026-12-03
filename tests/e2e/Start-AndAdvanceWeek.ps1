@@ -1,13 +1,28 @@
 ﻿param(
     [Parameter(Mandatory = $true)]
     [string]$AppPath,
-    [ValidateSet('Week', 'FileDialogs', 'Deadline')]
+    [ValidateSet('Week', 'FileDialogs', 'Deadline', 'RouteDetails', 'All')]
     [string]$Journey = 'Week'
 )
 
 $ErrorActionPreference = 'Stop'
 if (-not [Environment]::UserInteractive -or (Get-Process -Id $PID).SessionId -eq 0) {
     throw 'ロックを解除した Windows の対話セッションから実行してください。'
+}
+
+if ($Journey -eq 'All') {
+    $failures = @()
+    foreach ($testCase in @('Week', 'FileDialogs', 'Deadline', 'RouteDetails')) {
+        Write-Output "実行  $testCase"
+        try {
+            & $PSCommandPath -AppPath $AppPath -Journey $testCase
+        } catch {
+            $failures += $testCase
+            Write-Warning $_
+        }
+    }
+    if ($failures.Count -gt 0) { throw "失敗した導線  $($failures -join '、')" }
+    return
 }
 
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
@@ -144,6 +159,9 @@ if ($Journey -eq 'FileDialogs') {
 } elseif ($Journey -eq 'Deadline') {
     . (Join-Path $PSScriptRoot 'WeeklyDeadline.ps1')
     Write-Scenario (Join-Path $runDirectory 'jnr') 1880
+} elseif ($Journey -eq 'RouteDetails') {
+    . (Join-Path $PSScriptRoot 'RouteDetails.ps1')
+    Write-RouteScenario (Join-Path $runDirectory 'jnr')
 } else {
     Write-Scenario (Join-Path $runDirectory 'jnr')
 }
@@ -157,6 +175,8 @@ try {
         Test-FileDialogs
     } elseif ($Journey -eq 'Deadline') {
         Test-WeeklyDeadline
+    } elseif ($Journey -eq 'RouteDetails') {
+        Test-RouteDetails
     } else {
         Invoke-Button NewStart
         Start-TestMode
