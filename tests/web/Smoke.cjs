@@ -80,6 +80,12 @@ async function main() {
         assert.equal(await routeList.getByRole("button", { name: /朝峰線/ }).getAttribute("aria-pressed"), "true");
 
         await desktop.getByText("1880年1月・第1週").waitFor();
+        const overviewButton = desktop.getByRole("button", { name: "全体情報", exact: true });
+        await overviewButton.focus();
+        await overviewButton.press("Enter");
+        const overview = desktop.getByRole("region", { name: "全体情報" });
+        await overview.getByText("標準", { exact: true }).waitFor();
+        await overview.getByText("開発可能最高速度", { exact: true }).waitFor();
         const technologyButton = desktop.getByRole("button", { name: "技術投資", exact: true });
         await technologyButton.click();
         const technology = desktop.getByRole("region", { name: "技術投資" });
@@ -99,6 +105,8 @@ async function main() {
         await desktop.getByText("1880年1月・第2週").waitFor();
         assert.equal(await steamPaid.textContent(), "2,000万円");
         assert.equal(await planPaid.textContent(), "2,000万円");
+        await overview.getByText("経済動向指数", { exact: true }).waitFor();
+        await overviewButton.click();
         await steam.selectOption({ label: "なし" });
         await plan.selectOption({ label: "なし" });
         await desktop.getByRole("button", { name: "次の月へ" }).click();
@@ -276,6 +284,8 @@ async function main() {
             }
         });
         await desktop.getByText("フリーモード", { exact: true }).waitFor();
+        await overviewButton.click();
+        await overview.getByText("目標なし（フリーモード）", { exact: true }).waitFor();
         const previousDate = await desktop.locator(".stat dd[aria-live]").textContent();
         await next.click();
         assert.notEqual(await desktop.locator(".stat dd[aria-live]").textContent(), previousDate);

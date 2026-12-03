@@ -1,0 +1,64 @@
+<section class="panel vehicle-panel game-overview" id="game-overview" aria-labelledby="game-overview-heading">
+    <h2 id="game-overview-heading">全体情報</h2>
+    <dl class="vehicle-costs">
+        <div><dt>難易度</dt><dd>@GameText.DifficultyName(Game.Difficulty)</dd></div>
+        <div><dt>経済動向指数</dt><dd>@Game.CalcEconomicIndex()</dd></div>
+    </dl>
+    <div class="overview-columns">
+        <div>
+            <h3>開発可能最高速度</h3>
+            <dl class="developed-vehicles">
+                <div><dt>@GameText.PowerName(PowerEnum.Steam)</dt><dd>@Game.genkaiJoki km/h</dd></div>
+                <div><dt>@GameText.PowerName(PowerEnum.Electricity)</dt><dd>@Game.genkaiDenki km/h</dd></div>
+                <div><dt>@GameText.PowerName(PowerEnum.Diesel)</dt><dd>@Game.genkaiKidosha km/h</dd></div>
+                <div><dt>@GameText.PowerName(PowerEnum.LinearMotor)</dt><dd>@Game.genkaiLinear km/h</dd></div>
+            </dl>
+        </div>
+        <div>
+            <h3>開発済み技術</h3>
+            @if (Developed is { Length: > 0 } technologies)
+            {
+                <ul class="developed-vehicles" aria-label="開発済み技術">
+                    @foreach (var technology in technologies)
+                    {
+                        <li>@GameText.TechnologyName(technology)</li>
+                    }
+                </ul>
+            }
+            else
+            {
+                <p>開発済み技術はありません。</p>
+            }
+        </div>
+        <div>
+            <h3>現在の目標</h3>
+            <p>@(FreeMode ? "目標なし（フリーモード）" : GameText.Goals(Game.SelectedMode, Game.MYear))</p>
+        </div>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public GameInfo Game { get; set; } = default!;
+    [Parameter] public bool FreeMode { get; set; }
+
+    private SpecialTechnology[] Developed
+    {
+        get
+        {
+            (bool Developed, SpecialTechnology Technology)[] flags =
+            [
+                (Game.isDevelopedCarTiltPendulum, SpecialTechnology.CarTiltPendulum),
+                (Game.isDevelopedMachineTilt, SpecialTechnology.MachineTilt),
+                (Game.isDevelopedBlockingSignal, SpecialTechnology.BlockingSignal),
+                (Game.isDevelopedDynamicSignal, SpecialTechnology.DynamicSignal),
+                (Game.isDevelopedAutoGate, SpecialTechnology.AutoGate),
+                (Game.isDevelopedFreeGauge, SpecialTechnology.FreeGauge),
+                (Game.isDevelopedDualSeat, SpecialTechnology.DualSeat),
+                (Game.isDevelopedRichCross, SpecialTechnology.RichCross),
+                (Game.isDevelopedRetructableLong, SpecialTechnology.RetructableLong),
+                (Game.isDevelopedConvertibleCross, SpecialTechnology.ConvertibleCross)
+            ];
+            return flags.Where(flag => flag.Developed).Select(flag => flag.Technology).ToArray();
+        }
+    }
+}
