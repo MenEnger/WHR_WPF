@@ -35,6 +35,25 @@ namespace whr_wpf.View
         public static BitmapImage LoadMap(string filePath)
         {
             using var stream = File.OpenRead(filePath);
+            return LoadMap(stream);
+        }
+
+        internal static ScenarioPresentation FromSave(LoadedGameSave saved)
+        {
+            using var stream = new MemoryStream(saved.MapPng, writable: false);
+            try
+            {
+                return new ScenarioPresentation(saved.Game, LoadMap(stream));
+            }
+            catch (Exception error) when (error is FileFormatException or IOException or NotSupportedException
+                or ArgumentException or InvalidOperationException)
+            {
+                throw new InvalidDataException("セーブの地図を読み込めません。", error);
+            }
+        }
+
+        private static BitmapImage LoadMap(Stream stream)
+        {
             var image = new BitmapImage();
             image.BeginInit();
             // 描画後もファイルを保持せず、読み込んだ画像を表示側で再利用する。

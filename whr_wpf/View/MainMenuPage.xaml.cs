@@ -4,7 +4,6 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
-using whr_wpf.Model;
 using whr_wpf.Util;
 using whr_wpf.View;
 
@@ -17,16 +16,27 @@ namespace whr_wpf
 	{
 		private readonly Func<string> chooseScenarioFolder;
 		private readonly Action<Exception> reportScenarioReadError;
+		private readonly Func<string> chooseLoadFile;
+		private readonly Action<Exception> reportSaveReadError;
 
 		public MainMenuPage() : this(null, ShowScenarioReadError)
 		{
 		}
 
 		internal MainMenuPage(Func<string> chooseScenarioFolder, Action<Exception> reportScenarioReadError)
+			: this(chooseScenarioFolder, reportScenarioReadError, null, null)
+		{
+		}
+
+		internal MainMenuPage(Func<string> chooseScenarioFolder, Action<Exception> reportScenarioReadError,
+			Func<string> chooseLoadFile, Action<Exception> reportSaveReadError)
 		{
 			InitializeComponent();
 			this.chooseScenarioFolder = chooseScenarioFolder ?? ChooseScenarioFolder;
-			this.reportScenarioReadError = reportScenarioReadError;
+			this.reportScenarioReadError = reportScenarioReadError ?? ShowScenarioReadError;
+			this.chooseLoadFile = chooseLoadFile ?? (() => GameSavePresentation.ChooseLoadPath(Window.GetWindow(this)));
+			this.reportSaveReadError = reportSaveReadError ??
+				(error => GameSavePresentation.ShowError(Window.GetWindow(this), "ロードエラー", error));
 
 			Loaded += MainMenuPage_Loaded;
 		}
@@ -131,9 +141,21 @@ namespace whr_wpf
 
 		private void ContinueStart_Click(object sender, RoutedEventArgs e)
 		{
-			GameInfo info = (GameInfo)ApplicationUtil.LoadData();
-			if (info == null) { return; }
-			var page = new GamePage(info);
+			ScenarioStatus.Text = string.Empty;
+			GamePage page;
+			try
+			{
+				string path = chooseLoadFile();
+				if (path == null) return;
+				var saved = GameSaveArchive.Read(path);
+				var presentation = ScenarioPresentation.FromSave(saved);
+				page = new GamePage(presentation, saved.ShowStationNames, showModeMessage: false);
+			}
+			catch (Exception error) when (GameSavePresentation.IsFileOperationFailure(error))
+			{
+				reportSaveReadError(error);
+				return;
+			}
 			NavigationService.Navigate(page);
 		}
 	}
