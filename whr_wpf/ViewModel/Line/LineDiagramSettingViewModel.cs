@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Windows;
 using System.Windows.Input;
 using whr_wpf.Model;
 using whr_wpf.Util;
@@ -15,6 +16,8 @@ namespace whr_wpf.ViewModel
 	{
 		private readonly Line line;
 		private GameInfo gameInfo;
+		private readonly Func<string, bool> confirmCapacityUpgrade;
+		private readonly Action<string> showCapacityUpgradeError;
 
 		public List<IComposition> CompositionList { get; set; }
 
@@ -78,6 +81,7 @@ namespace whr_wpf.ViewModel
 			}
 		}
 		public string DiagramNum => $"系統列車　{line.TripsOfBelongingDiagrams}本/日";
+		public string DirectServiceLimit => $"直接運行上限　{line.GetDirectServiceLimit(gameInfo)}本/日";
 		public string DiagramType
 		{
 			get
@@ -91,6 +95,7 @@ namespace whr_wpf.ViewModel
 		public ICommand Up { get; set; }
 		public ICommand Down { get; set; }
 		public ICommand SpeedUp { get; set; }
+		public ICommand CapacityUp { get; }
 		public ICommand Close { get; set; }
 
 		/// <summary>
@@ -100,18 +105,29 @@ namespace whr_wpf.ViewModel
 		/// <param name="line"></param>
 		/// <param name="window"></param>
 		public LineDiagramSettingViewModel(GameInfo gameInfo, Line line, LineDiagramSettingWindow window)
+			: this(gameInfo, line, window, null, null)
+		{
+		}
+
+		internal LineDiagramSettingViewModel(GameInfo gameInfo, Line line, LineDiagramSettingWindow window,
+			Func<string, bool> confirmCapacityUpgrade, Action<string> showCapacityUpgradeError)
 		{
 			this.gameInfo = gameInfo;
 			CompositionList = gameInfo.compositions;
 			this.line = line;
 			this.Composition = line.useComposition;
 			this.window = window;
+			this.confirmCapacityUpgrade = confirmCapacityUpgrade ?? (text =>
+				MessageBox.Show(window, text, "輸送力の増強", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes);
+			this.showCapacityUpgradeError = showCapacityUpgradeError ?? (text =>
+				MessageBox.Show(window, text, "輸送力の増強", MessageBoxButton.OK, MessageBoxImage.Information));
 			RunningPerDay = line.runningPerDay;
 
 			Kettei = new KetteiCommand(this);
 			Up = new HonsuuUpCommand(this);
 			Down = new HonsuuDownCommand(this);
 			SpeedUp = new SpeedUpCommand(this);
+			CapacityUp = new CapacityUpCommand(this);
 			Close = new CancelCommand(this);
 		}
 
@@ -199,6 +215,29 @@ namespace whr_wpf.ViewModel
 		}
 
 		private void CloseWindow() => window.Close();
+
+		private void UpgradeCapacity()
+		{
+			var quote = line.PreviewCapacityUpgrade(gameInfo);
+			if (quote == null) return;
+			string work = quote.Kind == LineCapacityUpgradeKind.PassingLoops
+				? "待避線を5km間隔に変更" : $"線路を{quote.TrackCount}線に増設";
+			string text = $"{work}します。\n直接運行上限 {quote.Before} → {quote.After}本/日\n"
+				+ $"費用 {MoneyDisplayFormatter.Format(quote.Cost)}\n実行しますか？";
+			if (!confirmCapacityUpgrade(text)) return;
+
+			try { line.IncreaseCapacity(gameInfo, quote); }
+			catch (MoneyShortException error) { showCapacityUpgradeError(GameFailureFormatter.Format(error.Failure)); }
+			catch (LineEquipmentRejectedException error) { showCapacityUpgradeError(LineEquipmentFailureFormatter.Format(error.Failure)); }
+			InvokeAllNotify();
+			CommandManager.InvalidateRequerySuggested();
+		}
+
+		private sealed class CapacityUpCommand(LineDiagramSettingViewModel vm) : CommandBase
+		{
+			public override bool CanExecute(object parameter) => vm.line.PreviewCapacityUpgrade(vm.gameInfo) != null;
+			public override void Execute(object parameter) => vm.UpgradeCapacity();
+		}
 
 		/// <summary>
 		/// 決定ボタン

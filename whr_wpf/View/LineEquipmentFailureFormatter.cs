@@ -16,6 +16,7 @@ namespace whr_wpf.View
             LineEquipmentRejectionReason.AddLaneUnavailable => "この路線は増設できません",
             LineEquipmentRejectionReason.ReduceUnavailable => "この路線は削減できません",
             LineEquipmentRejectionReason.TaihiUnavailable => "この路線は待避線を設定できません",
+            LineEquipmentRejectionReason.CapacityUpgradeUnavailable => "増強の見積もりが変更されました。現在の見積もりを確認してください。",
             _ => throw new ArgumentOutOfRangeException(nameof(failure))
         };
     }

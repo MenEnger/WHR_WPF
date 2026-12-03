@@ -216,10 +216,13 @@ namespace whr_wpf.Model
 		/// <param name="genkaiKyoyo"></param>
 		/// <returns></returns>
 		public int CalcGenkaiHonsuu(DiagramType diagram, int genkaiKyoyo)
+			=> CalcGenkaiHonsuu(diagram, genkaiKyoyo, LaneNum, taihisen);
+
+		private int CalcGenkaiHonsuu(DiagramType diagram, int genkaiKyoyo, int laneCount, TaihisenEnum passingLoops)
 		{
 			int honsu = 0;
-			bool isOddLanes = this.LaneNum % 2 == 1;
-			int lanePairsNum = this.LaneNum / 2;
+			bool isOddLanes = laneCount % 2 == 1;
+			int lanePairsNum = laneCount / 2;
 
 			if (isOddLanes) honsu += 10;
 
@@ -229,19 +232,19 @@ namespace whr_wpf.Model
 					honsu = 0;
 					break;
 				case DiagramType.Regular:
-					honsu += lanePairsNum * 100 + (int)taihisen * 10 + genkaiKyoyo * this.LaneNum * 2;
+					honsu += lanePairsNum * 100 + (int)passingLoops * 10 + genkaiKyoyo * laneCount * 2;
 					break;
 				case DiagramType.LimittedExpressPrior:
-					honsu += lanePairsNum * 80 + (int)taihisen * 10 + genkaiKyoyo * this.LaneNum - 10;
+					honsu += lanePairsNum * 80 + (int)passingLoops * 10 + genkaiKyoyo * laneCount - 10;
 					break;
 				case DiagramType.OverCrowded:
-					honsu += lanePairsNum * 120 + (int)taihisen * 15 + genkaiKyoyo * this.LaneNum * 2;
+					honsu += lanePairsNum * 120 + (int)passingLoops * 15 + genkaiKyoyo * laneCount * 2;
 					break;
 				case DiagramType.Parallel:
-					honsu += lanePairsNum * 310 + genkaiKyoyo * this.LaneNum * 2;
+					honsu += lanePairsNum * 310 + genkaiKyoyo * laneCount * 2;
 					if (isOddLanes)
 					{
-						honsu += (int)taihisen * 20;
+						honsu += (int)passingLoops * 20;
 					}
 					break;
 				default:
@@ -827,6 +830,47 @@ namespace whr_wpf.Model
 			SpendMoney(gameInfo, cost);
 
 			this.taihisen = taihisen;
+		}
+
+		public LineCapacityUpgrade PreviewCapacityUpgrade(GameInfo gameInfo)
+		{
+			if (!IsExist || LaneNum < 1) return null;
+
+			int before = GetDirectServiceLimit(gameInfo);
+			const TaihisenEnum closerLoops = TaihisenEnum.Every5km;
+			if (taihisen < TaihisenEnum.Every20km && CanTaihiChange())
+			{
+				int after = GetDirectServiceLimit(gameInfo.genkaikyoyo, LaneNum, closerLoops);
+				if (after > before)
+					return new(LineCapacityUpgradeKind.PassingLoops, LaneNum, closerLoops,
+						CalcTaihisenChangeCost(closerLoops, gameInfo), before, after);
+			}
+
+			int added = LaneNum + AddedLaneNum();
+			int afterAdding = GetDirectServiceLimit(gameInfo.genkaikyoyo, added, TaihisenEnum.None);
+			return afterAdding > before
+				? new(LineCapacityUpgradeKind.AdditionalTracks, added, TaihisenEnum.None, CalcAddLaneCost(gameInfo), before, afterAdding)
+				: null;
+		}
+
+		public int GetDirectServiceLimit(GameInfo gameInfo)
+			=> IsExist ? GetDirectServiceLimit(gameInfo.genkaikyoyo, LaneNum, taihisen) : 0;
+
+		private int GetDirectServiceLimit(int capacityBonus, int lanes, TaihisenEnum loops)
+		{
+			int Limit(DiagramType kind) => CalcGenkaiHonsuu(kind, capacityBonus, lanes, loops);
+			int maximum = Math.Max(Math.Max(Limit(DiagramType.Regular), Limit(DiagramType.LimittedExpressPrior)),
+				Math.Max(Limit(DiagramType.OverCrowded), Limit(DiagramType.Parallel)));
+			return Math.Max(0, maximum - TripsOfBelongingDiagrams - kamotsuNumLastWeek);
+		}
+
+		public void IncreaseCapacity(GameInfo gameInfo, LineCapacityUpgrade expected)
+		{
+			if (expected == null || expected != PreviewCapacityUpgrade(gameInfo))
+				throw new LineEquipmentRejectedException(new(LineEquipmentRejectionReason.CapacityUpgradeUnavailable, Name, IsExist));
+
+			if (expected.Kind == LineCapacityUpgradeKind.PassingLoops) ChangeTaihi(expected.PassingLoops, gameInfo);
+			else AddLane(gameInfo);
 		}
 
 		/// <summary>

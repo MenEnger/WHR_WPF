@@ -12,7 +12,14 @@ namespace whr_wpf.Model
 		AddLaneUnavailable,
 		ReduceUnavailable,
 		TaihiUnavailable,
+        CapacityUpgradeUnavailable,
 	}
+
+    public enum LineCapacityUpgradeKind { PassingLoops, AdditionalTracks }
+
+    /// <summary>設備の変更内容と直接運行の上限の見積もり。</summary>
+    public sealed record LineCapacityUpgrade(LineCapacityUpgradeKind Kind, int TrackCount,
+        TaihisenEnum PassingLoops, long Cost, int Before, int After);
 
 	/// <summary>設備操作の拒否理由と判定時点の路線状態。</summary>
 	public sealed record LineEquipmentFailure(LineEquipmentRejectionReason Reason, string LineName, bool IsExist)
