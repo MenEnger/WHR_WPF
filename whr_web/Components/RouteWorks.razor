@@ -9,9 +9,15 @@
         {
             <button type="button" class="primary" @onclick="EditConstruction">@(Route.IsSuspended ? "再建する" : "建設する")</button>
         }
-        else if (Route.LaneNum == 1)
+        else
         {
-            <button type="button" class="quiet-button" @onclick="ConfirmSuspension">休止する</button>
+            <div class="work-actions">
+                <button type="button" class="quiet-button" @onclick="EditConstruction">作り直す</button>
+                @if (Route.LaneNum == 1)
+                {
+                    <button type="button" class="quiet-button" @onclick="ConfirmSuspension">休止する</button>
+                }
+            </div>
         }
     }
     else if (phase == Phase.Suspend)
@@ -25,15 +31,19 @@
     }
     else if (confirmed is { } quote)
     {
-        <h4>@(quote.Reconstruction ? "再建の確認" : "建設の確認")</h4>
+        <h4>@ConstructionLabel(quote.Site.Kind)の確認</h4>
         <p>@quote.Track.Label・@GameText.TrackCount(quote.Lanes)・@quote.Speed km/h・待避線 @GameText.PassingLoops(quote.Passing)</p>
         <dl class="work-quote">
             <div><dt>工事費</dt><dd>@GameText.Yen(quote.Cost)</dd></div>
             <div><dt>所持金</dt><dd>@GameText.Yen(Game.Money)</dd></div>
         </dl>
-        @if (quote.Reconstruction)
+        @if (quote.Site.Kind == ConstructionKind.Resume)
         {
             <p>再建後、運行するには編成とダイヤの設定が必要です。</p>
+        }
+        @if (quote.Site.Kind == ConstructionKind.Rebuild)
+        {
+            <p>工事費の全額がかかり、速度向上の回数は0回に戻ります。直接運行と系統の編成割り当て・本数は引き継ぎます。</p>
         }
         @if (quote.Cost > Game.Money)
         {
@@ -47,7 +57,11 @@
     else
     {
         var quoteAvailable = GetQuote();
-        <h4>@(Route.IsSuspended ? "再建の設定" : "建設の設定")</h4>
+        <h4>@ConstructionLabel(constructionKind)の設定</h4>
+        @if (CurrentConstructionKind != constructionKind)
+        {
+            <p class="work-message" role="alert">路線の状態が変わりました。いったん取り消して選び直してください。</p>
+        }
         <div class="work-fields">
             <div><label for="route-track">軌道規格</label>
                 <select id="route-track" @bind="trackIndex">
@@ -95,9 +109,12 @@
     [Parameter] public EventCallback Applied { get; set; }
 
     private enum Phase { Idle, Construction, Suspend }
+    private enum ConstructionKind { New, Resume, Rebuild }
 
     private sealed record Track(string Label, RailTypeEnum Type, RailGaugeEnum? Gauge, bool Electrified, int MaximumSpeed);
-    private sealed record Quote(Track Track, int Speed, int Lanes, TaihisenEnum Passing, bool Reconstruction, long Cost);
+    private sealed record Site(ConstructionKind Kind, RailTypeEnum Type, RailGaugeEnum Gauge, bool? Electrified,
+        int Speed, int Improvements, int Lanes, TaihisenEnum Passing);
+    private sealed record Quote(Track Track, int Speed, int Lanes, TaihisenEnum Passing, Site Site, long Cost);
 
     private static readonly Track[] tracks =
     [
@@ -109,6 +126,7 @@
     ];
 
     private Phase phase;
+    private ConstructionKind constructionKind;
     private int trackIndex, lanes, originalLanes;
     private TaihisenEnum passing;
     private string speedInput = "";
@@ -117,16 +135,18 @@
     private bool isError, moveFocus;
     private ElementReference workPanel;
     private Track SelectedTrack => tracks[trackIndex];
+    private ConstructionKind CurrentConstructionKind => Route.IsExist ? ConstructionKind.Rebuild :
+        Route.IsSuspended ? ConstructionKind.Resume : ConstructionKind.New;
 
     private void EditConstruction()
     {
-        if (Route.IsExist) return;
+        constructionKind = CurrentConstructionKind;
         message = null;
         trackIndex = 2;
         originalLanes = 2;
         speedInput = "120";
         passing = TaihisenEnum.Every20km;
-        if (Route.IsSuspended)
+        if (constructionKind == ConstructionKind.Resume)
         {
             trackIndex = Array.FindIndex(tracks, item => item.Type == Route.Type &&
                 (item.Type == RailTypeEnum.LinearMotor || item.Gauge == Route.gauge && item.Electrified == Route.IsElectrified));
@@ -147,10 +167,12 @@
     private Quote? GetQuote()
     {
         var track = SelectedTrack;
-        if (Route.IsExist || !int.TryParse(speedInput, NumberStyles.None, CultureInfo.InvariantCulture, out int speed) ||
+        if (CurrentConstructionKind != constructionKind || !int.TryParse(speedInput, NumberStyles.None, CultureInfo.InvariantCulture, out int speed) ||
             !Route.CanConstruct(speed, track.Type, track.Electrified, track.Gauge, lanes)) return null;
         var cost = Route.CalcConstructCost(speed, lanes, track.Type, track.Gauge, track.Electrified, passing, Game);
-        return new(track, speed, lanes, passing, Route.IsSuspended, cost);
+        var site = new Site(constructionKind, Route.Type, Route.gauge, Route.IsElectrified, Route.bestSpeed,
+            Route.bestSpeedUpKaisu, Route.LaneNum, Route.taihisen);
+        return new(track, speed, lanes, passing, site, cost);
     }
 
     private void ReviewConstruction()
@@ -191,7 +213,12 @@
             return;
         }
         phase = Phase.Idle;
-        message = quote.Reconstruction ? "路線を再建しました。" : "路線を建設しました。";
+        message = quote.Site.Kind switch
+        {
+            ConstructionKind.Resume => "路線を再建しました。",
+            ConstructionKind.Rebuild => "路線を作り直しました。",
+            _ => "路線を建設しました。"
+        };
         isError = false;
         await Applied.InvokeAsync();
     }
@@ -238,6 +265,13 @@
         message = text;
         isError = true;
     }
+
+    private static string ConstructionLabel(ConstructionKind kind) => kind switch
+    {
+        ConstructionKind.Resume => "再建",
+        ConstructionKind.Rebuild => "作り直し",
+        _ => "建設"
+    };
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
