@@ -132,5 +132,43 @@ namespace whr_wpf.Model.Tests
             }
             Assert.AreEqual(20, train.HeldUnits + first.useCompositionNum + second.useCompositionNum);
         }
+
+        [TestMethod]
+        public void BusyThroughServiceLeavesCapacityForTheExistingDirectService()
+        {
+            var game = Game();
+            var line = Line(game);
+            game.genkaikyoyo = 0;
+            line.passengersLastWeek = 100_000;
+            line.kamotsuNumLastWeek = 10;
+            var through = Through(game, line);
+            var train = Stock(game, 30);
+            line.SettingComposition(train, 60, DiagramType.LimittedExpressPrior, game);
+            long balance = game.Money;
+
+            var quote = game.PreviewAutomaticServicePlan();
+            Assert.AreEqual((60, 0, 28, balance), (line.runningPerDay, through.runningPerDay, train.HeldUnits, game.Money));
+            Assert.AreEqual(2, quote.Assignments.Length);
+            game.ApplyServicePlan(quote);
+
+            Assert.IsTrue(line.runningPerDay > 0);
+            Assert.IsTrue(through.runningPerDay > 0);
+            Assert.AreEqual(line.CalcGenkaiHonsuu(DiagramType.Parallel, 0),
+                line.runningPerDay + through.runningPerDay + line.kamotsuNumLastWeek);
+            Assert.AreEqual(30, train.HeldUnits + line.useCompositionNum + through.useCompositionNum);
+            Assert.AreEqual(balance, game.Money);
+        }
+
+        [TestMethod]
+        public void ExistingLowDemandServiceStillGetsAFullTrainsFrequencyWhenCapacityAllows()
+        {
+            var game = Game();
+            var line = Line(game);
+            line.passengersLastWeek = 1;
+            var train = Stock(game, 3);
+            line.SettingComposition(train, 60, DiagramType.LimittedExpressPrior, game);
+            var change = game.PreviewAutomaticServicePlan().Assignments.Single();
+            Assert.AreEqual((54, 1, 60), (change.Change.RunningPerDay, change.RequiredUnits, line.runningPerDay));
+        }
     }
 }

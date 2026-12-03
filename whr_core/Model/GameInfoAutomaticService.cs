@@ -36,12 +36,23 @@ namespace whr_wpf.Model
             foreach (var target in targets)
                 AdjustProjection(target, target.PreviousComposition, target.PreviousTrips, -1);
 
-            foreach (bool increase in new[] { true, false, true })
+            // 先に調整する系統が全枠を使わないよう、既存便の最低限の枠を確保する。
+            foreach (var target in targets.Where(target => target.PreviousTrips > 0))
             {
+                target.Trips = 1;
+                AdjustProjection(target, target.Composition, target.Trips, 1);
+                if (target.Line is not null) scheduledDirect.Add(target.Line);
+            }
+
+            for (int pass = 0; pass < 3; pass++)
+            {
+                bool increase = pass != 1;
                 foreach (var target in targets)
                 {
                     AdjustProjection(target, target.Composition, target.Trips, -1);
                     if (target.Line is not null) scheduledDirect.Remove(target.Line);
+                    // 最初の巡では仮の1本を外し、編成数からこの便の本数を計算する。
+                    if (pass == 0) target.Trips = 0;
                     if (target.Trips > 0)
                         target.Units = CurrentUnits(target);
                     int limit = GetTripLimit(target);
