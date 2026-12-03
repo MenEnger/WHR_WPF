@@ -29,10 +29,11 @@
             <Label  Content="{Binding Josharitsu}" HorizontalContentAlignment="Left" HorizontalAlignment="Left" VerticalAlignment="Top" Height="20" FontSize="16" Foreground="White" Padding="10,0,10,0"/>
             <Label  Content="{Binding DiagramNum}" HorizontalContentAlignment="Left" HorizontalAlignment="Left" VerticalAlignment="Top" Height="20" FontSize="16" Foreground="White" Padding="10,0,10,0"/>
             <Label  Content="{Binding DiagramType}" HorizontalContentAlignment="Left" HorizontalAlignment="Left" VerticalAlignment="Top" Height="20" FontSize="16" Foreground="White" Padding="10,0,10,0"/>
+            <Label x:Name="DirectServiceLimitLabel" Content="{Binding DirectServiceLimit}" Height="20" FontSize="16" Foreground="White" Padding="10,0"/>
             
             <Button x:Name="KetteiBtn" Content="決定" Command="{Binding Kettei}" Height="30"/>
             <Button x:Name="SpeedUpBtn" Content="速度を上げる" Command="{Binding SpeedUp}" Height="30" ToolTip="路線のスピードをアップし、所要時間を短縮します"/>
-            <Button x:Name="CapacityUpBtn" Content="輸送力の増強" Command="{Binding CapacityUp}" Height="30" ToolTip="未実装"/>
+            <Button x:Name="CapacityUpBtn" Content="輸送力の増強" Command="{Binding CapacityUp}" Height="30" ToolTip="待避線や線路を増やし、設定できる運行本数を増やします"/>
             <Button x:Name="CloseBtn" Content="閉じる" Command="{Binding Close}" Height="30"/>
         </StackPanel>
     </Grid>
