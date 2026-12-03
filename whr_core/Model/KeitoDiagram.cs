@@ -231,60 +231,32 @@ namespace whr_wpf.Model
 		}
 
 		/// <summary>
-		/// 運行したい本数に合わせて路線のダイアを変更
-		/// 一旦、排他制御ながら副作用がないようにする
-		/// 一時的に副作用があるので排他処理が必要
+		/// 運行したい本数に合わせて各路線の候補ダイヤを計算する。
 		/// </summary>
 		/// <param name="runningPerDay">運行させたい本数</param>
 		/// <param name="gameInfo">ゲーム情報</param>
 		/// <returns>true：ダイア変更して/しなくても走れる  false:変更しても運行本数が限界</returns>
-		[MethodImpl(MethodImplOptions.Synchronized)]
 		public (bool isAcceptableFreq, ImmutableDictionary<Line, DiagramType> lineDiagramPairs) JudgeDiagramForRunningPerDay(int runningPerDay, GameInfo gameInfo)
 		{
-			//現在の各路線のダイヤ設定を温存
-			ImmutableDictionary<Line, DiagramType> originalDiagram =
-				route.ToImmutableDictionary(line => line, line => line.diagram);
+			if (route.Count == 0) return (false, null);
+			var candidates = route.ToImmutableDictionary(line => line, line => line.diagram).ToBuilder();
 
-			//運行したい本数より余剰本数が下回っていればダイヤ変更し余剰を増やす
+			// 同じ余剰本数の区間は経路順で優先する。
 			while (true)
 			{
-				(int maximumRunningPerDay, Line bottleNeck) = CalcMaximumRunningPerDay(gameInfo.genkaikyoyo);
-				if (maximumRunningPerDay < runningPerDay)
+				var (line, capacity) = route.Select(line => (Line: line, Capacity:
+					line.CalcExcessCapacityWithoutSpecifiedKeito(this, false, gameInfo.genkaikyoyo, candidates[line])))
+					.OrderBy(section => section.Capacity).First();
+				if (capacity >= runningPerDay) return (true, candidates.ToImmutable());
+				var next = candidates[line] switch
 				{
-					//本当は副作用が出ないようにしたい
-					switch (bottleNeck.diagram)
-					{
-						case DiagramType.LimittedExpressPrior:
-							bottleNeck.diagram = DiagramType.Regular;
-							break;
-						case DiagramType.Regular:
-							bottleNeck.diagram = DiagramType.OverCrowded;
-							break;
-						case DiagramType.OverCrowded:
-							bottleNeck.diagram = DiagramType.Parallel;
-							break;
-						case DiagramType.Parallel:
-							//ダイヤ設定を復元
-							RestoreLinesDiagram(originalDiagram);
-							return (false, null);
-					}
-				}
-				else
-				{
-					//変更結果を抽出
-					ImmutableDictionary<Line, DiagramType> changedResult =
-						route.ToImmutableDictionary(line => line, line => line.diagram);
-
-					//ダイヤ設定を復元
-					RestoreLinesDiagram(originalDiagram);
-					return (true, changedResult);
-				}
-			}
-
-			///<summary>ダイアグラム復元</summary>
-			void RestoreLinesDiagram(ImmutableDictionary<Line, DiagramType> originalDiagram)
-			{
-				route.ForEach(line => line.diagram = originalDiagram[line]);
+					DiagramType.LimittedExpressPrior => DiagramType.Regular,
+					DiagramType.Regular => DiagramType.OverCrowded,
+					DiagramType.OverCrowded => DiagramType.Parallel,
+					_ => DiagramType.None,
+				};
+				if (next == DiagramType.None) return (false, null);
+				candidates[line] = next;
 			}
 		}
 
@@ -296,6 +268,48 @@ namespace whr_wpf.Model
 		/// <param name="gameInfo"></param>
 		/// 
 		public void SettingComposition(IComposition newComposition, int runningPerDay, GameInfo gameInfo)
+		{
+			var (diagrams, required, stock) = CalculateServiceSetting(newComposition, runningPerDay, gameInfo);
+			if (stock.Missing > 0)
+			{
+				throw new ServiceSettingRejectedException(new(ServiceSettingTarget.Through,
+					ServiceSettingRejectionReason.StockUnavailable, Name, runningPerDay)
+				{
+					RequiredUnits = required,
+					AvailableUnits = stock.Available,
+					CalculatedMissingUnits = stock.Missing,
+				});
+			}
+			ValidateServiceStockReturn(newComposition);
+			ApplyServiceSetting(newComposition, runningPerDay, diagrams, required);
+		}
+
+		public ServiceSettingQuote PreviewServiceSetting(IComposition composition, int runningPerDay, GameInfo gameInfo)
+			=> CreateServiceSettingQuote(composition, runningPerDay, gameInfo, out _);
+
+		public void ApplyServiceSetting(ServiceSettingQuote quote, GameInfo gameInfo)
+		{
+			ArgumentNullException.ThrowIfNull(quote);
+			quote.ValidateTarget(this, gameInfo);
+			var current = CreateServiceSettingQuote(quote.Composition, quote.RunningPerDay, gameInfo, out var diagrams);
+			quote.ValidateTerms(current);
+			if (current.MissingUnits > 0)
+				current.Composition.Purchase(gameInfo, current.MissingUnits);
+			ApplyServiceSetting(current.Composition, current.RunningPerDay, diagrams, current.RequiredUnits);
+		}
+
+		private ServiceSettingQuote CreateServiceSettingQuote(IComposition composition, int runningPerDay,
+			GameInfo gameInfo, out ImmutableDictionary<Line, DiagramType> diagrams)
+		{
+			var (candidates, required, stock) = CalculateServiceSetting(composition, runningPerDay, gameInfo);
+			ValidateServiceStockReturn(composition);
+			diagrams = candidates;
+			return new(this, gameInfo, composition, runningPerDay, required, stock.Missing,
+				sections: route.Select(line => (line, candidates[line])).ToImmutableArray());
+		}
+
+		private (ImmutableDictionary<Line, DiagramType> Diagrams, int Required, ServiceStockAvailability Stock)
+			CalculateServiceSetting(IComposition newComposition, int runningPerDay, GameInfo gameInfo)
 		{
 			if (runningPerDay < 0) { throw new ArgumentOutOfRangeException(nameof(runningPerDay), "運行本数は0以上で指定してください"); }
 			if (gameInfo is null)
@@ -324,20 +338,18 @@ namespace whr_wpf.Model
 			ValidateCompositionAcceptable(newComposition, gameInfo);
 
 			int required = CalcUseCompositionNum(newComposition, runningPerDay, lineDiagramPairs);
-			var stock = ServiceStockAvailability.For(required, newComposition, useComposition, useCompositionNum);
-			if (stock.Missing > 0)
-			{
-				throw new ServiceSettingRejectedException(new(ServiceSettingTarget.Through,
-					ServiceSettingRejectionReason.StockUnavailable, Name, runningPerDay)
-				{
-					RequiredUnits = required,
-					AvailableUnits = stock.Available,
-					CalculatedMissingUnits = stock.Missing,
-				});
-			}
+			return (lineDiagramPairs, required, ServiceStockAvailability.For(required, newComposition, useComposition, useCompositionNum));
+		}
 
+		private void ValidateServiceStockReturn(IComposition newComposition)
+		{
 			if (useComposition != null && !ReferenceEquals(useComposition, newComposition))
 				ServiceStockAvailability.AfterReturn(useComposition, useCompositionNum);
+		}
+
+		private void ApplyServiceSetting(IComposition newComposition, int runningPerDay,
+			ImmutableDictionary<Line, DiagramType> lineDiagramPairs, int required)
+		{
 			ReleaseComposition();
 			newComposition.Use(required);
 			useComposition = newComposition;

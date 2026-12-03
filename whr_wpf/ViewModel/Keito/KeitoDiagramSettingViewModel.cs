@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using whr_wpf.Model;
 using whr_wpf.Util;
@@ -20,6 +19,8 @@ namespace whr_wpf.ViewModel
 		private GameInfo gameInfo;
 		private readonly Func<string, bool> confirmEquipmentChange;
 		private readonly Action<string> showEquipmentChangeError;
+		private readonly Func<string, bool> confirmServiceChange;
+		private readonly Action<string> showServiceChangeError;
 
 		public List<IComposition> CompositionList { get; set; }
 
@@ -50,13 +51,10 @@ namespace whr_wpf.ViewModel
 		}
 
 		/// <summary>
-		/// 運行したい本数に合わせて路線のダイアを変更
-		/// 一旦、排他制御ながら副作用がないようにする
-		/// 一時的に副作用があるので排他処理が必要
+		/// 運行したい本数に合わせて各路線の候補ダイヤを計算する。
 		/// </summary>
 		/// <param name="runningPerDay">運行させたい本数</param>
 		/// <returns>true：ダイア変更して/しなくても走れる  false:ダイア変更しても運行本数が限界</returns>
-		[MethodImpl(MethodImplOptions.Synchronized)]
 		private (bool isAcceptableFreq, ImmutableDictionary<Line, DiagramType> lineDiagramPairs) JudgeDiagramForRunningPerDay(int runningPerDay)
 		{
 			if (keitoDiagram.route == null || keitoDiagram.route.Count == 0 || keitoDiagram.DoesIncludeUnlaidSections())
@@ -121,7 +119,8 @@ namespace whr_wpf.ViewModel
 		}
 
 		internal KeitoDiagramSettingViewModel(GameInfo gameInfo, KeitoDiagram keitoDiagram, KeitoDiagramSettingWindow window,
-			Func<string, bool> confirmEquipmentChange, Action<string> showEquipmentChangeError)
+			Func<string, bool> confirmEquipmentChange, Action<string> showEquipmentChangeError,
+			Func<string, bool> confirmServiceChange = null, Action<string> showServiceChangeError = null)
 		{
 			this.gameInfo = gameInfo;
 			CompositionList = gameInfo.compositions;
@@ -130,6 +129,8 @@ namespace whr_wpf.ViewModel
 			this.window = window;
 			this.confirmEquipmentChange = confirmEquipmentChange;
 			this.showEquipmentChangeError = showEquipmentChangeError;
+			this.confirmServiceChange = confirmServiceChange;
+			this.showServiceChangeError = showServiceChangeError;
 			RunningPerDay = keitoDiagram.runningPerDay;
 
 			Kettei = new KetteiCommand(this);
@@ -193,30 +194,6 @@ namespace whr_wpf.ViewModel
 		}
 
 		/// <summary>
-		/// 不足した編成の購入コスト計算
-		/// </summary>
-		/// <returns></returns>
-		private long CalcCompositionPurchaseCost() => Composition.Price * CalcMissingCompositions();
-
-		/// <summary>
-		/// 不足した編成を購入
-		/// </summary>
-		private void PurchaseMissingCompositions() => Composition.Purchase(gameInfo, CalcMissingCompositions());
-
-		/// <summary>
-		/// 編成と運行本数を設定
-		/// </summary>
-		private void CompositionSetting()
-		{
-			if (!CanCompositonSettting())
-			{
-				return;
-			}
-
-			keitoDiagram.SettingComposition(Composition, RunningPerDay, gameInfo);
-		}
-
-		/// <summary>
 		/// 投入編成数を計算
 		/// </summary>
 		/// <returns></returns>
@@ -225,17 +202,6 @@ namespace whr_wpf.ViewModel
 			(bool _, ImmutableDictionary<Line, DiagramType> lineDiagramPairs) = JudgeDiagramForRunningPerDay(RunningPerDay);
 			if (lineDiagramPairs is null) { return 0; }
 			return keitoDiagram.CalcUseCompositionNum(Composition, RunningPerDay, lineDiagramPairs);
-		}
-
-		/// <summary>
-		/// 不足している編成数を計算
-		/// </summary>
-		/// <returns></returns>
-		private int CalcMissingCompositions()
-		{
-			(bool _, ImmutableDictionary<Line, DiagramType> lineDiagramPairs) = JudgeDiagramForRunningPerDay(RunningPerDay);
-			if (lineDiagramPairs is null) { return 0; }
-			return keitoDiagram.CalcMissingCompositions(Composition, RunningPerDay, lineDiagramPairs);
 		}
 
 		/// <summary>
@@ -283,17 +249,15 @@ namespace whr_wpf.ViewModel
 			public override bool CanExecute(object parameter) => vm.CanCompositonSettting();
 			public override void Execute(object parameter)
 			{
-				//編成が足りるか
-				if (vm.CalcMissingCompositions() > 0)
-				{
-					//不足分購入
-					string text = $"不足する編成を購入するには{MoneyDisplayFormatter.Format(vm.CalcCompositionPurchaseCost())}かかります。よろしいですか？";
-					ExecuteDelegete exec = new ExecuteDelegete(vm.PurchaseMissingCompositions);
-					vm.ExecuteWithMoney(text, exec);
-				}
-
-				//ダイヤ設定
-				vm.ExecuteWithMoney(new ExecuteDelegete(vm.CompositionSetting));
+				ServiceSettingConfirmation.Execute(vm.window,
+					() => vm.keitoDiagram.PreviewServiceSetting(vm.Composition, vm.RunningPerDay, vm.gameInfo),
+					quote =>
+					{
+						if (!ReferenceEquals(quote.Composition, vm.Composition) || quote.RunningPerDay != vm.RunningPerDay)
+							throw new InvalidOperationException("入力が変わりました。見積もりをやり直してください。");
+						vm.keitoDiagram.ApplyServiceSetting(quote, vm.gameInfo);
+					},
+					vm.confirmServiceChange, vm.showServiceChangeError);
 			}
 		}
 

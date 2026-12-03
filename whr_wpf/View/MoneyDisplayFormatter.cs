@@ -1,9 +1,20 @@
 ﻿using System;
 
+using System.Globalization;
+
 namespace whr_wpf.View
 {
 	public static class MoneyDisplayFormatter
 	{
+		/// <summary>購入額は、兆までの表記に収まらない場合も全桁を表示する。</summary>
+		public static string FormatPurchaseCost(long amount)
+		{
+			const long FirstAmountInKei = 100_000_000_000;
+			return amount >= FirstAmountInKei
+				? ((decimal)amount * 100_000).ToString("N0", CultureInfo.InvariantCulture) + "円"
+				: Format(amount);
+		}
+
 		/// <summary>
 		/// お金に単位付与
 		/// </summary>
