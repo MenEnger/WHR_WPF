@@ -1,0 +1,136 @@
+using static whr_wpf.Model.Tests.CurrentBehaviorFixture;
+
+namespace whr_wpf.Model.Tests
+{
+    [TestClass]
+    public class AutomaticServicePlanTests
+    {
+        [TestMethod]
+        public void NewLineGetsAnOfferWithoutWritingForecastIntoLastWeeksResults()
+        {
+            var game = Game();
+            var line = Line(game);
+            var train = Stock(game, 0);
+            long balance = game.Money;
+            var quote = game.PreviewAutomaticServicePlan();
+            var proposal = quote.Assignments.Single();
+            Assert.AreSame(line, proposal.Change.Line);
+            Assert.AreSame(train, proposal.Change.Composition);
+            // 9km・平均54km/hなので、一編成が540分に54本走る。
+            Assert.AreEqual(54, proposal.Change.RunningPerDay);
+            Assert.AreEqual((1, 100L), (quote.Purchases.Single().Quantity, quote.Cost));
+            Assert.AreEqual((0, 0, 0, balance), (line.passengersLastWeek, line.runningPerDay, train.HeldUnits, game.Money));
+
+            game.Money = quote.Cost - 1;
+            Assert.ThrowsException<MoneyShortException>(() => game.ApplyServicePlan(quote));
+            Assert.AreEqual((0, 0, 0, 99L), (line.passengersLastWeek, line.runningPerDay, train.HeldUnits, game.Money));
+            game.Money = quote.Cost;
+            game.ApplyServicePlan(quote);
+            Assert.AreEqual((0, proposal.Change.RunningPerDay, 1, 0L),
+                (line.passengersLastWeek, line.runningPerDay, line.useCompositionNum, game.Money));
+        }
+
+        [TestMethod]
+        public void SharedDemandIsCoveredByThroughServiceBeforeProposingDirectTrips()
+        {
+            var game = Game();
+            var line = Line(game);
+            var service = Through(game, line);
+            var older = Stock(game);
+            var newer = Stock(game);
+            var quote = game.PreviewAutomaticServicePlan();
+            Assert.AreSame(service, quote.Assignments.Single().Change.Through);
+            Assert.AreSame(newer, quote.Assignments.Single().Change.Composition);
+            Assert.AreEqual((0, 0, 10, 10), (line.runningPerDay, service.runningPerDay, older.HeldUnits, newer.HeldUnits));
+        }
+
+        [TestMethod]
+        public void MissingCompatibleTrainRejectsTheWholeProposalWithoutClearingOriginalService()
+        {
+            var game = Game();
+            var existing = Line(game);
+            var unsupported = Line(game);
+            unsupported.Type = RailTypeEnum.LinearMotor;
+            var train = Stock(game, 4);
+            existing.SettingComposition(train, 60, DiagramType.LimittedExpressPrior, game);
+            long balance = game.Money;
+            var rejected = Assert.ThrowsException<ServiceSettingRejectedException>(() => game.PreviewAutomaticServicePlan());
+            Assert.AreEqual(ServiceSettingRejectionReason.NoCompatibleComposition, rejected.Failure.Reason);
+            Assert.AreSame(train, existing.useComposition);
+            Assert.AreEqual((60, 2, 0, balance), (existing.runningPerDay, train.HeldUnits, unsupported.runningPerDay, game.Money));
+        }
+
+        [TestMethod]
+        public void ZeroDemandKeepsAnExistingServiceAndAnUnlaidLineOutOfTheProposal()
+        {
+            var game = Game();
+            var existing = Line(game);
+            var unlaid = Line(game, false);
+            existing.retentionRate = 0;
+            var train = Stock(game);
+            existing.SettingComposition(train, 60, DiagramType.LimittedExpressPrior, game);
+            game.ApplyServicePlan(game.PreviewAutomaticServicePlan());
+            Assert.AreSame(train, existing.useComposition);
+            Assert.AreEqual((60, 0, 8), (existing.runningPerDay, unlaid.runningPerDay, train.HeldUnits));
+        }
+
+        [TestMethod]
+        public void LongRouteFindsTheFirstPositiveFrequencyEvenWhenOneTrainCannotRunIt()
+        {
+            var game = Game();
+            var line = Line(game);
+            line.Distance = 1500;
+            var train = Stock(game);
+            var quote = game.PreviewAutomaticServicePlan();
+            var proposal = quote.Assignments.Single();
+            Assert.AreSame(train, proposal.Change.Composition);
+            Assert.IsTrue(proposal.Change.RunningPerDay > 0);
+            Assert.IsTrue(proposal.RequiredUnits > 1);
+        }
+
+        [TestMethod]
+        public void AtEightyPercentThirdPassRestoresTheTrainRemovedInTheSecondPass()
+        {
+            var game = Game();
+            var line = Line(game);
+            game.genkaikyoyo = 0;
+            var train = Stock(game);
+            long supply = train.PassengerCapacity * 3L * 54;
+            int firstAtEighty = Enumerable.Range(1, 100_000).First(demand => demand * 5000L / 7 / supply == 80);
+            line.passengersLastWeek = firstAtEighty - 1;
+            var lower = game.PreviewAutomaticServicePlan().Assignments.Single();
+            Assert.AreEqual((54, 1), (lower.Change.RunningPerDay, lower.RequiredUnits));
+            line.passengersLastWeek++;
+            var higher = game.PreviewAutomaticServicePlan().Assignments.Single();
+            Assert.AreEqual((100, 2), (higher.Change.RunningPerDay, higher.RequiredUnits));
+            Assert.AreEqual(0, line.runningPerDay);
+        }
+
+        [TestMethod]
+        public void SharedTrackUsesFinalLayoutToReserveStockForBothThroughServices()
+        {
+            var game = Game();
+            var line = Line(game);
+            game.genkaikyoyo = 0;
+            var first = Through(game, line);
+            var second = Through(game, line);
+            var train = Stock(game, 20);
+            second.SettingComposition(train, 5, game);
+            line.passengersLastWeek = 25_000;
+            var quote = game.PreviewAutomaticServicePlan();
+            CollectionAssert.AreEqual(new[] { first, second }, quote.Assignments.Select(item => item.Change.Through).ToArray());
+            Assert.AreEqual((0, 5, DiagramType.LimittedExpressPrior), (first.runningPerDay, second.runningPerDay, line.diagram));
+
+            game.ApplyServicePlan(quote);
+            Assert.AreEqual(DiagramType.Parallel, line.diagram);
+            Assert.IsTrue(line.Josharitsu < 80);
+            foreach (var assignment in quote.Assignments)
+            {
+                var through = assignment.Change.Through;
+                Assert.AreEqual(line.CalcUseCompositionNum(train, through.runningPerDay, line.diagram), through.useCompositionNum);
+                Assert.AreEqual(assignment.RequiredUnits, through.useCompositionNum);
+            }
+            Assert.AreEqual(20, train.HeldUnits + first.useCompositionNum + second.useCompositionNum);
+        }
+    }
+}

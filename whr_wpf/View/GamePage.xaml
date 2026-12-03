@@ -32,7 +32,7 @@
                     <Separator/>
                     <Button Content="路線コマンド" Command="{Binding Line}"/>
                     <Button x:Name="SemiautomaticServiceButton" Content="半自動ダイヤ設定" Command="{Binding SemiautomaticService}"/>
-                    <Button Content="自動ダイヤ設定"  IsEnabled="False" ToolTip="未実装です"/>
+                    <Button x:Name="AutomaticServiceButton" Content="自動ダイヤ設定" Command="{Binding AutomaticService}"/>
                     <Button Content="技術開発" Command="{Binding TechDevelop}"/>
                     <Button Content="車両" Command="{Binding Vehicle}"/>
                     <Button Content="収支情報" Command="{Binding LineFinancialOverview}"/>

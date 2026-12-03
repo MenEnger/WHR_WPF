@@ -114,14 +114,23 @@ namespace whr_wpf.Model
                 trips += line.belongingKeitoDiagrams.Sum(item =>
                     (long)(through.TryGetValue(item, out var planned) ? planned.RunningPerDay : item.runningPerDay));
 
-                int start = line.diagram == DiagramType.None ? 0 : Array.IndexOf(ServicePlanDiagramOrder, line.diagram);
-                if (start < 0) throw new InvalidOperationException("現在のダイヤを判定できません。");
-                var candidate = ServicePlanDiagramOrder.Skip(start)
-                    .FirstOrDefault(diagram => line.CalcGenkaiHonsuu(diagram, genkaikyoyo) >= trips, DiagramType.None);
+                var candidate = FindServicePlanDiagram(line, trips);
                 if (candidate == DiagramType.None) throw Reject(change, ServiceSettingRejectionReason.FrequencyExceeded);
                 result.Add(line, candidate);
             }
             return result;
+        }
+
+        private DiagramType FindServicePlanDiagram(Line line, long trips)
+        {
+            int start = line.diagram == DiagramType.None ? 0 : Array.IndexOf(ServicePlanDiagramOrder, line.diagram);
+            if (start < 0) throw new InvalidOperationException("現在のダイヤを判定できません。");
+            for (int index = start; index < ServicePlanDiagramOrder.Length; index++)
+            {
+                var candidate = ServicePlanDiagramOrder[index];
+                if (line.CalcGenkaiHonsuu(candidate, genkaikyoyo) >= trips) return candidate;
+            }
+            return DiagramType.None;
         }
 
         private void CheckUneditedAllocations(Dictionary<Line, DiagramType> projected,

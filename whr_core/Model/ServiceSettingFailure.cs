@@ -13,6 +13,7 @@ namespace whr_wpf.Model
 		Unavailable,
 		FrequencyExceeded,
 		StockUnavailable,
+		NoCompatibleComposition,
 	}
 
 	/// <summary>運行設定の拒否理由と既存の評価順で取得した値。</summary>
