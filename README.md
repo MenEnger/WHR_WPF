@@ -44,6 +44,8 @@ dotnet build whr_wpf/whr_wpf.csproj -o artifacts/e2e/app
 powershell.exe -NoProfile -STA -ExecutionPolicy RemoteSigned -File tests/e2e/Start-AndAdvanceWeek.ps1 -AppPath artifacts/e2e/app/世界鉄道網.exe
 ```
 
+同じコマンドに `-Journey FileDialogs` を付けると、シナリオのフォルダー選択、保存、再起動して再開する操作を実際のWindows標準ダイアログで確認します。アプリのコピー、検証用シナリオ、セーブはその実行専用の作業ディレクトリに置きます。
+
 テストは専用の小さなシナリオでゲームを起動し、週送りの前後で画面の日付と所持金を確認します。原作の配布データは不要です。成功時は起動から終了までの秒数、失敗時は確認できなかった操作とゲームの状態を出力します。実行ごとのビルドのコピーとシナリオは `artifacts/e2e/run-*` に残ります。確認後に削除できます。通常の `dotnet test` と、実画面での手動チェックとは別に実行します。
 
 対象の選び方と実測結果は [ADR 0055](docs/decisions/0055-wpf-e2e-first-week.md) を参照してください。

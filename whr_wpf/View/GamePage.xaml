@@ -43,8 +43,8 @@
                     <TextBlock x:Name="MapNumberLabel" Visibility="Collapsed" VerticalAlignment="Center" Margin="3,0"
                                AutomationProperties.LiveSetting="Polite"/>
                     <Separator/>
-                    <Button Content="セーブ" Command="{Binding Save}" />
-                    <Button Content="終了" Command="{Binding Exit}"/>
+                    <Button x:Name="SaveGameButton" Content="セーブ" Command="{Binding Save}" />
+                    <Button x:Name="ExitGameButton" Content="終了" Command="{Binding Exit}"/>
                 </ToolBar>
             </ToolBarTray>
         </Grid>
