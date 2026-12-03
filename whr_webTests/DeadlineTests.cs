@@ -64,6 +64,36 @@ public sealed class DeadlineTests
         Assert.IsTrue(screen.Find(".advance").HasAttribute("disabled"));
     }
 
+    [TestMethod]
+    public async Task BatchDeadlineKeepsCompletedWeeksAndEarlierNotificationsVisible()
+    {
+        using var ui = new BunitContext();
+        ui.JSInterop.Mode = JSRuntimeMode.Loose;
+        ui.Services.AddSingleton<Func<DifficultyLevelEnum, GameInfo>>((DifficultyLevelEnum difficulty) =>
+        {
+            var game = Start(difficulty, goal: 9_000);
+            SetFinalWeek(game);
+            game.MYear = 1881;
+            game.SteamYear = 1881;
+            game.warModeList.Add(new GameInfo.WarMode { StartYear = 1881, EndYear = 1885, kamotsuIndex = 110 });
+            return game;
+        });
+        var screen = ui.Render<App>();
+        screen.Find(".start-actions button").Click();
+        screen.Find(".time-actions button:first-child").Click();
+        screen.Find("#week-limit").Change("50");
+        await screen.Find("[aria-labelledby=week-settings-title] button.primary").ClickAsync(new());
+
+        StringAssert.Contains(screen.Markup, "48週完了。ゲームの終了条件に達しました。");
+        StringAssert.Contains(screen.Markup, "1882年1月・第1週");
+        StringAssert.Contains(screen.Find("[role=alert]").TextContent, "1881年末までに目標を達成できなかった");
+        var notifications = screen.FindAll(".events li");
+        Assert.AreEqual(2, notifications.Count);
+        StringAssert.Contains(notifications[0].TextContent, "蒸気機関車");
+        StringAssert.Contains(notifications[1].TextContent, "戦時体制");
+        Assert.IsTrue(screen.Find(".advance").HasAttribute("disabled"));
+    }
+
     private static GameInfo Start(DifficultyLevelEnum difficulty, long goal)
     {
         var game = new GameInfo(new Random(1)) { Difficulty = difficulty };
