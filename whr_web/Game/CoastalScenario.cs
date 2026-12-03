@@ -19,14 +19,14 @@ internal static class CoastalScenario
         });
         game.InitializeScenarioNetwork(new ScenarioNetwork(
             [
-                new("潮凪港", 1, StationSize.Capital, 290, 382, 72_000, 60),
-                new("浜風", 1, StationSize.Other, 420, 455, 19_000, 22),
-                new("白浦", 1, StationSize.Transit, 558, 345, 42_000, 40),
-                new("柊野", 1, StationSize.Transit, 483, 218, 33_000, 27),
-                new("朝峰", 1, StationSize.Other, 665, 135, 12_000, 18),
-                new("青河", 1, StationSize.Other, 754, 255, 23_000, 29),
-                new("遠瀬", 1, StationSize.Other, 706, 425, 18_000, 24),
-                new("夕浜", 1, StationSize.Other, 213, 241, 15_000, 17)
+                new("潮凪港", 1, StationSize.Capital, 284, 443, 72_000, 60),
+                new("浜風", 1, StationSize.Other, 412, 527, 19_000, 22),
+                new("白浦", 1, StationSize.Transit, 547, 400, 42_000, 40),
+                new("柊野", 1, StationSize.Transit, 473, 253, 33_000, 27),
+                new("朝峰", 1, StationSize.Other, 652, 157, 12_000, 18),
+                new("青河", 1, StationSize.Other, 739, 296, 23_000, 29),
+                new("遠瀬", 1, StationSize.Other, 692, 493, 18_000, 24),
+                new("夕浜", 1, StationSize.Other, 209, 279, 15_000, 17)
             ],
             [
                 new("湾岸線", 0, 1, LineGrade.Main, 18, LinePropertyType.Plain),

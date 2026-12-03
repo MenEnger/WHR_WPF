@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readFile, writeFile } = require("node:fs/promises");
 
 function bmp(red, green, blue) {
     const bytes = Buffer.alloc(58);
@@ -107,6 +108,42 @@ module.exports = async function testScenario(browser, url) {
         await map.getByRole("button", { name: "京都", exact: true }).tap();
         await page.getByRole("heading", { name: "京都 駅" }).waitFor();
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+
+        await page.getByRole("button", { name: "次の週へ" }).tap();
+        await page.getByText("1890年1月・第2週").waitFor();
+        const balance = page.locator(".stat").filter({ hasText: "所持金" }).locator("dd");
+        const income = page.locator(".stat").filter({ hasText: "前週の収入" }).locator("dd");
+        const expense = page.locator(".stat").filter({ hasText: "前週の支出" }).locator("dd");
+        const savedBalance = await balance.textContent();
+        const savedIncome = await income.textContent();
+        const savedExpense = await expense.textContent();
+        const downloadEvent = page.waitForEvent("download");
+        await page.getByRole("button", { name: "セーブ", exact: true }).tap();
+        const download = await downloadEvent;
+        assert.match(download.suggestedFilename(), /\.whrsave$/);
+        const saved = await readFile(await download.path());
+        if (process.env.WHR_WEB_SAVE_SAMPLE) await writeFile(process.env.WHR_WEB_SAVE_SAMPLE, saved);
+        await page.getByText("セーブのダウンロードを開始しました。").waitFor();
+
+        await page.getByRole("button", { name: "タイトルへ", exact: true }).tap();
+        await page.getByRole("button", { name: "タイトルに戻る" }).tap();
+        await picker.setInputFiles(files);
+        await mode.selectOption({ label: "内陸事業" });
+        const resume = page.getByRole("button", { name: "セーブから再開", exact: true });
+        await resume.setInputFiles(payload(download.suggestedFilename(), "破損したセーブ"));
+        await page.getByRole("alert").getByText(/セーブを読み込めませんでした/).waitFor();
+        assert.equal(await mode.evaluate(select => select.selectedOptions[0].text), "内陸事業");
+        await resume.setInputFiles(payload(download.suggestedFilename(), saved));
+        await page.getByRole("heading", { name: "内陸事業" }).waitFor();
+        await page.getByText("1890年1月・第2週").waitFor();
+        assert.equal(await balance.textContent(), savedBalance);
+        assert.equal(await income.textContent(), savedIncome);
+        assert.equal(await expense.textContent(), savedExpense);
+        assert.equal(await page.getByLabel("駅名表示").isChecked(), false);
+        await map.getByRole("button", { name: "京都", exact: true }).waitFor();
+        assert.deepEqual(await pixel(map), [20, 70, 40]);
+        await page.getByRole("button", { name: "次の週へ" }).tap();
+        await page.getByText("1890年1月・第3週").waitFor();
 
         await page.getByRole("button", { name: "タイトルへ", exact: true }).tap();
         await page.getByRole("button", { name: "タイトルに戻る" }).tap();

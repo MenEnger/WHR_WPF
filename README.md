@@ -16,6 +16,8 @@ Web版は .NET 10 SDK で起動します。独自シナリオで地図上の駅�
 
 タイトルで旧形式のシナリオを使うには、「シナリオファイルを選ぶ」で `index.mod` とCSV、地図BMPを同じフォルダーからまとめて選びます。選んだファイルはブラウザ内で読み込みます。
 
+プレイ中に「セーブ」を押すと、`.whrsave` のダウンロードが始まります。タイトルの「セーブから再開」でファイルを選ぶと、日時と資金、表示していた地図と駅名設定が戻ります。
+
 ```sh
 dotnet run --project whr_web --urls http://localhost:5070
 dotnet publish whr_web -c Release -o artifacts/web-publish

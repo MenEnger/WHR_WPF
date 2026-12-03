@@ -12,7 +12,10 @@
     </div>
     @if (game is not null)
     {
-        <button type="button" class="quiet-button" disabled="@(activeAdvance is not null || showWeeks)" @onclick="() => confirmExit = true">タイトルへ</button>
+        <div class="game-actions">
+            <button type="button" class="quiet-button" disabled="@ControlsLocked" @onclick="DownloadSave">セーブ</button>
+            <button type="button" class="quiet-button" disabled="@(activeAdvance is not null || showWeeks || saving)" @onclick="BeginExit">タイトルへ</button>
+        </div>
     }
 </header>
 
@@ -65,8 +68,14 @@
                     {
                         <button type="button" class="quiet-button" @onclick="ClearImport" disabled="@importing">潮凪地方に戻す</button>
                     }
-                    @if (importing) { <p role="status">シナリオを読み込み中です。</p> }
+                    @if (importing && !resuming) { <p role="status">シナリオを読み込み中です。</p> }
                     @if (scenarioError is not null) { <p class="work-message" role="alert">@scenarioError</p> }
+                </section>
+                <section class="scenario-picker" aria-labelledby="resume-file-title">
+                    <label id="resume-file-title" for="resume-file">セーブから再開</label>
+                    <InputFile @key="resumePickerKey" id="resume-file" OnChange="ResumeGame" accept=".whrsave" disabled="@importing" />
+                    @if (resuming) { <p role="status">セーブを読み込み中です。</p> }
+                    @if (resumeError is not null) { <p class="work-message" role="alert">@resumeError</p> }
                 </section>
             </div>
             <div class="start-illustration" aria-hidden="true"><div class="terrain"></div><div class="map-grid"></div>
@@ -85,6 +94,10 @@
                 <button type="button" class="primary advance" disabled="@ControlsLocked" @onclick="AdvanceWeek">次の週へ <span aria-hidden="true">→</span></button>
             </div>
         </section>
+        @if (saving || saveNotice is not null)
+        {
+            <p class="notice @(saveFailed ? "error" : "")" role="@(saveFailed ? "alert" : "status")">@(saving ? "セーブを準備しています。" : saveNotice)</p>
+        }
         @if (confirmExit)
         {
             <section class="notice panel" aria-label="終了確認">
@@ -138,12 +151,12 @@
                     </ul>
                 </header>
                 <div class="map-toolbar" role="group" aria-label="地図表示">
-                    <label><input type="checkbox" @bind="showStationNames">駅名表示</label>
+                    <label><input type="checkbox" checked="@showStationNames" disabled="@saving" @onchange="ChangeStationNames">駅名表示</label>
                     @if (game.Maps > 1)
                     {
-                        <button type="button" class="quiet-button" @onclick="() => ChangeMap(-1)">前の地図</button>
+                        <button type="button" class="quiet-button" disabled="@saving" @onclick="() => ChangeMap(-1)">前の地図</button>
                         <span role="status">@mapNumber / @game.Maps</span>
-                        <button type="button" class="quiet-button" @onclick="() => ChangeMap(1)">次の地図</button>
+                        <button type="button" class="quiet-button" disabled="@saving" @onclick="() => ChangeMap(1)">次の地図</button>
                     }
                 </div>
                 <RailMap Stations="visibleStations" Lines="visibleLines" SelectedStation="selectedStation" SelectedLine="selectedLine"
@@ -170,15 +183,17 @@
     private ElementReference title;
     private ElementReference batchFocus;
     private bool moveBatchFocus;
-    private ScenarioImporter? scenarioImporter;
+    private LocalGameFiles? localFiles;
     private LocalScenario? imported;
-    private string? scenarioError;
-    private int modeIndex, filePickerKey, mapNumber = 1;
-    private bool importing, showStationNames = true;
+    private string? scenarioError, resumeError;
+    private int modeIndex, filePickerKey, resumePickerKey, mapNumber = 1;
+    private bool importing, resuming, saving, saveFailed, showStationNames = true;
+    private string? saveNotice;
     private IReadOnlyList<Station> visibleStations = [];
     private IReadOnlyList<Line> visibleLines = [];
-    private string? CurrentMapUrl => imported?.Maps[mapNumber - 1];
-    private bool ControlsLocked => gameOver is not null || confirmExit || showWeeks || activeAdvance is not null;
+    private const string BuiltInMapUrl = "maps/coastal.png";
+    private string CurrentMapUrl => imported?.Maps[mapNumber - 1] ?? BuiltInMapUrl;
+    private bool ControlsLocked => gameOver is not null || confirmExit || showWeeks || activeAdvance is not null || saving;
 
     private async Task Start()
     {
@@ -209,16 +224,17 @@
         if (importing || game is not null) return;
         importing = true;
         scenarioError = null;
+        resumeError = null;
         try
         {
-            if (args.FileCount > ScenarioImporter.MaximumSelectedFiles)
-                throw new InvalidDataException($"選べるファイルは{ScenarioImporter.MaximumSelectedFiles}件までです。");
-            scenarioImporter ??= new ScenarioImporter(Js);
-            var prepared = await scenarioImporter.LoadAsync(args.GetMultipleFiles(ScenarioImporter.MaximumSelectedFiles));
+            if (args.FileCount > LocalGameFiles.MaximumSelectedFiles)
+                throw new InvalidDataException($"選べるファイルは{LocalGameFiles.MaximumSelectedFiles}件までです。");
+            localFiles ??= new LocalGameFiles(Js);
+            var prepared = await localFiles.LoadAsync(args.GetMultipleFiles(LocalGameFiles.MaximumSelectedFiles));
             var previous = imported;
             imported = prepared;
             modeIndex = 0;
-            if (previous is not null) await scenarioImporter.ReleaseAsync(previous.Maps);
+            if (previous is not null) await localFiles.ReleaseAsync(previous.Maps);
         }
         catch (ScenarioReadException error) { scenarioError = GameText.ReadError(error); }
         catch (ScenarioValidationException error) { scenarioError = $"{error.PropertyName} の値が無効です。"; }
@@ -236,20 +252,79 @@
         }
     }
 
+    private async Task ResumeGame(InputFileChangeEventArgs args)
+    {
+        if (importing || game is not null) return;
+        importing = resuming = true;
+        scenarioError = null;
+        resumeError = null;
+        try
+        {
+            localFiles ??= new LocalGameFiles(Js);
+            var saved = await localFiles.ResumeAsync(args.File);
+            var previous = imported;
+            imported = saved.Scenario;
+            game = saved.Scenario.Game;
+            mapNumber = saved.ActiveMap;
+            showStationNames = saved.ShowStationNames;
+            hasAdvanced = game.Year != game.SelectedMode.Year || game.Month != 1 || game.Week != 1;
+            freeMode = game.MYear == game.BasicYear + 420 && game.SelectedMode.MYear != game.MYear;
+            UpdateMapTargets();
+            if (previous is not null) await localFiles.ReleaseAsync(previous.Maps);
+        }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or IOException or JSException or InvalidOperationException)
+        {
+            Logger.LogWarning(error, "セーブを読み込めませんでした。");
+            resumeError = "セーブを読み込めませんでした。形式とファイルの内容を確認してください。";
+        }
+        finally
+        {
+            importing = resuming = false;
+            resumePickerKey++;
+            moveFocus = true;
+        }
+    }
+
+    private async Task DownloadSave()
+    {
+        if (game is null || ControlsLocked) return;
+        saving = true;
+        saveFailed = false;
+        saveNotice = null;
+        try
+        {
+            localFiles ??= new LocalGameFiles(Js);
+            await localFiles.SaveAsync(game, imported?.Maps ?? [BuiltInMapUrl], mapNumber, showStationNames);
+            saveNotice = "セーブのダウンロードを開始しました。";
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or InvalidOperationException or JSException)
+        {
+            Logger.LogWarning(error, "セーブを書き出せませんでした。");
+            saveNotice = "セーブを書き出せませんでした。ゲームはそのまま続けられます。";
+            saveFailed = true;
+        }
+        finally { saving = false; }
+    }
+
     private async Task ClearImport()
     {
         var previous = imported;
         imported = null;
         scenarioError = null;
         modeIndex = 0;
-        if (previous is not null && scenarioImporter is not null) await scenarioImporter.ReleaseAsync(previous.Maps);
+        if (previous is not null && localFiles is not null) await localFiles.ReleaseAsync(previous.Maps);
     }
 
     private void ChangeMap(int offset)
     {
-        if (game is null || game.Maps < 2) return;
+        if (saving || game is null || game.Maps < 2) return;
         mapNumber = (mapNumber - 1 + offset + game.Maps) % game.Maps + 1;
         UpdateMapTargets();
+    }
+
+    private void ChangeStationNames(ChangeEventArgs args)
+    {
+        if (!saving && args.Value is bool visible) showStationNames = visible;
     }
 
     private void UpdateMapTargets()
@@ -300,7 +375,7 @@
 
     private async Task RunWeeks(WeekAdvanceOptions options)
     {
-        if (game is null || gameOver is not null || confirmExit || activeAdvance is not null) return;
+        if (game is null || gameOver is not null || confirmExit || activeAdvance is not null || saving) return;
         showWeeks = false;
         batchSummary = null;
         events.Clear();
@@ -344,11 +419,14 @@
 
     private async Task ReturnToTitle()
     {
+        if (saving || activeAdvance is not null) return;
         game = null;
         selectedStation = null;
         selectedLine = null;
         gameOver = null;
         batchSummary = null;
+        saveNotice = null;
+        saveFailed = false;
         events.Clear();
         hasAdvanced = freeMode = confirmExit = false;
         mapNumber = 1;
@@ -359,11 +437,16 @@
         await ClearImport();
     }
 
+    private void BeginExit()
+    {
+        if (!saving && activeAdvance is null && !showWeeks) confirmExit = true;
+    }
+
     public async ValueTask DisposeAsync()
     {
-        if (scenarioImporter is null) return;
+        if (localFiles is null) return;
         await ClearImport();
-        await scenarioImporter.DisposeAsync();
+        await localFiles.DisposeAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

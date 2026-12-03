@@ -9,7 +9,7 @@ const testScenario = require("./ScenarioSmoke.cjs");
 const prefix = "/WHR_WPF/";
 const contentTypes = {
     ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript",
-    ".mjs": "text/javascript", ".wasm": "application/wasm", ".json": "application/json"
+    ".mjs": "text/javascript", ".wasm": "application/wasm", ".json": "application/json", ".png": "image/png"
 };
 
 function servePublishedFiles(root) {

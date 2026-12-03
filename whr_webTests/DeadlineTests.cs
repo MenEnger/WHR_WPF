@@ -30,7 +30,7 @@ public sealed class DeadlineTests
         Assert.IsTrue(screen.Find(".advance").HasAttribute("disabled"));
         Assert.AreEqual(1881, started!.Year);
 
-        screen.Find(".topbar button").Click();
+        screen.Find(".topbar button:last-child").Click();
         screen.Find("[aria-label=終了確認] button.primary").Click();
         screen.Find(".start-actions button").Click();
         Assert.AreEqual(2, starts);
