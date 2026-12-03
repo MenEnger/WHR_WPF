@@ -10,6 +10,25 @@
 
 0.1.1.0 (α版)  
 
+## Web版
+
+Web版は .NET 10 SDK で起動します。独自シナリオで地図上の駅・路線を選び、週送りと収支の更新を確認できます。機能と進捗は [Web版の機能対応表](docs/design/web-feature-parity.md) を参照してください。
+
+```sh
+dotnet run --project whr_web --urls http://localhost:5070
+dotnet publish whr_web -c Release -o artifacts/web-publish
+```
+
+静的サーバーや GitHub Pages で配信するときは、`artifacts/web-publish/wwwroot` の中身を配信元にします。ブラウザから `index.html` を HTTP または HTTPS で開きます。既存のWindows版のビルド手順は別に記載しています。
+
+Edge と Node.js がある Windows では、公開ファイルだけを `/WHR_WPF/` 配下に配信するブラウザ試験を実行できます。
+
+```powershell
+npm install --prefix artifacts/web-browser --no-audit --no-fund playwright@1.65.2
+$env:NODE_PATH = (Resolve-Path artifacts/web-browser/node_modules).Path
+node tests/web/Smoke.cjs artifacts/web-publish/wwwroot
+```
+
 ## 開発環境
 
 - Windows 10  

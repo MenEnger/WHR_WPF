@@ -1,0 +1,62 @@
+<aside class="network-panel panel" aria-labelledby="network-heading">
+    <h2 id="network-heading">路線網</h2>
+    <div class="segments" role="group" aria-label="一覧の表示対象">
+        <button type="button" aria-pressed="@(ShowRoutes ? "false" : "true")" @onclick="() => ChangeList.InvokeAsync(false)">駅 <span>@Stations.Count</span></button>
+        <button type="button" aria-pressed="@(ShowRoutes ? "true" : "false")" @onclick="() => ChangeList.InvokeAsync(true)">路線 <span>@Lines.Count</span></button>
+    </div>
+    <ul class="network-list" aria-label="@(ShowRoutes ? "路線一覧" : "駅一覧")">
+        @if (ShowRoutes)
+        {
+            @foreach (var line in Lines)
+            {
+                <li @key="line"><button type="button" aria-pressed="@(line == SelectedLine ? "true" : "false")" @onclick="() => SelectLine.InvokeAsync(line)">
+                    <span class="list-symbol @(line.IsExist ? "active-rail" : "planned-rail")" aria-hidden="true"></span>
+                    <span><strong>@line.Name</strong><small>@line.Start.Name〜@line.End.Name</small></span>
+                    <span class="chevron" aria-hidden="true">›</span>
+                </button></li>
+            }
+        }
+        else
+        {
+            @foreach (var station in Stations)
+            {
+                <li @key="station"><button type="button" aria-pressed="@(station == SelectedStation ? "true" : "false")" @onclick="() => SelectStation.InvokeAsync(station)">
+                    <span class="list-symbol station-symbol" aria-hidden="true"></span>
+                    <span><strong>@station.Name</strong><small>接続 @station.BelongingLines.Count 路線</small></span>
+                    <span class="chevron" aria-hidden="true">›</span>
+                </button></li>
+            }
+        }
+    </ul>
+
+    <section class="selected-info" aria-label="選択した駅または路線" aria-live="polite">
+        @if (SelectedStation is { } stationDetails)
+        {
+            <h3>@stationDetails.Name <small>駅</small></h3>
+            <dl><div><dt>人口</dt><dd>@stationDetails.Population.ToString("N0") 人</dd></div>
+                <div><dt>接続路線</dt><dd>@stationDetails.BelongingLines.Count 本</dd></div></dl>
+        }
+        else if (SelectedLine is { } routeDetails)
+        {
+            <h3>@routeDetails.Name <small>@GameText.NetworkStatus(routeDetails)</small></h3>
+            <p>@routeDetails.Start.Name〜@routeDetails.End.Name</p>
+            <dl><div><dt>距離</dt><dd>@routeDetails.Distance km</dd></div>
+                @if (routeDetails.IsExist)
+                {
+                    <div><dt>最高速度</dt><dd>@routeDetails.bestSpeed km/h</dd></div>
+                }
+            </dl>
+        }
+    </section>
+</aside>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Station> Stations { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<Line> Lines { get; set; } = [];
+    [Parameter] public Station? SelectedStation { get; set; }
+    [Parameter] public Line? SelectedLine { get; set; }
+    [Parameter] public bool ShowRoutes { get; set; }
+    [Parameter] public EventCallback<bool> ChangeList { get; set; }
+    [Parameter] public EventCallback<Station> SelectStation { get; set; }
+    [Parameter] public EventCallback<Line> SelectLine { get; set; }
+}
