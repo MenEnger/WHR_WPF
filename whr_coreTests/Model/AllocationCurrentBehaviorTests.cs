@@ -44,18 +44,20 @@ namespace whr_wpf.Model.Tests
         }
 
         [TestMethod]
-        public void CurrentBehaviorPartlyUnavailableReplacementReleasesOldDirectStockBeforeThrowing()
+        public void PartlyUnavailableReplacementKeepsTheOldDirectService()
         {
             var game = Game();
             var line = Line(game);
             var oldStock = Stock(game);
             line.SettingComposition(oldStock, 60, DiagramType.LimittedExpressPrior, game);
             var newStock = Stock(game, 1);
-            // 一部だけ足りない場合は事前チェックを通り、旧編成を返却した後で失敗する。
-            Assert.ThrowsException<StockShortageException>(() => line.SettingComposition(newStock, 60, DiagramType.Regular, game));
-            Assert.IsNull(line.useComposition);
-            Assert.AreEqual((10, 1, 0, 0, DiagramType.LimittedExpressPrior),
-                (oldStock.HeldUnits, newStock.HeldUnits, line.useCompositionNum, line.runningPerDay, line.diagram));
+            long money = game.Money;
+            var failure = Assert.ThrowsException<ServiceSettingRejectedException>(() =>
+                line.SettingComposition(newStock, 60, DiagramType.Regular, game)).Failure;
+            Assert.AreEqual((2, 1, 1), (failure.RequiredUnits, failure.AvailableUnits, failure.CalculatedMissingUnits));
+            Assert.AreSame(oldStock, line.useComposition);
+            Assert.AreEqual((8, 1, 2, 60, DiagramType.LimittedExpressPrior, money),
+                (oldStock.HeldUnits, newStock.HeldUnits, line.useCompositionNum, line.runningPerDay, line.diagram, game.Money));
         }
 
         [TestMethod]
@@ -153,18 +155,21 @@ namespace whr_wpf.Model.Tests
         }
 
         [TestMethod]
-        public void CurrentBehaviorPartlyUnavailableThroughReplacementReleasesOldStockBeforeThrowing()
+        public void PartlyUnavailableReplacementKeepsTheOldThroughService()
         {
             var game = Game();
             var line = Line(game);
             var through = Through(game, line);
             var oldStock = Stock(game);
             through.SettingComposition(oldStock, 60, game);
-            var replacement = Stock(game, 1);
-            Assert.ThrowsException<StockShortageException>(() => through.SettingComposition(replacement, 60, game));
-            Assert.IsNull(through.useComposition);
-            Assert.AreEqual((10, 1, 0, 0, DiagramType.LimittedExpressPrior),
-                (oldStock.HeldUnits, replacement.HeldUnits, through.useCompositionNum, through.runningPerDay, line.diagram));
+            var replacement = Stock(game, 2);
+            long money = game.Money;
+            var failure = Assert.ThrowsException<ServiceSettingRejectedException>(() =>
+                through.SettingComposition(replacement, 110, game)).Failure;
+            Assert.AreEqual((3, 2, 1), (failure.RequiredUnits, failure.AvailableUnits, failure.CalculatedMissingUnits));
+            Assert.AreSame(oldStock, through.useComposition);
+            Assert.AreEqual((8, 2, 2, 60, DiagramType.LimittedExpressPrior, money),
+                (oldStock.HeldUnits, replacement.HeldUnits, through.useCompositionNum, through.runningPerDay, line.diagram, game.Money));
         }
     }
 }

@@ -985,19 +985,8 @@ namespace whr_wpf.Model
 		/// <returns></returns>
 		public int CalcMissingCompositions(IComposition newComposition, int runningPerDay, DiagramType newDiagramType)
 		{
-			int newUseCompNum = CalcUseCompositionNum(newComposition, runningPerDay, newDiagramType);
-
-			if (useComposition == newComposition)
-			{
-				//現行運用分を引き継いで使用パターン
-				int missing = newUseCompNum - useCompositionNum - newComposition.HeldUnits;
-				return missing > 0 ? missing : 0;
-			}
-			else
-			{
-				//編成変更パターン
-				return newUseCompNum - newComposition.HeldUnits;
-			}
+			int required = CalcUseCompositionNum(newComposition, runningPerDay, newDiagramType);
+			return ServiceStockAvailability.For(required, newComposition, useComposition, useCompositionNum).Missing;
 		}
 
 		/// <summary>
@@ -1027,26 +1016,22 @@ namespace whr_wpf.Model
 			}
 			ValidateCompositionAcceptable(newComposition, gameInfo);
 
-			int newUseCompositionNum;
-			if (newDiagramType == DiagramType.None) { newUseCompositionNum = 0; }
-			else
-			{
-				newUseCompositionNum = CalcUseCompositionNum(newComposition, runningPerDay, newDiagramType);
-			}
-
-			int available = newComposition.HeldUnits;
-			int calculatedMissing = CalcMissingCompositions(newComposition, runningPerDay, newDiagramType);
-			if (available < calculatedMissing)
+			int required = CalcUseCompositionNum(newComposition, runningPerDay, newDiagramType);
+			var stock = ServiceStockAvailability.For(required, newComposition, useComposition, useCompositionNum);
+			if (stock.Missing > 0)
 			{
 				throw new ServiceSettingRejectedException(new(ServiceSettingTarget.Direct,
 					ServiceSettingRejectionReason.StockUnavailable, Name, runningPerDay)
 				{
-					RequiredUnits = newUseCompositionNum,
-					AvailableUnits = available,
-					CalculatedMissingUnits = calculatedMissing,
+					RequiredUnits = required,
+					AvailableUnits = stock.Available,
+					CalculatedMissingUnits = stock.Missing,
 				});
 			}
 
+			if (useComposition != null && !ReferenceEquals(useComposition, newComposition))
+				ServiceStockAvailability.AfterReturn(useComposition, useCompositionNum);
+			int newUseCompositionNum = newDiagramType == DiagramType.None ? 0 : required;
 			//既存の編成を解放→新を確保して設定
 			ReleaseComposition();
 			newComposition.Use(newUseCompositionNum);

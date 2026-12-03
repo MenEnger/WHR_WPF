@@ -87,7 +87,35 @@ namespace whr_wpf.Model.Tests
         [DataTestMethod]
         [DataRow(false)]
         [DataRow(true)]
-        public void PreStockCheckReadsLeftAvailabilityThenRecalculatesMissingWithRightAvailability(bool throughService)
+        public void EstimateAgreesWithRejectionAndStopsAtZeroForSurplusStock(bool throughService)
+        {
+            var game = Game();
+            var line = Line(game);
+            var through = Through(game, line);
+            var assigned = Stock(game);
+            Set(throughService, line, through, assigned, 60, game);
+            var replacement = Stock(game, 1);
+            var (_, diagrams) = through.JudgeDiagramForRunningPerDay(60, game);
+            int Estimate() => throughService
+                ? through.CalcMissingCompositions(replacement, 60, diagrams)
+                : line.CalcMissingCompositions(replacement, 60, DiagramType.LimittedExpressPrior);
+
+            Assert.AreEqual(1, Estimate());
+            var failure = Assert.ThrowsException<ServiceSettingRejectedException>(() =>
+                Set(throughService, line, through, replacement, 60, game)).Failure;
+            Assert.AreEqual(1, failure.CalculatedMissingUnits);
+            replacement.Release(1);
+            Assert.AreEqual(0, Estimate());
+            replacement.Release(1);
+            var previous = Snapshot(line, through, assigned, replacement, game);
+            Assert.AreEqual(0, Estimate());
+            Assert.AreEqual(previous, Snapshot(line, through, assigned, replacement, game));
+        }
+
+        [DataTestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void PreStockCheckUsesOneStockReadAfterCalculatingRequiredUnits(bool throughService)
         {
             var game = Game();
             var line = Line(game);
@@ -99,11 +127,8 @@ namespace whr_wpf.Model.Tests
                 { RequiredUnits = 2, AvailableUnits = 0, CalculatedMissingUnits = 2 }, exception.Failure);
             var availabilityPositions = observed.Reads.Select((value, index) => (value, index))
                 .Where(item => item.value == "held").Select(item => item.index).ToArray();
-            Assert.AreEqual(2, availabilityPositions.Length);
-            // 左辺を読む前の必要数計算に加え、左右の在庫参照の間にも必要数を再計算する現状。
+            Assert.AreEqual(1, availabilityPositions.Length);
             Assert.IsTrue(observed.Reads.Take(availabilityPositions[0]).Contains("speed"));
-            Assert.IsTrue(observed.Reads.Skip(availabilityPositions[0] + 1)
-                .Take(availabilityPositions[1] - availabilityPositions[0] - 1).Contains("speed"));
             Assert.AreEqual((0, 0), (observed.NameReads, observed.UseCalls));
         }
 
@@ -123,31 +148,50 @@ namespace whr_wpf.Model.Tests
                 { RequiredUnits = 2, AvailableUnits = 0, CalculatedMissingUnits = 2 }, failure);
         }
 
-        [TestMethod]
-        public void StockFailureCapturesDifferentLeftAndRightAvailabilityAtTheirEvaluationTimes()
+        [DataTestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void IncreasingServiceWithSameStockCountsExistingAllocationExactlyOnce(bool throughService)
         {
             var game = Game();
             var line = Line(game);
             var through = Through(game, line);
-            var observed = new ObservedComposition(rightAvailability: 1);
-            var failure = Assert.ThrowsException<ServiceSettingRejectedException>(() => Set(false, line, through, observed, 60, game)).Failure;
-            // 比較左辺は0、右辺の内部は1。数量を同時点の値とみなして再計算しない。
-            Assert.AreEqual(new ServiceSettingFailure(ServiceSettingTarget.Direct,
-                ServiceSettingRejectionReason.StockUnavailable, line.Name, 60)
-                { RequiredUnits = 2, AvailableUnits = 0, CalculatedMissingUnits = 1 }, failure);
-            Assert.AreEqual(2, observed.HeldReads);
-            Assert.AreEqual((0, 0), (observed.NameReads, observed.UseCalls));
+            var stock = Stock(game, 3);
+            Set(throughService, line, through, stock, 60, game);
+            var previous = Snapshot(line, through, stock, stock, game);
+            var failure = Assert.ThrowsException<ServiceSettingRejectedException>(() => Set(throughService, line, through, stock, 170, game)).Failure;
+            Assert.AreEqual(ServiceSettingRejectionReason.StockUnavailable, failure.Reason);
+            Assert.AreEqual(3, failure.AvailableUnits);
+            Assert.IsTrue(failure.CalculatedMissingUnits > 0);
+            Assert.AreEqual(previous, Snapshot(line, through, stock, stock, game));
+        }
+
+        [DataTestMethod]
+        [DataRow(false, false)]
+        [DataRow(false, true)]
+        [DataRow(true, false)]
+        [DataRow(true, true)]
+        public void UnrepresentableStockAfterReturnPreservesCurrentService(bool throughService, bool replace)
+        {
+            var game = Game();
+            var line = Line(game);
+            var through = Through(game, line);
+            var stock = Stock(game, 2);
+            Set(throughService, line, through, stock, 60, game);
+            stock.Release(int.MaxValue);
+            var requested = replace ? Stock(game) : stock;
+            var previous = Snapshot(line, through, stock, requested, game);
+            Assert.ThrowsException<InvalidOperationException>(() => Set(throughService, line, through, requested, 60, game));
+            Assert.AreEqual(previous, Snapshot(line, through, stock, requested, game));
         }
 
         // 必要数計算と在庫参照の境界だけを観測し、その他は既存の既定編成を再利用する。
         private sealed class ObservedComposition : DefautltComposition, IComposition
         {
-            private readonly int rightAvailability;
             internal List<string> Reads { get; } = new();
             internal int NameReads, UseCalls, HeldReads;
-            internal ObservedComposition(int rightAvailability = 0)
+            internal ObservedComposition()
             {
-                this.rightAvailability = rightAvailability;
                 BestSpeed = 60; CarCount = 8; Power = PowerEnum.Steam;
                 Type = RailTypeEnum.Iron; Gauge = CarGaugeEnum.Narrow; seat = SeatEnum.Semi;
             }
@@ -157,8 +201,8 @@ namespace whr_wpf.Model.Tests
                 {
                     Reads.Add("held");
                     HeldReads++;
-                    if (HeldReads > 2) throw new FormatException("余剰数の追加取得");
-                    return HeldReads == 1 ? 0 : rightAvailability;
+                    if (HeldReads > 1) throw new FormatException("余剰数の追加取得");
+                    return 0;
                 }
             }
             int IComposition.BestSpeed { get { Reads.Add("speed"); return 60; } set => throw new InvalidOperationException(); }

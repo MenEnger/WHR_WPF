@@ -20,7 +20,7 @@
 ## 2026-10-07：ダイヤ設定画面の既存挙動候補
 
 - 系統VMの本数エラー：KeitoDiagramSettingViewModel.RunningPerDayは上限超過時にErrorMsgを設定するが、適正な本数へ戻すとき消去しない。CanExecuteだけ回復し、上限エラー表示が残る可能性。コード確認、実画面未確認。
-- 不足編成購入の取消・資金不足：両ダイヤ設定VMではExecuteWithMoneyが結果を返さず、取消や購入失敗の後も割当処理が続く。追加の不足エラーや途中状態への影響が考えられる。根拠は決定コマンドとViewModelBaseの確認/例外処理。実操作未確認。割当失敗の既知問題（pending-decisions.mdのF06/F20）と重複を確認し、今回の適合理由分離へ混ぜない。
+- 不足編成購入の取消・資金不足：両ダイヤ設定VMではExecuteWithMoneyが結果を返さず、取消や購入失敗の後も割当処理が続く。根拠は決定コマンドとViewModelBaseの確認・例外処理。実操作未確認。本体の編成不足による拒否と、画面の購入確認から運行切り替えまでの対応段階は [ADR 0050](decisions/0050-service-change-confirmation.md) を参照。
 
 ## 2026-10-07：設備操作の既存境界候補
 
