@@ -57,7 +57,8 @@ namespace whr_wpf.Util
 				connections.ToImmutableArray(), throughServices.ToImmutableArray()));
 
 			//モード読み込み
-			gameInfo.Modes = CreateModeList(modLines, new ReadContext(modPath, ScenarioReadStage.Modes));
+			var modes = CreateModeList(modLines, new ReadContext(modPath, ScenarioReadStage.Modes));
+			gameInfo.InitializeScenarioModes(modes.ToImmutableArray());
 
 			// モードの人口補正・技術設定が適用された後でApを初期化する。
 

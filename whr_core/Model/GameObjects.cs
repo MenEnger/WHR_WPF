@@ -8,7 +8,7 @@ namespace whr_wpf.Model
 	/// index.modのモードの設定を表すクラス
 	/// </summary>
 	[Serializable()]
-	public class Mode
+	public partial class Mode
 	{
 		public Mode() { }
 
@@ -180,6 +180,13 @@ namespace whr_wpf.Model
 			/// 一日あたり運行本数 ulcr
 			/// </summary>
 			public int runningPerDay;
+
+			internal LineDefaultSetting CopyForScenario(DefautltComposition composition)
+			{
+				var copy = (LineDefaultSetting)MemberwiseClone();
+				copy.useComposition = composition;
+				return copy;
+			}
 		}
 
 		/// <summary>
@@ -196,6 +203,13 @@ namespace whr_wpf.Model
 			/// 日間運行本数 udcr
 			/// </summary>
 			public int runningPerDay;
+
+			internal KeitoDefaultSetting CopyForScenario(DefautltComposition composition)
+			{
+				var copy = (KeitoDefaultSetting)MemberwiseClone();
+				copy.useComposition = composition;
+				return copy;
+			}
 		}
 	}
 
@@ -393,6 +407,8 @@ namespace whr_wpf.Model
 	[Serializable()]
 	public class DefautltComposition : IComposition
 	{
+		internal DefautltComposition CopyForScenario() => (DefautltComposition)MemberwiseClone();
+
 		/// <summary>
 		/// 座席の種類
 		/// </summary>
