@@ -158,6 +158,17 @@ async function main() {
         await works.getByText("路線を再建しました。").waitFor();
         assert.equal(tenThousandYen(await balance.textContent()), tenThousandYen(balanceBeforeReconstruction) - reconstructionCost);
         assert.match(await route.getAttribute("class"), /\bbuilt\b/);
+        const speed = detail.getByRole("group", { name: "路線の速度向上" });
+        const fundBeforeSpeed = tenThousandYen(await balance.textContent());
+        await speed.getByRole("button", { name: "速度を向上する" }).click();
+        await speed.getByText("57 → 67 km/h", { exact: true }).waitFor();
+        const speedCost = tenThousandYen(await speed.locator(".work-quote div").filter({ hasText: "工事費" }).locator("dd").textContent());
+        await speed.getByRole("button", { name: "取り消す" }).click();
+        assert.equal(tenThousandYen(await balance.textContent()), fundBeforeSpeed);
+        await speed.getByRole("button", { name: "速度を向上する" }).click();
+        await speed.getByRole("button", { name: "速度向上を確定" }).click();
+        await detail.getByText("67 km/h", { exact: true }).waitFor();
+        assert.equal(tenThousandYen(await balance.textContent()), fundBeforeSpeed - speedCost);
 
         const dateDisplay = desktop.locator(".stat dd[aria-live]");
         const beforeBatch = await dateDisplay.textContent();

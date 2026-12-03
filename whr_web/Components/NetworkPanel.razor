@@ -53,6 +53,10 @@
             @if (CanOperate)
             {
                 <RouteWorks @key="routeDetails" Game="Game" Route="routeDetails" Applied="Applied" />
+                @if (routeDetails.IsExist)
+                {
+                    <DirectSpeedUpgrade @key="(Game, routeDetails, typeof(DirectSpeedUpgrade))" Game="Game" Route="routeDetails" Applied="Applied" />
+                }
             }
             @if (routeDetails.IsExist)
             {
