@@ -185,10 +185,21 @@
         if (importing || game is not null) return;
         if (imported is { } prepared)
         {
+            var mode = prepared.Game.Modes[modeIndex];
+            if (mode.peopleDenom == 0)
+            {
+                scenarioError = "人口補正（people）の分母に0は指定できません。別のモードを選べます。";
+                return;
+            }
+            if (mode.goalTechDevelop.Keys.Any(power => !Enum.IsDefined(power)))
+            {
+                scenarioError = "技術目標（mtec）の動力番号が無効です。別のモードを選べます。";
+                return;
+            }
             try
             {
                 prepared.Game.Difficulty = difficulty;
-                prepared.Game.StartMode(prepared.Game.Modes[modeIndex]);
+                prepared.Game.StartMode(mode);
                 game = prepared.Game;
             }
             catch (Exception error) when (error is CannotContinueException or ArgumentException or InvalidOperationException or OverflowException)
