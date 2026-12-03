@@ -833,35 +833,41 @@ namespace whr_wpf.Model
 		}
 
 		public LineCapacityUpgrade PreviewCapacityUpgrade(GameInfo gameInfo)
+			=> IsExist ? PreviewCapacityUpgrade(gameInfo, TripsOfBelongingDiagrams + kamotsuNumLastWeek) : null;
+
+		internal LineCapacityUpgrade PreviewCapacityUpgrade(GameInfo gameInfo, int occupiedTrips)
 		{
 			if (!IsExist || LaneNum < 1) return null;
 
-			int before = GetDirectServiceLimit(gameInfo);
+			int before = Math.Max(0, RemainingEquipmentSlots(gameInfo.genkaikyoyo, LaneNum, taihisen, occupiedTrips));
 			const TaihisenEnum closerLoops = TaihisenEnum.Every5km;
 			if (taihisen < TaihisenEnum.Every20km && CanTaihiChange())
 			{
-				int after = GetDirectServiceLimit(gameInfo.genkaikyoyo, LaneNum, closerLoops);
+				int after = Math.Max(0, RemainingEquipmentSlots(gameInfo.genkaikyoyo, LaneNum, closerLoops, occupiedTrips));
 				if (after > before)
 					return new(LineCapacityUpgradeKind.PassingLoops, LaneNum, closerLoops,
 						CalcTaihisenChangeCost(closerLoops, gameInfo), before, after);
 			}
 
 			int added = LaneNum + AddedLaneNum();
-			int afterAdding = GetDirectServiceLimit(gameInfo.genkaikyoyo, added, TaihisenEnum.None);
+			int afterAdding = Math.Max(0, RemainingEquipmentSlots(gameInfo.genkaikyoyo, added, TaihisenEnum.None, occupiedTrips));
 			return afterAdding > before
 				? new(LineCapacityUpgradeKind.AdditionalTracks, added, TaihisenEnum.None, CalcAddLaneCost(gameInfo), before, afterAdding)
 				: null;
 		}
 
 		public int GetDirectServiceLimit(GameInfo gameInfo)
-			=> IsExist ? GetDirectServiceLimit(gameInfo.genkaikyoyo, LaneNum, taihisen) : 0;
+			=> IsExist ? Math.Max(0, RemainingEquipmentSlots(gameInfo.genkaikyoyo, TripsOfBelongingDiagrams + kamotsuNumLastWeek)) : 0;
 
-		private int GetDirectServiceLimit(int capacityBonus, int lanes, TaihisenEnum loops)
+		internal int RemainingEquipmentSlots(int capacityBonus, int occupiedTrips)
+			=> RemainingEquipmentSlots(capacityBonus, LaneNum, taihisen, occupiedTrips);
+
+		private int RemainingEquipmentSlots(int capacityBonus, int lanes, TaihisenEnum loops, int occupiedTrips)
 		{
 			int Limit(DiagramType kind) => CalcGenkaiHonsuu(kind, capacityBonus, lanes, loops);
 			int maximum = Math.Max(Math.Max(Limit(DiagramType.Regular), Limit(DiagramType.LimittedExpressPrior)),
 				Math.Max(Limit(DiagramType.OverCrowded), Limit(DiagramType.Parallel)));
-			return Math.Max(0, maximum - TripsOfBelongingDiagrams - kamotsuNumLastWeek);
+			return maximum - occupiedTrips;
 		}
 
 		public void IncreaseCapacity(GameInfo gameInfo, LineCapacityUpgrade expected)
@@ -869,6 +875,11 @@ namespace whr_wpf.Model
 			if (expected == null || expected != PreviewCapacityUpgrade(gameInfo))
 				throw new LineEquipmentRejectedException(new(LineEquipmentRejectionReason.CapacityUpgradeUnavailable, Name, IsExist));
 
+			ApplyCapacityUpgrade(gameInfo, expected);
+		}
+
+		internal void ApplyCapacityUpgrade(GameInfo gameInfo, LineCapacityUpgrade expected)
+		{
 			if (expected.Kind == LineCapacityUpgradeKind.PassingLoops) ChangeTaihi(expected.PassingLoops, gameInfo);
 			else AddLane(gameInfo);
 		}

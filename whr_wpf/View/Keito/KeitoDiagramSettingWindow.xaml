@@ -6,7 +6,7 @@
         xmlns:local="clr-namespace:whr_wpf.View.Line"
         mc:Ignorable="d"
         Title="系統ダイヤ運行設定"  Width="200" Height="650" Background="#006699" ResizeMode="NoResize" WindowStartupLocation="CenterOwner">
-    <Grid>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
             <Label Content="運行編成" HorizontalAlignment="Left" Margin="0,0,0,0" VerticalAlignment="Top" Foreground="White" FontSize="16"/>
             <ComboBox x:Name="CompositionList" Margin="0,0,0,0" FontSize="16" DisplayMemberPath="Name" ItemsSource="{Binding CompositionList, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" SelectedItem="{Binding Composition}"/>
@@ -29,11 +29,12 @@
             <Label  Content="{Binding Josharitsu}" HorizontalContentAlignment="Left" HorizontalAlignment="Left" VerticalAlignment="Top" FontSize="16" Foreground="White" Padding="10,0,10,0"/>
             <Label  Content="{Binding DiagramNum}" HorizontalContentAlignment="Left" HorizontalAlignment="Left" VerticalAlignment="Top" Height="20" FontSize="16" Foreground="White" Padding="10,0,10,0"/>
             <Label  Content="{Binding DiagramType}" HorizontalContentAlignment="Left" HorizontalAlignment="Left" VerticalAlignment="Top" Height="20" FontSize="16" Foreground="White" Padding="10,0,10,0"/>
+            <Label x:Name="EquipmentServiceLimitLabel" Content="{Binding EquipmentServiceLimit}" Height="20" FontSize="16" Foreground="White" Padding="10,0"/>
             
             <Button x:Name="KetteiBtn" Content="決定" Command="{Binding Kettei}" Height="30"/>
             <Button x:Name="SpeedUpBtn" Content="速度を上げる" Command="{Binding SpeedUp}" Height="30" ToolTip="路線のスピードをアップし、所要時間を短縮します(未実装)"/>
-            <Button x:Name="CapacityUpBtn" Content="輸送力の増強" Command="{Binding CapacityUp}" Height="30" ToolTip="未実装"/>
+            <Button x:Name="CapacityUpBtn" Content="輸送力の増強" Command="{Binding CapacityUp}" Height="30" ToolTip="系統の上限を決めている区間の設備を増強します"/>
             <Button x:Name="CloseBtn" Content="閉じる" Command="{Binding Close}" Height="30"/>
         </StackPanel>
-    </Grid>
+    </ScrollViewer>
 </Window>

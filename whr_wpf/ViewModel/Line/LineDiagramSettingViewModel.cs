@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Windows;
 using System.Windows.Input;
 using whr_wpf.Model;
 using whr_wpf.Util;
@@ -117,10 +116,8 @@ namespace whr_wpf.ViewModel
 			this.line = line;
 			this.Composition = line.useComposition;
 			this.window = window;
-			this.confirmCapacityUpgrade = confirmCapacityUpgrade ?? (text =>
-				MessageBox.Show(window, text, "輸送力の増強", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes);
-			this.showCapacityUpgradeError = showCapacityUpgradeError ?? (text =>
-				MessageBox.Show(window, text, "輸送力の増強", MessageBoxButton.OK, MessageBoxImage.Information));
+			this.confirmCapacityUpgrade = confirmCapacityUpgrade;
+			this.showCapacityUpgradeError = showCapacityUpgradeError;
 			RunningPerDay = line.runningPerDay;
 
 			Kettei = new KetteiCommand(this);
@@ -224,11 +221,7 @@ namespace whr_wpf.ViewModel
 				? "待避線を5km間隔に変更" : $"線路を{quote.TrackCount}線に増設";
 			string text = $"{work}します。\n直接運行上限 {quote.Before} → {quote.After}本/日\n"
 				+ $"費用 {MoneyDisplayFormatter.Format(quote.Cost)}\n実行しますか？";
-			if (!confirmCapacityUpgrade(text)) return;
-
-			try { line.IncreaseCapacity(gameInfo, quote); }
-			catch (MoneyShortException error) { showCapacityUpgradeError(GameFailureFormatter.Format(error.Failure)); }
-			catch (LineEquipmentRejectedException error) { showCapacityUpgradeError(LineEquipmentFailureFormatter.Format(error.Failure)); }
+			if (!ConfirmEquipmentChange(text, () => line.IncreaseCapacity(gameInfo, quote), confirmCapacityUpgrade, showCapacityUpgradeError)) return;
 			InvokeAllNotify();
 			CommandManager.InvalidateRequerySuggested();
 		}

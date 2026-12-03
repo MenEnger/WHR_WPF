@@ -21,6 +21,9 @@ namespace whr_wpf.Model
     public sealed record LineCapacityUpgrade(LineCapacityUpgradeKind Kind, int TrackCount,
         TaihisenEnum PassingLoops, long Cost, int Before, int After);
 
+    /// <summary>系統の設備上限と、今回工事する一区間。</summary>
+    public sealed record KeitoCapacityUpgrade(Line Line, LineCapacityUpgrade Work, int Before, int After);
+
 	/// <summary>設備操作の拒否理由と判定時点の路線状態。</summary>
 	public sealed record LineEquipmentFailure(LineEquipmentRejectionReason Reason, string LineName, bool IsExist)
 	{
