@@ -59,7 +59,7 @@ namespace whr_wpf.View
         {
             try
             {
-                var maps = saved.AdditionalMapPng.Prepend(saved.MapPng).Select(png =>
+                var maps = saved.MapImages.Select(png =>
                 {
                     using var stream = new MemoryStream(png, writable: false);
                     return LoadMap(stream);

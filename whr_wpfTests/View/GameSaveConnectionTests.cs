@@ -79,12 +79,12 @@ namespace whr_wpf.View.Tests
             string broken = Path.Combine(files.DirectoryPath, "壊れた画像" + GameSaveArchive.Extension);
             string actual = Path.Combine(files.DirectoryPath, "正常" + GameSaveArchive.Extension);
             byte[] pngSignatureOnly = [137, 80, 78, 71, 13, 10, 26, 10];
-            GameSaveArchive.Write(broken, presentation.GameInfo, pngSignatureOnly, showStationNames: true);
+            GameSaveArchive.Write(broken, presentation.GameInfo, [pngSignatureOnly], 1, showStationNames: true);
             var encoder = new PngBitmapEncoder();
             encoder.Frames.Add(BitmapFrame.Create(presentation.MapImage));
             using var png = new MemoryStream();
             encoder.Save(png);
-            GameSaveArchive.Write(actual, presentation.GameInfo, png.ToArray(), showStationNames: true);
+            GameSaveArchive.Write(actual, presentation.GameInfo, [png.ToArray()], 1, showStationNames: true);
             string? selection = null;
             var errors = new List<Exception>();
             var menu = Create<MainMenuPage>(null, null, (Func<string?>)(() => selection), (Action<Exception>)errors.Add);

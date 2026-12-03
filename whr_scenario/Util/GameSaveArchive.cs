@@ -9,28 +9,20 @@ using whr_wpf.Model;
 
 namespace whr_wpf.Util
 {
-    public sealed record LoadedGameSave(GameInfo Game, byte[] MapPng, bool ShowStationNames)
-    {
-        public IReadOnlyList<byte[]> AdditionalMapPng { get; init; } = [];
-        public int ActiveMapNumber { get; init; } = 1;
-    }
+    public sealed record LoadedGameSave(GameInfo Game, IReadOnlyList<byte[]> MapImages,
+        int ActiveMapNumber, bool ShowStationNames);
 
     public static class GameSaveArchive
     {
         public const string Extension = ".whrsave";
 
-        private const int FormatVersion = 1;
-        private const int MultipleMapsFormatVersion = 2;
+        private const int FormatVersion = 2;
         private const string StateEntryName = "state.json";
-        private const string MapEntryName = "map.png";
         private const int MaxEntryBytes = 64 * 1024 * 1024;
         private const long MaxArchiveDataBytes = 2L * MaxEntryBytes;
         private static readonly byte[] PngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
         private static readonly uint[] ZipCrcTable = BuildZipCrcTable();
-        private static readonly JsonSerializerOptions SingleMapJson = CreateJsonOptions(includeMapLayout: false);
-        private static readonly JsonSerializerOptions MultiMapJson = CreateJsonOptions(includeMapLayout: true);
-
-        private static JsonSerializerOptions CreateJsonOptions(bool includeMapLayout) => new()
+        private static readonly JsonSerializerOptions JsonOptions = new()
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             RespectRequiredConstructorParameters = true,
@@ -47,55 +39,42 @@ namespace whr_wpf.Util
                         }
                         string layoutProperty = type.Type == typeof(SaveStation) ? "mapNumber"
                             : type.Type == typeof(SaveScenario) ? "mapInfoPositions" : null;
+                        // 0は全図への所属を表すため、項目が欠けた場合と区別する。
                         if (layoutProperty != null)
-                        {
-                            // 単図形式の内容は従来どおり。複数図形式では0の所属も必ず記録する。
-                            var property = type.Properties.Single(item => item.Name == layoutProperty);
-                            if (includeMapLayout) property.IsRequired = true;
-                            else type.Properties.Remove(property);
-                        }
+                            type.Properties.Single(property => property.Name == layoutProperty).IsRequired = true;
                     },
                 },
             },
         };
 
-        private sealed record SaveDocument(int FormatVersion, bool ShowStationNames, GameSaveSnapshot Snapshot);
-        private sealed record MultiMapDocument(int FormatVersion, bool ShowStationNames, GameSaveSnapshot Snapshot,
+        private sealed record SaveDocument(int FormatVersion, bool ShowStationNames, GameSaveSnapshot Snapshot,
             int ActiveMapNumber);
 
-        public static void Write(string path, GameInfo game, byte[] mapPng, bool showStationNames)
-        {
-            string destination = SavePath(path);
-            ArgumentNullException.ThrowIfNull(game);
-            ArgumentNullException.ThrowIfNull(mapPng);
-            if (game.Maps > 1) throw new InvalidDataException("複数マップすべての画像が必要です。");
-            ValidatePng(mapPng);
-            byte[] state = JsonSerializer.SerializeToUtf8Bytes(
-                new SaveDocument(FormatVersion, showStationNames, game.CaptureSaveSnapshot()), SingleMapJson);
-            ValidateEntryLength(state.Length);
-            WriteArchive(destination, state, [mapPng]);
-        }
-
-        public static void WriteMultipleMaps(string path, GameInfo game, IReadOnlyList<byte[]> mapPng,
+        public static void Write(string path, GameInfo game, IReadOnlyList<byte[]> mapImages,
             int activeMapNumber, bool showStationNames)
         {
             string destination = SavePath(path);
             ArgumentNullException.ThrowIfNull(game);
-            ArgumentNullException.ThrowIfNull(mapPng);
+            ArgumentNullException.ThrowIfNull(mapImages);
             ValidateMapCount(game.Maps, activeMapNumber);
-            if (mapPng.Count != game.Maps) throw new InvalidDataException("複数マップすべての画像が必要です。");
-            foreach (var image in mapPng) ValidatePng(image);
+            if (mapImages.Count != game.Maps) throw new InvalidDataException("すべてのマップ画像が必要です。");
+            foreach (var image in mapImages) ValidatePng(image);
 
             var snapshot = game.CaptureSaveSnapshot();
+            if (snapshot.Scenario.MapInfoPositions.Length == 0)
+                snapshot = snapshot with { Scenario = snapshot.Scenario with
+                {
+                    MapInfoPositions = Enumerable.Repeat(snapshot.Scenario.InfoPosition, game.Maps).ToArray(),
+                } };
             ValidateMapLayout(snapshot);
             byte[] state = JsonSerializer.SerializeToUtf8Bytes(
-                new MultiMapDocument(MultipleMapsFormatVersion, showStationNames, snapshot, activeMapNumber), MultiMapJson);
+                new SaveDocument(FormatVersion, showStationNames, snapshot, activeMapNumber), JsonOptions);
             ValidateEntryLength(state.Length);
-            ValidateTotalLength(state.LongLength + mapPng.Sum(image => image.LongLength));
-            WriteArchive(destination, state, mapPng);
+            ValidateTotalLength(state.LongLength + mapImages.Sum(image => image.LongLength));
+            WriteArchive(destination, state, mapImages);
         }
 
-        private static void WriteArchive(string destination, byte[] state, IReadOnlyList<byte[]> mapPng)
+        private static void WriteArchive(string destination, byte[] state, IReadOnlyList<byte[]> mapImages)
         {
             // 同じフォルダーでZIPを完成させてから、保存先を1回だけ置き換える。
             string temporary = Path.Combine(Path.GetDirectoryName(destination), $".whr-save-{Guid.NewGuid():N}.tmp");
@@ -108,8 +87,8 @@ namespace whr_wpf.Util
                     using (var archive = new ZipArchive(file, ZipArchiveMode.Create, leaveOpen: true))
                     {
                         WriteEntry(archive, StateEntryName, state);
-                        for (int i = 0; i < mapPng.Count; i++)
-                            WriteEntry(archive, mapPng.Count == 1 ? MapEntryName : NumberedMapName(i + 1), mapPng[i]);
+                        for (int i = 0; i < mapImages.Count; i++)
+                            WriteEntry(archive, NumberedMapName(i + 1), mapImages[i]);
                     }
                     file.Flush(flushToDisk: true);
                 }
@@ -133,12 +112,9 @@ namespace whr_wpf.Util
                 if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("formatVersion", out var version)
                     || version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out int number))
                     throw new InvalidDataException("保存形式のバージョンがありません。");
-                return number switch
-                {
-                    FormatVersion => ReadSingleMap(archive, root),
-                    MultipleMapsFormatVersion => ReadMultipleMaps(archive, root),
-                    _ => throw new NotSupportedException($"保存形式のバージョン {number} には対応していません。"),
-                };
+                if (number != FormatVersion)
+                    throw new NotSupportedException($"保存形式のバージョン {number} には対応していません。");
+                return ReadGame(archive, root);
             }
             catch (JsonException error)
             {
@@ -150,23 +126,12 @@ namespace whr_wpf.Util
             }
         }
 
-        private static LoadedGameSave ReadSingleMap(ZipArchive archive, JsonElement root)
+        private static LoadedGameSave ReadGame(ZipArchive archive, JsonElement root)
         {
-            if (archive.Entries.Count != 2)
-                throw new InvalidDataException("セーブ内のファイル構成が無効です。");
-            var saved = root.Deserialize<SaveDocument>(SingleMapJson);
-            byte[] mapPng = ReadEntry(archive, MapEntryName);
-            ValidatePng(mapPng);
-            var game = GameInfo.RestoreSaveSnapshot(saved.Snapshot);
-            game.Maps = 1;
-            return new LoadedGameSave(game, mapPng, saved.ShowStationNames);
-        }
-
-        private static LoadedGameSave ReadMultipleMaps(ZipArchive archive, JsonElement root)
-        {
-            var saved = root.Deserialize<MultiMapDocument>(MultiMapJson);
+            var saved = root.Deserialize<SaveDocument>(JsonOptions);
             int count = saved.Snapshot?.Scenario?.Maps ?? 0;
             ValidateMapCount(count, saved.ActiveMapNumber);
+            ValidateMapLayout(saved.Snapshot);
             if (archive.Entries.Count != count + 1)
                 throw new InvalidDataException("セーブ内のファイル構成が無効です。");
             long totalLength = 0;
@@ -183,18 +148,14 @@ namespace whr_wpf.Util
                 ValidatePng(maps[i]);
             }
             var game = GameInfo.RestoreSaveSnapshot(saved.Snapshot);
-            return new LoadedGameSave(game, maps[0], saved.ShowStationNames)
-            {
-                AdditionalMapPng = maps[1..],
-                ActiveMapNumber = saved.ActiveMapNumber,
-            };
+            return new LoadedGameSave(game, maps, saved.ActiveMapNumber, saved.ShowStationNames);
         }
 
         private static string NumberedMapName(int number) => $"map{number}.png";
 
         private static void ValidateMapCount(int count, int activeMap)
         {
-            if (count < 2 || count > ScenerioLoadUtil.MaximumMapCount || activeMap < 1 || activeMap > count)
+            if (count < 1 || count > ScenerioLoadUtil.MaximumMapCount || activeMap < 1 || activeMap > count)
                 throw new InvalidDataException("セーブのマップ数または表示番号が無効です。");
         }
 
@@ -202,8 +163,8 @@ namespace whr_wpf.Util
         {
             int count = snapshot.Scenario.Maps;
             var positions = snapshot.Scenario.MapInfoPositions;
-            if ((positions.Length != 0 && positions.Length != count)
-                || snapshot.Stations.Any(station => station.MapNumber < 0 || station.MapNumber > count))
+            if (positions == null || positions.Length != count || snapshot.Stations == null
+                || snapshot.Stations.Any(station => station == null || station.MapNumber < 0 || station.MapNumber > count))
                 throw new InvalidDataException("セーブの駅の所属または情報の表示位置が無効です。");
         }
 

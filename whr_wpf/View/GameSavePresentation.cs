@@ -42,11 +42,8 @@ namespace whr_wpf.View
         internal static void Write(string path, ScenarioPresentation presentation, int mapNumber, bool showStationNames)
         {
             if (presentation.MapImage == null) throw new InvalidOperationException("ゲームの地図がありません。");
-            if (presentation.MapImages.Count == 1)
-                GameSaveArchive.Write(path, presentation.GameInfo, EncodeMap(presentation.MapImage), showStationNames);
-            else
-                GameSaveArchive.WriteMultipleMaps(path, presentation.GameInfo,
-                    presentation.MapImages.Select(EncodeMap).ToArray(), mapNumber, showStationNames);
+            GameSaveArchive.Write(path, presentation.GameInfo,
+                presentation.MapImages.Select(EncodeMap).ToArray(), mapNumber, showStationNames);
         }
 
         private static byte[] EncodeMap(BitmapImage image)
