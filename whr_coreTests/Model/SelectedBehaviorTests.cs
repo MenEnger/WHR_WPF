@@ -43,6 +43,44 @@ namespace whr_wpf.Model.Tests
             Assert.AreEqual(money, game.Money);
         }
 
+        [DataTestMethod]
+        [DataRow(true, 8000, 10000)]
+        [DataRow(true, 10000, 10000)]
+        [DataRow(true, 12000, 12000)]
+        [DataRow(false, 8000, 8000)]
+        public void ConstructionAppliesTheRetentionFloorOnlyWhenRebuilding(bool suspended, int before, int expected)
+        {
+            var game = Game();
+            var line = Line(game, suspended);
+            line.LaneNum = 1;
+            line.retentionRate = before;
+            line.totalBalance = -12345;
+            if (suspended) line.ReduceOrRemoveLane(game);
+            Assert.AreEqual(before, line.retentionRate);
+            long cost = line.CalcConstructCost(60, 1, RailTypeEnum.Iron, RailGaugeEnum.Narrow, false, line.taihisen, game);
+            long money = game.Money;
+
+            line.Construct(60, RailTypeEnum.Iron, false, RailGaugeEnum.Narrow, 1, line.taihisen, game);
+
+            Assert.AreEqual((true, false, expected, money - cost, -12345L - cost),
+                (line.IsExist, line.IsSuspended, line.retentionRate, game.Money, line.totalBalance));
+        }
+
+        [TestMethod]
+        public void InvalidRebuildKeepsLowRetentionAndSuspension()
+        {
+            var game = Game();
+            var line = Line(game);
+            line.LaneNum = 1;
+            line.retentionRate = 8000;
+            line.ReduceOrRemoveLane(game);
+            long money = game.Money;
+
+            Assert.ThrowsException<LineConstructionRejectedException>(() =>
+                line.Construct(20, RailTypeEnum.Iron, false, RailGaugeEnum.Narrow, 1, line.taihisen, game));
+            Assert.AreEqual((false, true, 8000, money), (line.IsExist, line.IsSuspended, line.retentionRate, game.Money));
+        }
+
         [TestMethod]
         public void SuspendedRouteRejectsThroughAllocationWithoutChangingState()
         {

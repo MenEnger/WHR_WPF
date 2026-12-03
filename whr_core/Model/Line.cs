@@ -377,6 +377,8 @@ namespace whr_wpf.Model
 									taihisenEnum,
 									gameInfo));
 
+			if (IsSuspended)
+				retentionRate = Math.Max(retentionRate, GameConstants.RetentionRateDefault);
 			this.IsExist = true;
 			this.IsSuspended = false;
 			this.bestSpeed = bestSpeed;

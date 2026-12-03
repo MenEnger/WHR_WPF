@@ -19,6 +19,7 @@ namespace whr_wpf.Model.Tests
             line.IsElectrified = true;
             line.taihisen = TaihisenEnum.Every50km;
             line.totalBalance = -12345;
+            line.retentionRate = 8000;
             line.ReduceOrRemoveLane(game);
             var vm = new ConstructWindowViewModel(line, game, null!);
             Assert.AreEqual((80, 1, RailGaugeEnum.Regular, true, TaihisenEnum.Every50km),
@@ -27,11 +28,12 @@ namespace whr_wpf.Model.Tests
             Assert.IsTrue(cost > 0);
             game.Money = 0;
             Assert.ThrowsException<MoneyShortException>(() => vm.Construct());
-            Assert.AreEqual((false, true, -12345L), (line.IsExist, line.IsSuspended, line.totalBalance));
+            Assert.AreEqual((false, true, 8000, 0L, -12345L),
+                (line.IsExist, line.IsSuspended, line.retentionRate, game.Money, line.totalBalance));
             game.Money = 1000000;
             vm.Construct();
-            Assert.AreEqual((true, false, 1000000L - cost, -12345L - cost),
-                (line.IsExist, line.IsSuspended, game.Money, line.totalBalance));
+            Assert.AreEqual((true, false, 10000, 1000000L - cost, -12345L - cost),
+                (line.IsExist, line.IsSuspended, line.retentionRate, game.Money, line.totalBalance));
             Assert.AreEqual((0, 0), (line.runningPerDay, line.useCompositionNum));
         }
 
