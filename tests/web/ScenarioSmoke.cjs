@@ -156,6 +156,10 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         const throughPanel = page.getByRole("region", { name: "系統ダイヤ" });
         await throughPanel.getByLabel("系統を選ぶ").selectOption({ label: "連絡系統（京都〜Hill）" });
         const through = throughPanel.getByRole("group", { name: "系統の運行設定" });
+        const capacity = throughPanel.getByRole("group", { name: "系統の輸送力向上" });
+        await capacity.getByRole("button", { name: "輸送力を向上する" }).tap();
+        await capacity.getByText("Inland（京都〜Hill）", { exact: true }).waitFor();
+        await capacity.getByRole("button", { name: "取り消す" }).tap();
         await throughPanel.getByRole("list", { name: "経由路線" }).getByRole("button", { name: /Inland/ }).tap();
         await page.getByRole("region", { name: "選択した駅または路線" }).getByRole("heading", { name: /Inland/ }).waitFor();
         await through.getByLabel("使用する編成").selectOption({ label: "沿岸連絡編成（41 km/h・余剰 1）" });

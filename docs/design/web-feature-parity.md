@@ -6,7 +6,7 @@
 
 段階2では [建設・単線休止・再建](../decisions/0059-web-route-works.md) と [営業中の路線の作り直し](../decisions/0075-web-operating-route-rebuild.md) を扱う。
 
-設備改良は [直接路線の速度向上](../decisions/0072-web-direct-speed-upgrade.md)、[電化・非電化・改軌](../decisions/0073-web-track-standard-upgrades.md)、[増減線・待避線](../decisions/0074-web-track-layout-upgrades.md) を扱う。系統の速度向上、直接・系統の輸送力向上は後続の対象。
+設備改良は [直接路線の速度向上](../decisions/0072-web-direct-speed-upgrade.md)、[電化・非電化・改軌](../decisions/0073-web-track-standard-upgrades.md)、[増減線・待避線](../decisions/0074-web-track-layout-upgrades.md)、[直接・系統の輸送力向上](../decisions/0076-web-service-capacity.md) を扱う。系統の速度向上は後続の対象。
 
 段階3は [週次技術投資](../decisions/0064-web-technology-investment.md)、[車両開発](../decisions/0065-web-vehicle-development.md)、[編成作成](../decisions/0066-web-composition-creation.md)、[編成の売買と削除](../decisions/0067-web-composition-trading.md) を扱う。
 
