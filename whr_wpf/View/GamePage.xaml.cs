@@ -164,8 +164,14 @@ namespace whr_wpf
 
 		private void MapContextMenu_Opening(object sender, ContextMenuEventArgs e)
 		{
-			// キーボードから開く場合はマップ共通の項目だけを表示する。
-			var target = e.CursorLeft == -1 ? null : FindMapTarget(e.OriginalSource as DependencyObject);
+			object target = null;
+			// キーボードはゲーム画面全体から受け付け、マウスは地図上だけで受け付ける。
+			if ((e.CursorLeft != -1 || e.CursorTop != -1)
+				&& !TryFindMapTarget(e.OriginalSource as DependencyObject, out target))
+			{
+				e.Handled = true;
+				return;
+			}
 			MapLineInfo.CommandParameter = target as Model.Line;
 			MapTownInfo.CommandParameter = target as Station;
 			MapLineInfo.Visibility = target is Model.Line ? Visibility.Visible : Visibility.Collapsed;
@@ -173,16 +179,18 @@ namespace whr_wpf
 			MapTargetSeparator.Visibility = target != null ? Visibility.Visible : Visibility.Collapsed;
 		}
 
-		private object FindMapTarget(DependencyObject source)
+		private bool TryFindMapTarget(DependencyObject source, out object target)
 		{
-			for (var element = source; element != null && element != DispGrid;)
+			target = null;
+			for (var element = source; element != null;)
 			{
+				if (element == DispGrid) return true;
 				// 駅名の文字の DataContext は表示文字列の場合があるため、親もたどる。
-				if (element is FrameworkElement { DataContext: Station or Model.Line } target)
-					return target.DataContext;
+				if (target == null && element is FrameworkElement { DataContext: Station or Model.Line } mapElement)
+					target = mapElement.DataContext;
 				element = element is Visual ? VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element);
 			}
-			return null;
+			return false;
 		}
 
 		//ゲーム画面の描画
