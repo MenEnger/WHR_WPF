@@ -10,7 +10,7 @@
             @foreach (var line in Lines)
             {
                 <li @key="line"><button type="button" aria-pressed="@(line == SelectedLine ? "true" : "false")" @onclick="() => SelectLine.InvokeAsync(line)">
-                    <span class="list-symbol @(line.IsExist ? "active-rail" : "planned-rail")" aria-hidden="true"></span>
+                    <span class="list-symbol @(line.IsExist ? "active-rail" : line.IsSuspended ? "suspended-rail" : "planned-rail")" aria-hidden="true"></span>
                     <span><strong>@line.Name</strong><small>@line.Start.Name〜@line.End.Name</small></span>
                     <span class="chevron" aria-hidden="true">›</span>
                 </button></li>
@@ -46,6 +46,10 @@
                     <div><dt>最高速度</dt><dd>@routeDetails.bestSpeed km/h</dd></div>
                 }
             </dl>
+            @if (CanOperate)
+            {
+                <RouteWorks @key="routeDetails" Game="Game" Route="routeDetails" Applied="Applied" />
+            }
         }
     </section>
 </aside>
@@ -53,6 +57,9 @@
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<Station> Stations { get; set; } = [];
     [Parameter, EditorRequired] public IReadOnlyList<Line> Lines { get; set; } = [];
+    [Parameter, EditorRequired] public GameInfo Game { get; set; } = default!;
+    [Parameter] public bool CanOperate { get; set; }
+    [Parameter] public EventCallback Applied { get; set; }
     [Parameter] public Station? SelectedStation { get; set; }
     [Parameter] public Line? SelectedLine { get; set; }
     [Parameter] public bool ShowRoutes { get; set; }

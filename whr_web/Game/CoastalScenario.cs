@@ -13,7 +13,8 @@ internal static class CoastalScenario
         {
             Version = 3, BasicYear = 1880, Season = SeasonEnum.Constantly, SteamYear = 1970,
             Cargo = KamotsuEnum.DecreaseFrom1970, FarePerKm = 10, Rpm = 100,
-            LineMakeCost = 100, TechCost = 100, SubsidyStartYear = 1880, SubsidyEndYear = 1890,
+            // 開始時の資金でも短い単線の新設と再建を選べる工費にする。
+            LineMakeCost = 2, TechCost = 100, SubsidyStartYear = 1880, SubsidyEndYear = 1890,
             SubsidyAmount = 45
         });
         game.InitializeScenarioNetwork(new ScenarioNetwork(
