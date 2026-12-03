@@ -12,6 +12,9 @@
         <Converter:LineColorConverter x:Key="LineColorConverter"/>
         <Converter:LineThicknessConverter x:Key="LineThicknessConverter"/>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
+        <ItemsPanelTemplate x:Key="MapLinePanel">
+            <Canvas Height="684" Width="980"/>
+        </ItemsPanelTemplate>
     </Page.Resources>
 
     <Grid x:Name="RootGrid" Width="980" HorizontalAlignment="Left" VerticalAlignment="Top" ContextMenuOpening="MapContextMenu_Opening">
@@ -71,7 +74,22 @@
         <Grid x:Name="DispGrid" Height="684" VerticalAlignment="Top" Width="980" Margin="0,28,0,0"
               Background="Transparent" Focusable="True">
             <Canvas x:Name="MapCanvas" Height="684" Width="980"/>
-            <ItemsControl ItemsSource="{Binding Lines}">
+            <!-- 判定線を実線より奥に置き、駅や見えている路線を優先する。 -->
+            <ItemsControl ItemsSource="{Binding Lines}" ItemsPanel="{StaticResource MapLinePanel}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Line Visibility="{Binding IsExist, Converter={StaticResource BoolToVisibility}}"
+                              Stroke="Transparent" StrokeThickness="8"
+                              X1="{Binding Start.X}" Y1="{Binding Start.Y}" X2="{Binding End.X}" Y2="{Binding End.Y}">
+                            <Line.InputBindings>
+                                <MouseBinding MouseAction="LeftClick" Command="{Binding RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=Page}, Path=DataContext.LineInfo}"
+                                              CommandParameter="{Binding}"/>
+                            </Line.InputBindings>
+                        </Line>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ItemsControl ItemsSource="{Binding Lines}" ItemsPanel="{StaticResource MapLinePanel}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate >
                         <Line Visibility="{Binding IsExist, Converter={StaticResource BoolToVisibility}}" StrokeThickness="{Binding LaneNum, Converter={StaticResource LineThicknessConverter}}" 
@@ -89,11 +107,6 @@
                         </Line>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <Canvas Height="684" Width="980"/>
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
             </ItemsControl>
             <Canvas x:Name="StationMarkerCanvas" Height="684" Width="980"/>
             <ItemsControl x:Name="StationNames" ItemsSource="{Binding Stations}"
