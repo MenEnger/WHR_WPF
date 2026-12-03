@@ -48,7 +48,7 @@ powershell.exe -NoProfile -STA -ExecutionPolicy RemoteSigned -File tests/e2e/Sta
 
 `-Journey Deadline` は、複数週送りで期限に達し、結果画面を閉じてゲームオーバーの通知とアプリ終了まで確認します。
 
-`-Journey RouteDetails` は、路線別収支の同名2路線から区間の異なる路線を選び、実際の詳細画面を開いて区間名を確認します。
+`-Journey RouteDetails` は、路線別収支の同名2路線から選んだ区間の詳細を開きます。その路線を休止し、資金不足で再建が失敗した後、週送りで得た資金を使って同じ路線を再建します。
 
 `-Journey All` でこれら4導線を続けて実行できます。
 
