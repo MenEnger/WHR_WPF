@@ -44,10 +44,10 @@ myear:1900
 #end
 #mode:内陸事業
 year:1890
-money:10000
+money:13000
 elect:200
 message:内陸を開発します。
-lk:0,3,0
+lk:3,3,3
 ltn:1,1,1
 lbs:60,60,60
 las:1,1,1
@@ -235,6 +235,18 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         await manage.tap();
         await page.getByRole("button", { name: "次の週へ" }).tap();
         await page.getByText("1890年1月・第3週").waitFor();
+        const auto = page.getByRole("button", { name: "自動ダイヤ設定", exact: true });
+        const autoPanel = page.getByRole("region", { name: "自動ダイヤ設定" });
+        const cashBeforePlan = tenThousandYen(await balance.textContent());
+        await auto.tap();
+        await autoPanel.getByRole("list", { name: "切り替える運行" }).getByRole("listitem").first().waitFor();
+        const planCost = tenThousandYen(await autoPanel.locator(".vehicle-costs div").filter({ hasText: "追加購入費" }).locator("dd").textContent());
+        await autoPanel.getByRole("button", { name: "取り消す" }).tap();
+        assert.equal(tenThousandYen(await balance.textContent()), cashBeforePlan);
+        await auto.tap();
+        await autoPanel.getByRole("button", { name: "ダイヤを一括設定" }).tap();
+        await page.getByText("自動ダイヤを適用しました。", { exact: true }).waitFor();
+        assert.equal(tenThousandYen(await balance.textContent()), cashBeforePlan - planCost);
 
         await page.getByRole("button", { name: "タイトルへ", exact: true }).tap();
         await page.getByRole("button", { name: "タイトルに戻る" }).tap();
