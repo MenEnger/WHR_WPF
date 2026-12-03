@@ -31,7 +31,7 @@ public sealed class DirectServiceTests
         game.Money = 1_000;
         previous.Purchase(game, 1);
         route.ApplyServiceSetting(route.PreviewServiceSetting(previous, 1, game), game);
-        var panel = ui.Render<DirectService>(parameters => parameters
+        var panel = ui.Render<ServiceEditor>(parameters => parameters
             .Add(view => view.Game, game).Add(view => view.Route, route));
 
         panel.Find("#direct-composition").Change("1");

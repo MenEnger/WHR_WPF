@@ -1,11 +1,16 @@
-<details class="route-works direct-service">
-    <summary>直接ダイヤ設定</summary>
-    <div role="group" aria-label="直接ダイヤ設定">
+    <div class="service-editor" role="group" aria-label="@(Through is null ? "直接ダイヤ設定" : "系統の運行設定")">
         <dl class="work-quote">
-            <div><dt>現在の直接運行</dt><dd>@Route.runningPerDay 本/日</dd></div>
-            <div><dt>系統列車</dt><dd>@Route.TripsOfBelongingDiagrams 本/日</dd></div>
-            <div><dt>直接運行の上限</dt><dd>@Route.GetDirectServiceLimit(Game) 本/日</dd></div>
-            @if (Route.useComposition is { } current)
+            <div><dt>現在の運行</dt><dd>@CurrentTrips 本/日</dd></div>
+            @if (Route is { } direct)
+            {
+                <div><dt>系統列車</dt><dd>@direct.TripsOfBelongingDiagrams 本/日</dd></div>
+                <div><dt>直接運行の上限</dt><dd>@direct.GetDirectServiceLimit(Game) 本/日</dd></div>
+            }
+            else
+            {
+                <div><dt>設備上の運行上限</dt><dd>@Through!.GetEquipmentServiceLimit(Game) 本/日</dd></div>
+            }
+            @if (CurrentComposition is { } current)
             {
                 <div><dt>現在の編成</dt><dd>@current.Name</dd></div>
             }
@@ -19,8 +24,8 @@
             <fieldset disabled="@Locked">
                 <div class="work-fields">
                     <div>
-                        <label for="direct-composition">使用する編成</label>
-                        <select id="direct-composition" value="@SelectedIndex" @onchange="SelectComposition">
+                        <label for="@($"{InputPrefix}-composition")">使用する編成</label>
+                        <select id="@($"{InputPrefix}-composition")" value="@SelectedIndex" @onchange="SelectComposition">
                             <option value="">編成を選ぶ</option>
                             @for (int index = 0; index < Game.compositions.Count; index++)
                             {
@@ -30,15 +35,15 @@
                         </select>
                     </div>
                     <div>
-                        <label for="direct-trips">直接運行（本/日）</label>
-                        <input id="direct-trips" type="text" inputmode="numeric" value="@trips" @oninput="ChangeTrips" />
-                        <p>0本で直接運行を停止します。</p>
+                        <label for="@($"{InputPrefix}-trips")">@ServiceName（本/日）</label>
+                        <input id="@($"{InputPrefix}-trips")" type="text" inputmode="numeric" value="@trips" @oninput="ChangeTrips" />
+                        <p>0本で@(ServiceName)を停止します。</p>
                     </div>
                 </div>
                 @if (pending is { } quote)
                 {
                     <h4>編成購入の確認</h4>
-                    <p>@quote.Composition.Name を @quote.MissingUnits 編成購入して、直接運行を @quote.RunningPerDay 本/日に変更します。</p>
+                    <p>@quote.Composition.Name を @quote.MissingUnits 編成購入して、@(ServiceName)を @quote.RunningPerDay 本/日に変更します。</p>
                     <dl class="work-quote">
                         <div><dt>必要な編成</dt><dd>@quote.RequiredUnits 編成</dd></div>
                         <div><dt>購入費</dt><dd>@GameText.Yen(quote.Cost)</dd></div>
@@ -64,11 +69,11 @@
             <p class="work-message" role="@(failed ? "alert" : "status")">@feedback</p>
         }
     </div>
-</details>
 
 @code {
     [Parameter, EditorRequired] public GameInfo Game { get; set; } = default!;
-    [Parameter, EditorRequired] public Line Route { get; set; } = default!;
+    [Parameter] public Line? Route { get; set; }
+    [Parameter] public KeitoDiagram? Through { get; set; }
     [Parameter] public bool Locked { get; set; }
     [Parameter] public EventCallback Applied { get; set; }
 
@@ -77,6 +82,10 @@
     private ServiceSettingQuote? pending;
     private string? feedback;
     private bool failed;
+    private string InputPrefix => Through is null ? "direct" : "through";
+    private string ServiceName => Through is null ? "直接運行" : "系統運行";
+    private int CurrentTrips => Through is { } through ? through.runningPerDay : Route!.runningPerDay;
+    private IComposition? CurrentComposition => Through is { } through ? through.useComposition : Route!.useComposition;
 
     private string SelectedIndex
     {
@@ -89,8 +98,8 @@
 
     protected override void OnInitialized()
     {
-        selected = Route.useComposition;
-        trips = Route.runningPerDay.ToString(CultureInfo.InvariantCulture);
+        selected = CurrentComposition;
+        trips = CurrentTrips.ToString(CultureInfo.InvariantCulture);
     }
 
     private void SelectComposition(ChangeEventArgs args)
@@ -127,7 +136,11 @@
         }
 
         ServiceSettingQuote quote;
-        try { quote = Route.PreviewServiceSetting(selected, count, Game); }
+        try
+        {
+            quote = Through is { } through ? through.PreviewServiceSetting(selected, count, Game)
+                : Route!.PreviewServiceSetting(selected, count, Game);
+        }
         catch (InvalidOperationException error) { Reject(Failure(error)); return; }
         catch (OverflowException) { Reject("編成数または購入額が有効範囲を超えています。"); return; }
         if (quote.MissingUnits > 0)
@@ -153,10 +166,14 @@
             Reject("編成の登録が変わりました。選び直してください。");
             return;
         }
-        try { Route.ApplyServiceSetting(quote, Game); }
+        try
+        {
+            if (Through is { } through) through.ApplyServiceSetting(quote, Game);
+            else Route!.ApplyServiceSetting(quote, Game);
+        }
         catch (InvalidOperationException error) { Reject(Failure(error)); return; }
         catch (OverflowException) { Reject("編成数または購入額が有効範囲を超えています。"); return; }
-        feedback = "直接ダイヤを設定しました。";
+        feedback = Through is null ? "直接ダイヤを設定しました。" : "系統ダイヤを設定しました。";
         failed = false;
         await Applied.InvokeAsync();
     }
@@ -183,8 +200,8 @@
         },
         ServiceSettingRejectedException rejected => rejected.Failure.Reason switch
         {
-            ServiceSettingRejectionReason.FrequencyExceeded => "直接運行の上限を超えています。",
-            ServiceSettingRejectionReason.Unavailable => "この路線では直接運行を設定できません。",
+            ServiceSettingRejectionReason.FrequencyExceeded => "この区間で運行できる本数を超えています。",
+            ServiceSettingRejectionReason.Unavailable => "この区間では運行を設定できません。",
             _ => "編成を確保できません。"
         },
         _ => "運行条件が変わりました。見積もりをやり直してください。"
