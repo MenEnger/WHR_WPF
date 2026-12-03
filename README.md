@@ -44,7 +44,7 @@ dotnet build whr_wpf/whr_wpf.csproj -o artifacts/e2e/app
 powershell.exe -NoProfile -STA -ExecutionPolicy RemoteSigned -File tests/e2e/Start-AndAdvanceWeek.ps1 -AppPath artifacts/e2e/app/世界鉄道網.exe
 ```
 
-同じコマンドに `-Journey FileDialogs` を付けると、シナリオのフォルダー選択、保存、再起動して再開する操作を実際のWindows標準ダイアログで確認します。アプリのコピー、検証用シナリオ、セーブはその実行専用の作業ディレクトリに置きます。
+同じコマンドに `-Journey FileDialogs` を付けると、シナリオのフォルダー選択、保存、再起動して再開する操作を実際のWindows標準ダイアログで確認します。2枚目の地図で保存し、元画像を移動しても2枚目から再開でき、地図の切り替えで駅名が更新されることも確認します。アプリのコピー、検証用シナリオ、セーブはその実行専用の作業ディレクトリに置きます。
 
 `-Journey Deadline` は、複数週送りで期限に達し、結果画面を閉じてゲームオーバーの通知とアプリ終了まで確認します。
 

@@ -80,6 +80,29 @@ function Close-ReadError([string]$Title) {
     Wait-ForDialogClose $Title
 }
 
+function Write-DialogScenario([string]$Directory) {
+    Write-Scenario $Directory
+    Add-Content -LiteralPath (Join-Path $Directory 'index.mod') -Value 'map:2' -Encoding UTF8
+    '京都,1,20,300,260,1000,10', '大阪,1,20,500,260,2000,20',
+        '博多,2,20,300,260,1000,10', '熊本,2,20,500,260,2000,20' |
+        Set-Content -LiteralPath (Join-Path $Directory 'town.csv') -Encoding UTF8
+    Copy-Item -LiteralPath (Join-Path $Directory 'map.bmp') -Destination (Join-Path $Directory 'map2.bmp')
+}
+
+function Confirm-SelectedMap([int]$Number, [string]$Station, [string]$Absent) {
+    Wait-For "マップ $Number と駅名「$Station」の表示" {
+        $window = Find-Window $ui::NameProperty '世界鉄道網'
+        if ($window) {
+            $numberLabel = Find-Element $window $ui::AutomationIdProperty 'MapNumberLabel'
+            $shown = Find-Element $window $ui::NameProperty $Station
+            $hidden = Find-Element $window $ui::NameProperty $Absent
+            $numberLabel -and $numberLabel.Current.Name -eq "全2枚中のマップ$Number" -and
+                $shown -and -not $shown.Current.IsOffscreen -and
+                (-not $hidden -or $hidden.Current.IsOffscreen)
+        }
+    } | Out-Null
+}
+
 function Test-FileDialogs {
     $folderTitle = 'index.mod があるシナリオフォルダーを選択'
     $picker = Open-Picker Scenario $folderTitle
@@ -96,13 +119,17 @@ function Test-FileDialogs {
     Click-DialogButton $picker '1'
     Close-ReadError 'シナリオ読み込みエラー'
 
+    $scenario = Join-Path $runDirectory 'selected-scenario'
     $picker = Open-Picker Scenario $folderTitle
-    Set-PickerPath $picker '1152' (Join-Path $runDirectory 'selected-scenario')
+    Set-PickerPath $picker '1152' $scenario
     Click-DialogButton $picker '1'
     Start-TestMode
     Confirm-GameDisplay '1880年1月1週目' '5億円'
     Invoke-Button NextWeekButton
     Confirm-GameDisplay '1880年1月2週目' '5億100万円'
+    Confirm-SelectedMap 1 '京都' '博多'
+    Invoke-Button NextMap
+    Confirm-SelectedMap 2 '博多' '京都'
 
     $saveTitle = 'ゲームを保存'
     $saveDirectory = (New-Item -ItemType Directory -Path (Join-Path $runDirectory 'saves')).FullName
@@ -145,6 +172,9 @@ function Test-FileDialogs {
     $exitDialog = Wait-For 'ゲームの終了確認' { Find-NativeDialog '終了確認' }
     Click-DialogButton $exitDialog '6'
     if (-not $app.WaitForExit(5000) -or $app.ExitCode -ne 0) { throw '終了確認後にゲームが終了しませんでした。' }
+    # 実行専用の元画像を外してから再開し、保存された画像だけで両マップを使えることを確認する。
+    Move-Item -LiteralPath (Join-Path $scenario 'map.bmp') -Destination (Join-Path $runDirectory 'original-map.bmp')
+    Move-Item -LiteralPath (Join-Path $scenario 'map2.bmp') -Destination (Join-Path $runDirectory 'original-map2.bmp')
     $nextApp = Start-Process -FilePath (Join-Path $runDirectory $source.Name) -WorkingDirectory $runDirectory -PassThru
     $app.Dispose()
     $script:app = $nextApp
@@ -163,4 +193,9 @@ function Test-FileDialogs {
     Set-PickerPath $picker '1148' $savePath
     Click-DialogButton $picker '1'
     Confirm-GameDisplay '1880年1月2週目' '5億100万円'
+    Confirm-SelectedMap 2 '博多' '京都'
+    Invoke-Button PreviousMap
+    Confirm-SelectedMap 1 '京都' '博多'
+    Invoke-Button NextMap
+    Confirm-SelectedMap 2 '博多' '京都'
 }

@@ -140,7 +140,7 @@ $runDirectory = (New-Item -ItemType Directory -Path $runDirectory -Force).FullNa
 Get-ChildItem -LiteralPath $source.DirectoryName -File | Copy-Item -Destination $runDirectory
 if ($Journey -eq 'FileDialogs') {
     . (Join-Path $PSScriptRoot 'FileDialogs.ps1')
-    Write-Scenario (Join-Path $runDirectory 'selected-scenario')
+    Write-DialogScenario (Join-Path $runDirectory 'selected-scenario')
 } elseif ($Journey -eq 'Deadline') {
     . (Join-Path $PSScriptRoot 'WeeklyDeadline.ps1')
     Write-Scenario (Join-Path $runDirectory 'jnr') 1880
