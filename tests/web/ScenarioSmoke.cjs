@@ -147,9 +147,21 @@ module.exports = async function testScenario(browser, url) {
 
         await page.getByRole("button", { name: "タイトルへ", exact: true }).tap();
         await page.getByRole("button", { name: "タイトルに戻る" }).tap();
-        await picker.setInputFiles(files);
+        const inlandMode = modeSettings.slice(modeSettings.lastIndexOf("#mode:"));
+        const invalidModes = modeSettings +
+            inlandMode.replace("#mode:内陸事業", "#mode:不正な人口補正\npeople:1,0") +
+            inlandMode.replace("#mode:内陸事業", "#mode:不正な技術目標\nmtec:5,0");
+        await picker.setInputFiles(files.map(file => file.name === "INDEX.MOD" ? payload(file.name, invalidModes) : file));
         await mode.getByRole("option", { name: "沿岸事業" }).waitFor({ state: "attached" });
-        await page.getByRole("button", { name: "経営を始める" }).tap();
+        const start = page.getByRole("button", { name: "経営を始める" });
+        await mode.selectOption({ label: "不正な人口補正" });
+        await start.tap();
+        await page.getByRole("alert").getByText(/人口補正（people）の分母/).waitFor();
+        await mode.selectOption({ label: "不正な技術目標" });
+        await start.tap();
+        await page.getByRole("alert").getByText(/技術目標（mtec）の動力番号/).waitFor();
+        await mode.selectOption({ label: "沿岸事業" });
+        await start.tap();
         await map.getByRole("button", { name: "Bay", exact: true }).waitFor();
         assert.deepEqual(await pixel(map), [20, 50, 90]);
     } catch (error) {
