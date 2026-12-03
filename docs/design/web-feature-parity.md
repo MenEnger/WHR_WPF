@@ -12,7 +12,7 @@
 
 段階4の個別設定は [路線の直接ダイヤ](../decisions/0068-web-direct-service.md) と [定義済みの系統ダイヤ](../decisions/0069-web-through-service.md) を扱う。一括設定は [自動ダイヤ](../decisions/0070-web-automatic-service-plan.md) と [半自動ダイヤ](../decisions/0071-web-semiautomatic-service-plan.md) を扱う。速度・輸送力と運行の詳細表示は後続の対象。
 
-段階5は [次月と複数週送り](../decisions/0060-web-week-advance.md) と [全体情報](../decisions/0078-web-game-overview.md) を扱う。路線別収支の一覧は後続の対象。
+段階5は [次月と複数週送り](../decisions/0060-web-week-advance.md)、[全体情報](../decisions/0078-web-game-overview.md)、[路線別収支](../decisions/0079-web-line-financial-overview.md) を扱う。
 
 段階6のシナリオ取り込み、モード、複数マップ、駅名表示は [ローカルシナリオと地図切替](../decisions/0061-web-local-scenario.md) で扱う。地図や選択に応じた文脈メニューは後続の対象。
 

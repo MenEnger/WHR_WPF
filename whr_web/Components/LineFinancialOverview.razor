@@ -1,0 +1,128 @@
+@if (Visible)
+{
+    <section class="panel vehicle-panel" id="line-financial-overview" aria-labelledby="line-financial-heading">
+        <h2 id="line-financial-heading">路線別収支</h2>
+        @if (Rows is { Length: > 0 } rows)
+        {
+            <p class="vehicle-hint">収支率は収入 ÷ 支出です。— は算出できない値です。</p>
+            <div class="financial-scroll" role="region" aria-label="路線別収支の表" tabindex="0">
+                <table class="financial-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" aria-sort="@SortDirection(Column.Route)">
+                                <button type="button" @onclick="() => Sort(Column.Route)">路線 @SortMark(Column.Route)</button>
+                            </th>
+                            @foreach (var column in columns)
+                            {
+                                <th scope="col" aria-sort="@SortDirection(column.Key)">
+                                    <button type="button" @onclick="() => Sort(column.Key)">@column.Title @SortMark(column.Key)</button>
+                                </th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in rows)
+                        {
+                            <tr @key="row.Line">
+                                <th scope="row">
+                                    <button type="button" aria-pressed="@(ReferenceEquals(row.Line, SelectedLine) ? "true" : "false")"
+                                            @onclick="() => SelectLine.InvokeAsync(row.Line)">@row.Title</button>
+                                </th>
+                                @foreach (var column in columns)
+                                {
+                                    <td>@Cell(row, column.Key)</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <p>収支を表示する路線がありません。</p>
+        }
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public GameInfo Game { get; set; } = default!;
+    [Parameter] public bool Visible { get; set; } = true;
+    [Parameter] public Line? SelectedLine { get; set; }
+    [Parameter] public EventCallback<Line> SelectLine { get; set; }
+
+    private enum Column { Route, Status, Weekly, WeeklyPerKm, IncomeToExpense, Passengers, Occupancy, Total, TotalPerKm }
+
+    private static readonly (Column Key, string Title)[] columns =
+    [
+        (Column.Status, "状態"),
+        (Column.Weekly, "前週収支（万円）"),
+        (Column.WeeklyPerKm, "前週収支（万円/km）"),
+        (Column.IncomeToExpense, "前週収支率（%）"),
+        (Column.Passengers, "前週乗車数（人）"),
+        (Column.Occupancy, "乗車率（%）"),
+        (Column.Total, "累計収支（万円）"),
+        (Column.TotalPerKm, "累計収支（万円/km）")
+    ];
+
+    private Column? sortedColumn;
+    private bool descending;
+
+    private Row[] Rows
+    {
+        get
+        {
+            var rows = Game.lines.Where(line => line.IsExist || line.IsSuspended).Select(line => new Row(line));
+            if (sortedColumn is not { } column) return rows.ToArray();
+            return (descending ? rows.OrderByDescending(row => Value(row, column)) : rows.OrderBy(row => Value(row, column))).ToArray();
+        }
+    }
+
+    private void Sort(Column column)
+    {
+        descending = sortedColumn == column && !descending;
+        sortedColumn = column;
+    }
+
+    private string? SortDirection(Column column) => sortedColumn == column ? descending ? "descending" : "ascending" : null;
+    private string SortMark(Column column) => sortedColumn == column ? descending ? "↓" : "↑" : "";
+
+    private static IComparable? Value(Row row, Column column) => column switch
+    {
+        Column.Route => row.Title,
+        Column.Status => row.Status,
+        Column.Weekly => row.Weekly,
+        Column.WeeklyPerKm => row.WeeklyPerKm,
+        Column.IncomeToExpense => row.IncomeToExpense,
+        Column.Passengers => row.Passengers,
+        Column.Occupancy => row.Occupancy,
+        Column.Total => row.Total,
+        Column.TotalPerKm => row.TotalPerKm,
+        _ => throw new ArgumentOutOfRangeException(nameof(column))
+    };
+
+    private static string Cell(Row row, Column column)
+    {
+        var format = column is Column.WeeklyPerKm or Column.IncomeToExpense or Column.TotalPerKm ? "N1" : "N0";
+        return Value(row, column) switch
+        {
+            IFormattable number => number.ToString(format, CultureInfo.CurrentCulture),
+            string text => text,
+            _ => "—"
+        };
+    }
+
+    private sealed class Row(Line line)
+    {
+        public Line Line => line;
+        public string Title => $"{line.Name} {line.Start.Name}〜{line.End.Name}";
+        public string Status => line.IsSuspended ? "休止中" : "営業中";
+        public decimal Weekly => ((decimal)line.incomeLastWeek - line.outlayLastWeek) * 10;
+        public decimal? WeeklyPerKm => line.Distance > 0 ? Weekly / line.Distance : null;
+        public decimal? IncomeToExpense => line.outlayLastWeek == 0 ? null : line.incomeLastWeek * 100m / line.outlayLastWeek;
+        public long Passengers => line.passengersLastWeek * 100L;
+        public int Occupancy => line.Josharitsu;
+        public decimal Total => line.totalBalance * 10m;
+        public decimal? TotalPerKm => line.Distance > 0 ? Total / line.Distance : null;
+    }
+}
