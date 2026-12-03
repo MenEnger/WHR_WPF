@@ -1,8 +1,15 @@
-<div class="rail-map" role="group" aria-label="潮凪地方の鉄道路線図">
-    <div class="terrain" aria-hidden="true"></div>
-    <div class="map-grid" aria-hidden="true"></div>
-    <span class="sea-label" aria-hidden="true">潮 凪 湾</span>
-    <span class="north" aria-hidden="true"><span>↑</span> 北</span>
+<div class="rail-map @(BackgroundUrl is null ? "" : "imported-map")" role="group" aria-label="鉄道路線図の地図">
+    @if (BackgroundUrl is { } image)
+    {
+        <img src="@image" class="map-image" alt="" draggable="false">
+    }
+    else
+    {
+        <div class="terrain" aria-hidden="true"></div>
+        <div class="map-grid" aria-hidden="true"></div>
+        <span class="sea-label" aria-hidden="true">潮 凪 湾</span>
+        <span class="north" aria-hidden="true"><span>↑</span> 北</span>
+    }
     @foreach (var line in Lines)
     {
         var name = GameText.Route(line);
@@ -15,7 +22,11 @@
         <button @key="station" type="button" class="map-station @(station == SelectedStation ? "selected" : "")"
                 style="@StationPosition(station)" aria-label="@station.Name" aria-pressed="@(station == SelectedStation ? "true" : "false")"
                 @onclick="() => SelectStation.InvokeAsync(station)">
-            <span class="station-dot"></span><span class="station-label">@station.Name</span>
+            <span class="station-dot"></span>
+            @if (ShowStationNames)
+            {
+                <span class="station-label">@station.Name</span>
+            }
         </button>
     }
 </div>
@@ -25,16 +36,18 @@
     [Parameter, EditorRequired] public IReadOnlyList<Line> Lines { get; set; } = [];
     [Parameter] public Station? SelectedStation { get; set; }
     [Parameter] public Line? SelectedLine { get; set; }
+    [Parameter] public string? BackgroundUrl { get; set; }
+    [Parameter] public bool ShowStationNames { get; set; } = true;
     [Parameter] public EventCallback<Station> SelectStation { get; set; }
     [Parameter] public EventCallback<Line> SelectLine { get; set; }
 
-    private const double MapWidth = 1_000;
-    private const double MapHeight = 590;
+    private double MapWidth => BackgroundUrl is null ? 1_000 : 980;
+    private double MapHeight => BackgroundUrl is null ? 590 : 684;
 
-    private static string StationPosition(Station station) =>
+    private string StationPosition(Station station) =>
         FormattableString.Invariant($"--x:{station.X / MapWidth * 100:F3}%;--y:{station.Y / MapHeight * 100:F3}%;");
 
-    private static string RoutePosition(Line line)
+    private string RoutePosition(Line line)
     {
         double dx = line.End.X - line.Start.X;
         double dy = line.End.Y - line.Start.Y;

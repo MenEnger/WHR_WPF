@@ -40,6 +40,10 @@
         {
             <h3>@routeDetails.Name <small>@GameText.NetworkStatus(routeDetails)</small></h3>
             <p>@routeDetails.Start.Name〜@routeDetails.End.Name</p>
+            @if (routeDetails.Start.MapNumber != routeDetails.End.MapNumber)
+            {
+                <p>地図間の路線</p>
+            }
             <dl><div><dt>距離</dt><dd>@routeDetails.Distance km</dd></div>
                 @if (routeDetails.IsExist)
                 {

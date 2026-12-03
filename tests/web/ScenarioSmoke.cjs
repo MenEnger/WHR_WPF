@@ -1,0 +1,135 @@
+const assert = require("node:assert/strict");
+
+function bmp(red, green, blue) {
+    const bytes = Buffer.alloc(58);
+    bytes.write("BM");
+    bytes.writeUInt32LE(58, 2);
+    bytes.writeUInt32LE(54, 10);
+    bytes.writeUInt32LE(40, 14);
+    bytes.writeInt32LE(1, 18);
+    bytes.writeInt32LE(1, 22);
+    bytes.writeUInt16LE(1, 26);
+    bytes.writeUInt16LE(24, 28);
+    bytes.writeUInt32LE(4, 34);
+    bytes.set([blue, green, red, 0], 54);
+    return bytes;
+}
+
+function payload(name, contents) {
+    return { name, mimeType: name.toLowerCase().endsWith(".bmp") ? "image/bmp" : "text/plain", buffer: Buffer.from(contents) };
+}
+
+const modeSettings = `version:3
+basicyear:1880
+season:3
+steamyear:1970
+kamotu:1
+km:10
+rpm:100
+linemc:100
+tecc:100
+infoh:1,4
+map:2
+hojo:1880,1900,10
+#mode:沿岸事業
+year:1880
+money:5000
+message:沿岸を開発します。
+ltn:1,1,1
+lbs:60,60,60
+las:1,1,1
+mmoney:1000000
+myear:1900
+#end
+#mode:内陸事業
+year:1890
+money:10000
+message:内陸を開発します。
+ltn:1,1,1
+lbs:60,60,60
+las:1,1,1
+mmoney:1000000
+myear:1910
+#end
+`;
+const stations = Buffer.concat([
+    Buffer.from("Common,0,20,480,180,1000,10\nBay,1,12,220,330,1800,10\nHarbor,1,12,710,330,1800,10\n"),
+    Buffer.from([0x8b, 0x9e, 0x93, 0x73]), // CP932 の「京都」
+    Buffer.from(",2,12,220,470,1800,10\nHill,2,12,710,470,1800,10\n")
+]);
+const files = [
+    payload("INDEX.MOD", modeSettings), payload("town.csv", stations),
+    payload("line.csv", "Coast,1,2,1,35,0\nInland,3,4,1,42,0\nSharedLink,0,2,1,23,0\n"),
+    payload("longway.csv", ""), payload("diagram.csv", ""),
+    payload("MAP1.BMP", bmp(20, 50, 90)), payload("MAP2.BMP", bmp(20, 70, 40))
+];
+
+module.exports = async function testScenario(browser, url) {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    page.setDefaultTimeout(8_000);
+    try {
+        await page.goto(url);
+        const picker = page.getByRole("button", { name: "シナリオファイルを選ぶ", exact: true });
+        const mode = page.getByLabel("モード", { exact: true });
+        const badTown = files.map(file => file.name === "town.csv" ? payload("town.csv", "Broken,xyz\n") : file);
+        await picker.setInputFiles(badTown.filter(file => file.name !== "MAP2.BMP"));
+        await page.getByRole("alert").getByText(/map2.bmp が見つかりません/).waitFor();
+
+        // map.bmp がある場合は map1.bmp を使用せず、ない場合は map1.bmp を使う。
+        await picker.setInputFiles([...files, payload("map.bmp", bmp(85, 45, 30))]);
+        await mode.selectOption({ label: "内陸事業" });
+        await picker.setInputFiles([...files, payload("Town.CSV", stations)]);
+        await page.getByRole("alert").getByText(/town.csv が複数/).waitFor();
+        await picker.setInputFiles(files.map(file => file.name === "MAP2.BMP" ? payload(file.name, "not a bitmap") : file));
+        await page.getByRole("alert").getByText(/map2.bmp を地図画像として表示できません/).waitFor();
+        assert.equal(await mode.evaluate(select => select.selectedOptions[0].text), "内陸事業");
+
+        await page.getByRole("button", { name: "経営を始める" }).click();
+        await page.getByRole("heading", { name: "内陸事業" }).waitFor();
+        await page.getByText("1890年1月・第1週").waitFor();
+        const map = page.getByRole("group", { name: "鉄道路線図の地図" });
+        await map.getByRole("button", { name: "Bay", exact: true }).waitFor();
+        await map.getByRole("button", { name: "Common", exact: true }).waitFor();
+        assert.equal(await map.getByRole("button", { name: /SharedLink/ }).count(), 0);
+        assert.deepEqual(await pixel(map), [85, 45, 30]);
+        await page.getByRole("group", { name: "一覧の表示対象" }).getByRole("button", { name: /^路線/ }).click();
+        await page.getByRole("list", { name: "路線一覧" }).getByRole("button", { name: /SharedLink/ }).click();
+        await page.getByRole("heading", { name: /SharedLink/ }).waitFor();
+        await page.getByText("地図間の路線", { exact: true }).waitFor();
+
+        await page.getByRole("button", { name: "次の地図" }).click();
+        await map.getByRole("button", { name: "京都", exact: true }).waitFor();
+        await map.getByRole("button", { name: "Common", exact: true }).waitFor();
+        assert.equal(await map.getByRole("button", { name: "Bay", exact: true }).count(), 0);
+        assert.deepEqual(await pixel(map), [20, 70, 40]);
+        await page.getByLabel("駅名表示").uncheck();
+        assert.equal(await map.locator(".station-label").count(), 0);
+        await map.getByRole("button", { name: "京都", exact: true }).tap();
+        await page.getByRole("heading", { name: "京都 駅" }).waitFor();
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+
+        await page.getByRole("button", { name: "タイトルへ", exact: true }).tap();
+        await page.getByRole("button", { name: "タイトルに戻る" }).tap();
+        await picker.setInputFiles(files);
+        await mode.getByRole("option", { name: "沿岸事業" }).waitFor({ state: "attached" });
+        await page.getByRole("button", { name: "経営を始める" }).tap();
+        await map.getByRole("button", { name: "Bay", exact: true }).waitFor();
+        assert.deepEqual(await pixel(map), [20, 50, 90]);
+    } catch (error) {
+        console.error(await page.getByRole("alert").allTextContents());
+        throw error;
+    } finally {
+        await page.close();
+    }
+};
+
+function pixel(map) {
+    return map.locator("img").evaluate(async image => {
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 1;
+        const context = canvas.getContext("2d");
+        context.drawImage(image, 0, 0);
+        return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    });
+}

@@ -14,6 +14,8 @@
 
 Web版は .NET 10 SDK で起動します。独自シナリオで地図上の駅・路線を選び、週送りと収支の更新を確認できます。機能と進捗は [Web版の機能対応表](docs/design/web-feature-parity.md) を参照してください。
 
+タイトルで旧形式のシナリオを使うには、「シナリオファイルを選ぶ」で `index.mod` とCSV、地図BMPを同じフォルダーからまとめて選びます。選んだファイルはブラウザ内で読み込みます。
+
 ```sh
 dotnet run --project whr_web --urls http://localhost:5070
 dotnet publish whr_web -c Release -o artifacts/web-publish
