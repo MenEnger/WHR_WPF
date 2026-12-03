@@ -66,3 +66,17 @@ function Set-PickerPath($Dialog, [string]$EditId, [string]$Path) {
         throw 'ダイアログにパスを入力できませんでした。'
     }
 }
+
+function Find-NativeAlert([string]$Message, [string]$Title) {
+    $processCondition = [System.Windows.Automation.PropertyCondition]::new($ui::ProcessIdProperty, $app.Id)
+    $nativeCondition = [System.Windows.Automation.AndCondition]::new($processCondition,
+        [System.Windows.Automation.PropertyCondition]::new($ui::ClassNameProperty, '#32770'))
+    foreach ($root in $desktop.FindAll('Children', $processCondition)) {
+        $dialogs = if ($root.Current.ClassName -eq '#32770') { $root }
+            else { $root.FindAll('Descendants', $nativeCondition) }
+        foreach ($dialog in $dialogs) {
+            if ((-not $Title -or $dialog.Current.Name -eq $Title) -and
+                (-not $Message -or (Find-Element $dialog $ui::NameProperty $Message))) { return $dialog }
+        }
+    }
+}

@@ -1,7 +1,7 @@
 ﻿param(
     [Parameter(Mandatory = $true)]
     [string]$AppPath,
-    [ValidateSet('Week', 'FileDialogs', 'Deadline', 'RouteDetails', 'All')]
+    [ValidateSet('Week', 'FileDialogs', 'Deadline', 'RouteDetails', 'Tutorial', 'All')]
     [string]$Journey = 'Week'
 )
 
@@ -12,7 +12,7 @@ if (-not [Environment]::UserInteractive -or (Get-Process -Id $PID).SessionId -eq
 
 if ($Journey -eq 'All') {
     $failures = @()
-    foreach ($testCase in @('Week', 'FileDialogs', 'Deadline', 'RouteDetails')) {
+    foreach ($testCase in @('Week', 'FileDialogs', 'Deadline', 'RouteDetails', 'Tutorial')) {
         Write-Output "実行  $testCase"
         try {
             & $PSCommandPath -AppPath $AppPath -Journey $testCase
@@ -38,6 +38,20 @@ function Find-Window($Property, [object]$Value) {
             [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $app.Id),
         [System.Windows.Automation.PropertyCondition]::new($Property, $Value))
     $desktop.FindFirst('Children', $condition)
+}
+
+function Find-ProcessWindow([string]$Title) {
+    $window = Find-Window $ui::NameProperty $Title
+    if ($window) { return $window }
+    $condition = [System.Windows.Automation.AndCondition]::new(
+        [System.Windows.Automation.PropertyCondition]::new($ui::NameProperty, $Title),
+        [System.Windows.Automation.PropertyCondition]::new($ui::ProcessIdProperty, $app.Id),
+        [System.Windows.Automation.PropertyCondition]::new($ui::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window))
+    $processCondition = [System.Windows.Automation.PropertyCondition]::new($ui::ProcessIdProperty, $app.Id)
+    foreach ($root in $desktop.FindAll('Children', $processCondition)) {
+        $window = $root.FindFirst('Descendants', $condition)
+        if ($window) { return $window }
+    }
 }
 
 function Find-NativeDialog([string]$Title) {
@@ -75,7 +89,7 @@ function Find-GameControl([string]$Id) {
 
 function Invoke-Button([string]$Id, [string]$Title = '世界鉄道網') {
     $button = Wait-For "ボタン $Id" {
-        $window = Find-Window $ui::NameProperty $Title
+        $window = Find-ProcessWindow $Title
         if ($window) {
             $element = Find-Element $window $ui::AutomationIdProperty $Id
             if ($element -and $element.Current.IsEnabled) { $element }
@@ -162,6 +176,9 @@ if ($Journey -eq 'FileDialogs') {
 } elseif ($Journey -eq 'RouteDetails') {
     . (Join-Path $PSScriptRoot 'RouteDetails.ps1')
     Write-RouteScenario (Join-Path $runDirectory 'jnr')
+} elseif ($Journey -eq 'Tutorial') {
+    . (Join-Path $PSScriptRoot 'Tutorial.ps1')
+    Write-TutorialScenario (Join-Path $runDirectory 'jnr')
 } else {
     Write-Scenario (Join-Path $runDirectory 'jnr')
 }
@@ -177,6 +194,8 @@ try {
         Test-WeeklyDeadline
     } elseif ($Journey -eq 'RouteDetails') {
         Test-RouteDetails
+    } elseif ($Journey -eq 'Tutorial') {
+        Test-TutorialLifecycle
     } else {
         Invoke-Button NewStart
         Start-TestMode
