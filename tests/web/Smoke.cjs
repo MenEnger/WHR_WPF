@@ -193,11 +193,23 @@ async function main() {
         await works.getByLabel("線数", { exact: true }).selectOption({ label: "単線" });
         await works.getByLabel("最高速度（km/h）").fill("50");
         await works.getByLabel("待避線").selectOption({ label: "なし" });
-        const balanceBeforeRebuild = tenThousandYen(await balance.textContent());
-        await works.getByRole("button", { name: "見積もりを確認" }).click();
+        const reviewRebuild = works.getByRole("button", { name: "見積もりを確認" });
+        const confirmRebuild = works.getByRole("button", { name: "工事を確定" });
+        await reviewRebuild.click();
         await works.getByText(/速度向上の回数は0回/).waitFor();
+        // 景気により工費が変動する。連続工事後に不足した場合は補助金を受け取って見積もり直す。
+        const nextSubsidy = desktop.getByRole("button", { name: "次の週へ" });
+        for (let week = 0; week < 100 && await confirmRebuild.isDisabled(); week++) {
+            const priorDate = await desktop.locator(".stat dd[aria-live]").textContent();
+            await nextSubsidy.click();
+            assert.notEqual(await desktop.locator(".stat dd[aria-live]").textContent(), priorDate);
+            await works.getByRole("button", { name: "設定に戻る" }).click();
+            await reviewRebuild.click();
+        }
+        assert.equal(await confirmRebuild.isEnabled(), true);
+        const balanceBeforeRebuild = tenThousandYen(await balance.textContent());
         const rebuildCost = tenThousandYen(await cost.textContent());
-        await works.getByRole("button", { name: "工事を確定" }).click();
+        await confirmRebuild.click();
         await works.getByText("路線を作り直しました。").waitFor();
         assert.equal(tenThousandYen(await balance.textContent()), balanceBeforeRebuild - rebuildCost);
 

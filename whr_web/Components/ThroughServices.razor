@@ -39,6 +39,7 @@
             @if (!Locked)
             {
                 <CapacityUpgrade @key="(Game, through, typeof(CapacityUpgrade))" Game="Game" Through="through" Applied="Applied" />
+                <ThroughSpeedUpgrade @key="(Game, through, typeof(ThroughSpeedUpgrade))" Game="Game" Through="through" Applied="Applied" />
             }
         }
     }
