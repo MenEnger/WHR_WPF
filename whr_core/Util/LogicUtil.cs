@@ -50,6 +50,9 @@ namespace whr_wpf.Util
 		internal static int GetCapacityFactor(IComposition composition)
 			=> composition.Type == RailTypeEnum.Iron && composition.Gauge == CarGaugeEnum.Regular ? 4 : 3;
 
+		internal static long CalcMaximumCapacityLong(IComposition composition, int frequency) => composition is null ? 0
+			: checked((long)composition.PassengerCapacity * frequency * GetCapacityFactor(composition));
+
 		internal static long CalcOccupancyNumerator(int weeklyPassengers)
 			=> weeklyPassengers <= 1_000_000 ? (long)weeklyPassengers * 5000 / 7 : (long)weeklyPassengers * 710;
 

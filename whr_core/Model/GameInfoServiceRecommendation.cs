@@ -61,7 +61,7 @@ namespace whr_wpf.Model
             }
         }
 
-        private static long Capacity(IComposition composition, int frequency) => composition is null ? 0
-            : checked((long)composition.PassengerCapacity * frequency * LogicUtil.GetCapacityFactor(composition));
+        private static long Capacity(IComposition composition, int frequency)
+            => LogicUtil.CalcMaximumCapacityLong(composition, frequency);
     }
 }
