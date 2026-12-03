@@ -18,8 +18,8 @@ namespace whr_wpf.ViewModel
 	{
 		private readonly KeitoDiagram keitoDiagram;
 		private GameInfo gameInfo;
-		private readonly Func<string, bool> confirmCapacityUpgrade;
-		private readonly Action<string> showCapacityUpgradeError;
+		private readonly Func<string, bool> confirmEquipmentChange;
+		private readonly Action<string> showEquipmentChangeError;
 
 		public List<IComposition> CompositionList { get; set; }
 
@@ -121,15 +121,15 @@ namespace whr_wpf.ViewModel
 		}
 
 		internal KeitoDiagramSettingViewModel(GameInfo gameInfo, KeitoDiagram keitoDiagram, KeitoDiagramSettingWindow window,
-			Func<string, bool> confirmCapacityUpgrade, Action<string> showCapacityUpgradeError)
+			Func<string, bool> confirmEquipmentChange, Action<string> showEquipmentChangeError)
 		{
 			this.gameInfo = gameInfo;
 			CompositionList = gameInfo.compositions;
 			this.keitoDiagram = keitoDiagram;
 			this.Composition = keitoDiagram.useComposition;
 			this.window = window;
-			this.confirmCapacityUpgrade = confirmCapacityUpgrade;
-			this.showCapacityUpgradeError = showCapacityUpgradeError;
+			this.confirmEquipmentChange = confirmEquipmentChange;
+			this.showEquipmentChangeError = showEquipmentChangeError;
 			RunningPerDay = keitoDiagram.runningPerDay;
 
 			Kettei = new KetteiCommand(this);
@@ -153,10 +153,9 @@ namespace whr_wpf.ViewModel
 				? $"設備上の上限 {quote.Before}本/日（別区間も上限のため据え置き）"
 				: $"設備上の上限 {quote.Before} → {quote.After}本/日";
 			string text = $"{section}で{work}します。\n{effect}\n費用 {MoneyDisplayFormatter.Format(quote.Work.Cost)}\n実行しますか？";
-			if (!ConfirmEquipmentChange(text, () => keitoDiagram.IncreaseCapacity(gameInfo, quote), confirmCapacityUpgrade, showCapacityUpgradeError)) return;
-			UpdateDraftError();
-			InvokeAllNotify();
-			CommandManager.InvalidateRequerySuggested();
+			if (!ConfirmEquipmentChange("輸送力の増強", text, () => keitoDiagram.IncreaseCapacity(gameInfo, quote),
+				confirmEquipmentChange, showEquipmentChangeError)) return;
+			RefreshAfterEquipmentChange();
 		}
 
 		private sealed class CapacityUpCommand(KeitoDiagramSettingViewModel vm) : CommandBase
@@ -245,18 +244,32 @@ namespace whr_wpf.ViewModel
 		/// <returns>所要分数</returns>
 		public int CalcRequieredMinutes() => keitoDiagram.CalcRequieredMinutes(Composition);
 
-		private bool CanSpeedUp() => true; //スピードアップは未実装
-
-		//private long CalcUppedSpeed() => line.GetSpeedUppedBestSpeed();
-
-		//public long CalcSpeedUpCost() => line.CalcSpeedUpCost(gameInfo);
-
-		/*
-		public void ExecuteSpeedUp()
+		private void UpgradeSpeed()
 		{
-			line.SpeedUp(gameInfo);
-			InvokeAllNotify();
-		}*/
+			var quote = keitoDiagram.PreviewSpeedUpgrade(gameInfo);
+			if (quote == null) return;
+			var changes = quote.Sections.Select(section =>
+				$"{section.Line.Start.Name}～{section.Line.End.Name}　{section.Before} → {section.After}km/h　"
+				+ MoneyDisplayFormatter.Format(section.Cost));
+			string text = $"対象 {quote.Sections.Length}区間　総費用 {MoneyDisplayFormatter.Format(quote.Cost)}\n\n"
+				+ string.Join("\n", changes);
+			var confirm = confirmEquipmentChange ?? (message => new KeitoSpeedConfirmationWindow(window, message).ShowDialog() == true);
+			if (!ConfirmEquipmentChange("系統の速度改良", text, () => keitoDiagram.IncreaseSpeed(gameInfo, quote),
+				confirm, showEquipmentChangeError)) return;
+			RefreshAfterEquipmentChange();
+		}
+
+		private void RefreshAfterEquipmentChange()
+		{
+			UpdateDraftError();
+			// 編集中の空欄など、まだ数値になっていない本数欄は更新しない。
+			OnPropertyChanged(nameof(ErrorMsg));
+			OnPropertyChanged(nameof(EquipmentServiceLimit));
+			OnPropertyChanged(nameof(RequiredMinutes));
+			OnPropertyChanged(nameof(UseCompositionNum));
+			OnPropertyChanged(nameof(Josharitsu));
+			CommandManager.InvalidateRequerySuggested();
+		}
 
 		private void CloseWindow() => window.Close();
 
@@ -309,23 +322,10 @@ namespace whr_wpf.ViewModel
 		/// <summary>
 		/// スピードアップ
 		/// </summary>
-		public class SpeedUpCommand : CommandBase
+		private sealed class SpeedUpCommand(KeitoDiagramSettingViewModel vm) : CommandBase
 		{
-			private KeitoDiagramSettingViewModel vm;
-
-			public SpeedUpCommand(KeitoDiagramSettingViewModel viewModel) => vm = viewModel;
-
-			public override bool CanExecute(object parameter) => vm.CanSpeedUp();
-
-			public override void Execute(object parameter)
-			{
-				//系統のスピードアップは未実装
-				/*
-				string text = $"最高速度{vm.CalcUppedSpeed()}km/hにアップすると{vm.CalcSpeedUpCost()}拾万円かかります。よろしいですか？";
-				ExecuteDelegete exec = new ExecuteDelegete(vm.ExecuteSpeedUp);
-				vm.ExecuteWithMoney(text, exec, true);
-				*/
-			}
+			public override bool CanExecute(object parameter) => vm.keitoDiagram.PreviewSpeedUpgrade(vm.gameInfo) != null;
+			public override void Execute(object parameter) => vm.UpgradeSpeed();
 		}
 
 		/// <summary>

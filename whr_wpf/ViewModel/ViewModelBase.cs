@@ -23,9 +23,8 @@ namespace whr_wpf.ViewModel
 		}
 
 		/// <summary>設備工事を確認する。承認後は適用結果にかかわらず入力画面を開いたままにする。</summary>
-		protected bool ConfirmEquipmentChange(string message, Action apply, Func<string, bool> confirm, Action<string> report)
+		protected bool ConfirmEquipmentChange(string title, string message, Action apply, Func<string, bool> confirm, Action<string> report)
 		{
-			const string title = "輸送力の増強";
 			confirm ??= text => MessageBox.Show(window, text, title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
 			report ??= text => MessageBox.Show(window, text, title, MessageBoxButton.OK, MessageBoxImage.Information);
 			if (!confirm(message)) return false;

@@ -181,6 +181,26 @@ namespace whr_wpf.Model
 			expected.Line.ApplyCapacityUpgrade(gameInfo, expected.Work);
 		}
 
+		public KeitoSpeedUpgrade PreviewSpeedUpgrade(GameInfo gameInfo)
+		{
+			if (route == null || route.Count == 0) return null;
+			var sections = route.Distinct().Select(line => line?.PreviewKeitoSpeedUpgrade(gameInfo))
+				.Where(section => section != null).ToImmutableArray();
+			return sections.IsEmpty ? null : new KeitoSpeedUpgrade(sections, sections.Sum(section => section.Cost));
+		}
+
+		public void IncreaseSpeed(GameInfo gameInfo, KeitoSpeedUpgrade expected)
+		{
+			var current = PreviewSpeedUpgrade(gameInfo);
+			if (expected == null || current == null || expected.Sections.IsDefault
+				|| current.Cost != expected.Cost || !current.Sections.SequenceEqual(expected.Sections))
+				throw new LineEquipmentRejectedException(new(LineEquipmentRejectionReason.KeitoSpeedUpgradeUnavailable, Name, CanEstimateEquipment));
+
+			// 全区間の見積を照合した後に一度だけ支払う。資金不足ならどの区間にも着工しない。
+			gameInfo.SpendMoney(current.Cost);
+			foreach (var section in current.Sections) section.Line.ApplyPaidSpeedUpgrade(section.After, section.Cost);
+		}
+
 		/// <summary>
 		/// 系統の所要時間計算
 		/// </summary>
