@@ -15,10 +15,16 @@ namespace whr_wpf.Model
         public ServicePlanQuote PreviewAutomaticServicePlan()
         {
             var demand = lines.Where(line => line.IsExist).ToDictionary(line => line, EstimateAutomaticDemand);
-            var targets = diagrams.Where(through => through.route is { Count: > 0 } && through.route.All(demand.ContainsKey))
+            var services = diagrams.Where(through => through.route is { Count: > 0 } && through.route.All(demand.ContainsKey))
                 .Select(through => new AutomaticService(null, through, through.route))
-                .Concat(lines.Where(demand.ContainsKey).Select(line => new AutomaticService(line, null, [line])))
-                .Where(target => target.Sections.Keys.Any(section => demand[section] > 0)).ToArray();
+                .Concat(lines.Where(demand.ContainsKey).Select(line => new AutomaticService(line, null, [line]))).ToArray();
+            var targets = services.Where(target => target.Sections.Keys.Any(section => demand[section] > 0)).ToArray();
+            foreach (var retained in services.Except(targets).Where(item => item.PreviousTrips > 0 && item.PreviousComposition is not null))
+            {
+                retained.IsRetained = true;
+                retained.Composition = retained.PreviousComposition;
+                retained.Trips = retained.PreviousTrips;
+            }
             var released = new Dictionary<IComposition, long>(ReferenceEqualityComparer.Instance);
             foreach (var target in targets)
             {
@@ -32,7 +38,9 @@ namespace whr_wpf.Model
                 line => (long)line.runningPerDay + line.belongingKeitoDiagrams.Sum(through => (long)through.runningPerDay));
             var supply = demand.Keys.ToDictionary(line => line, line => checked(Capacity(line.useComposition, line.runningPerDay)
                 + line.belongingKeitoDiagrams.Sum(through => Capacity(through.useComposition, through.runningPerDay))));
-            var scheduledDirect = new HashSet<Line>();
+            var scheduledDirect = demand.Keys.Where(line => line.runningPerDay > 0).ToHashSet();
+            var servicesBySection = services.SelectMany(target => target.Sections.Keys.Select(line => (line, target)))
+                .ToLookup(entry => entry.line, entry => entry.target);
             foreach (var target in targets)
                 AdjustProjection(target, target.PreviousComposition, target.PreviousTrips, -1);
 
@@ -55,7 +63,9 @@ namespace whr_wpf.Model
                     if (pass == 0) target.Trips = 0;
                     if (target.Trips > 0)
                         target.Units = CurrentUnits(target);
-                    int limit = GetTripLimit(target);
+                    var shared = target.Sections.Keys.SelectMany(line => servicesBySection[line])
+                        .Where(other => other != target && other.Trips > 0).Distinct().ToArray();
+                    int limit = TripsForUnits(target, target.UnitLimit, GetTripLimit(target), shared);
                     TuneAutomaticService(target, limit, increase);
                     if (target.PreviousTrips > 0 && target.Trips == 0)
                         throw target.Reject(ServiceSettingRejectionReason.FrequencyExceeded);
@@ -64,7 +74,8 @@ namespace whr_wpf.Model
                 }
             }
 
-            var quote = PreviewServicePlan(targets.Where(target => target.Trips > 0).Select(target => target.ToChange()));
+            var quote = PreviewServicePlan(targets.Where(target => target.Trips > 0).Select(target => target.ToChange()),
+                includeRetainedFreight: true);
             foreach (var assignment in quote.Assignments)
             {
                 int limit = assignment.Change.Line is null ? AutomaticThroughUnitLimit : AutomaticDirectUnitLimit;
@@ -84,7 +95,7 @@ namespace whr_wpf.Model
             }
 
             long OtherTrips(AutomaticService target, Line line) => trips[line]
-                + (target.Line is not null || scheduledDirect.Contains(line) ? line.kamotsuNumLastWeek : 0);
+                + (ReferenceEquals(target.Line, line) || scheduledDirect.Contains(line) ? line.kamotsuNumLastWeek : 0);
 
             int GetTripLimit(AutomaticService target) => (int)Math.Clamp(target.Sections.Min(section =>
                 (section.Key.CalcGenkaiHonsuu(DiagramType.Parallel, genkaikyoyo) - OtherTrips(target, section.Key))
@@ -112,14 +123,14 @@ namespace whr_wpf.Model
                         && target.Units < target.UnitLimit && target.Trips < limit)
                     {
                         target.Units++;
-                        target.Trips = Math.Max(target.Trips, TripsForUnits(target, target.Units, limit));
+                        target.Trips = Math.Max(target.Trips, TripsForUnits(target, target.Units, limit, []));
                     }
                 }
                 else
                 {
                     while (target.Units > 0 && Occupancy(target) <= 70)
                     {
-                        int reducedTrips = TripsForUnits(target, target.Units - 1, Math.Min(limit, target.Trips));
+                        int reducedTrips = TripsForUnits(target, target.Units - 1, Math.Min(limit, target.Trips), []);
                         if (target.PreviousTrips > 0 && reducedTrips == 0) break;
                         target.Units--;
                         target.Trips = reducedTrips;
@@ -129,31 +140,45 @@ namespace whr_wpf.Model
 
             int CurrentUnits(AutomaticService target)
             {
-                long minutes = MinutesAtTrips(target, target.Trips);
+                long minutes = TravelMinutes(target, line => TripsOnSection(target, line, target.Trips));
                 if (minutes > 540L * target.UnitLimit / target.Trips)
                     throw target.Reject(ServiceSettingRejectionReason.FrequencyExceeded);
                 return (int)((minutes * target.Trips + 539) / 540);
             }
 
-            int TripsForUnits(AutomaticService target, int units, int limit)
+            int TripsForUnits(AutomaticService target, int units, int limit, AutomaticService[] shared)
             {
                 int minimum = 0;
                 while (minimum < limit)
                 {
                     int trial = minimum + (int)(((long)limit - minimum + 1) / 2);
-                    long minutes = MinutesAtTrips(target, trial);
-                    if (minutes <= 540L * units / trial) minimum = trial;
+                    long TripsOnLine(Line line) => TripsOnSection(target, line, trial);
+                    long minutes = TravelMinutes(target, TripsOnLine);
+                    // ダイヤが遅くなっても、共用する運行に必要な編成が上限内に収まる本数を探す。
+                    if (minutes <= 540L * units / trial && shared.All(other => CanKeepAllocation(other, TripsOnLine)))
+                        minimum = trial;
                     else limit = trial - 1;
                 }
                 return minimum;
             }
 
-            long MinutesAtTrips(AutomaticService target, int frequency)
+            bool CanKeepAllocation(AutomaticService service, Func<Line, long> projectedTrips)
+            {
+                if (service.IsRetained && service.Sections.Keys.All(line =>
+                    FindServicePlanDiagram(line, projectedTrips(line)) == line.diagram))
+                    return true;
+                return TravelMinutes(service, projectedTrips) <= 540L * service.UnitLimit / service.Trips;
+            }
+
+            long TripsOnSection(AutomaticService target, Line line, int frequency)
+                => OtherTrips(target, line) + (long)frequency * target.Sections.GetValueOrDefault(line);
+
+            long TravelMinutes(AutomaticService target, Func<Line, long> projectedTrips)
             {
                 long minutes = 0;
                 foreach (var (line, visits) in target.Sections)
                 {
-                    var diagram = FindServicePlanDiagram(line, OtherTrips(target, line) + (long)frequency * visits);
+                    var diagram = FindServicePlanDiagram(line, projectedTrips(line));
                     if (diagram == DiagramType.None) return long.MaxValue;
                     int speed = line.CalcAverageSpeed(target.Composition, diagram);
                     if (speed <= 0) return long.MaxValue;
@@ -239,7 +264,9 @@ namespace whr_wpf.Model
             internal IComposition PreviousComposition => Line is null ? through.useComposition : Line.useComposition;
             internal int PreviousUnits => Line is null ? through.useCompositionNum : Line.useCompositionNum;
             internal int PreviousTrips => Line is null ? through.runningPerDay : Line.runningPerDay;
-            internal int UnitLimit => Line is null ? AutomaticThroughUnitLimit : AutomaticDirectUnitLimit;
+            internal int UnitLimit => IsRetained ? PreviousUnits
+                : Line is null ? AutomaticThroughUnitLimit : AutomaticDirectUnitLimit;
+            internal bool IsRetained { get; set; }
             internal IComposition Composition { get; set; }
             internal int Units { get; set; }
             internal int Trips { get; set; }

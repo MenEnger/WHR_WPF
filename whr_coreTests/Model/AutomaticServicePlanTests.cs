@@ -170,5 +170,59 @@ namespace whr_wpf.Model.Tests
             var change = game.PreviewAutomaticServicePlan().Assignments.Single();
             Assert.AreEqual((54, 1, 60), (change.Change.RunningPerDay, change.RequiredUnits, line.runningPerDay));
         }
+
+        [DataTestMethod]
+        [DataRow(9, 240, DiagramType.Parallel)]
+        [DataRow(10, 95, DiagramType.OverCrowded)]
+        public void RetainedDirectServiceAndFreightConstrainThroughServiceAtPreviewAndApproval(int distance,
+            int expectedFrequency, DiagramType expectedDiagram)
+        {
+            var game = Game();
+            game.genkaikyoyo = 0;
+            var retained = Line(game);
+            retained.Distance = distance;
+            var busy = Line(game);
+            retained.retentionRate = 0;
+            retained.kamotsuNumLastWeek = 10;
+            busy.passengersLastWeek = 100_000;
+            var route = Through(game, retained, busy);
+            var train = Stock(game, 40);
+            retained.SettingComposition(train, 60, DiagramType.LimittedExpressPrior, game);
+            var quote = game.PreviewAutomaticServicePlan();
+            var change = quote.Assignments.Single(item => ReferenceEquals(item.Change.Through, route));
+            Assert.IsFalse(quote.Assignments.Any(item => ReferenceEquals(item.Change.Line, retained)));
+            Assert.AreEqual(expectedFrequency, change.Change.RunningPerDay);
+            retained.kamotsuNumLastWeek++;
+            Assert.ThrowsException<ServiceSettingRejectedException>(() => game.ApplyServicePlan(quote));
+            Assert.AreEqual((60, 0), (retained.runningPerDay, route.runningPerDay));
+            retained.kamotsuNumLastWeek--;
+            game.ApplyServicePlan(quote);
+            Assert.AreEqual(expectedDiagram, retained.diagram);
+            Assert.AreEqual(2, retained.useCompositionNum);
+            Assert.AreEqual(retained.CalcGenkaiHonsuu(expectedDiagram, 0),
+                retained.runningPerDay + route.runningPerDay + retained.kamotsuNumLastWeek);
+        }
+
+        [TestMethod]
+        public void LaterServiceCannotSlowAnEarlierOnePastItsUnitLimit()
+        {
+            var game = Game();
+            game.genkaikyoyo = 0;
+            var line = Line(game);
+            line.Distance = 3100;
+            line.passengersLastWeek = 100_000;
+            var route = Through(game, line);
+            var train = Stock(game, 2000);
+            line.SettingComposition(train, 60, DiagramType.LimittedExpressPrior, game);
+
+            var quote = game.PreviewAutomaticServicePlan();
+            Assert.AreEqual(2, quote.Assignments.Length);
+            Assert.AreEqual((60, 0, DiagramType.LimittedExpressPrior), (line.runningPerDay, route.runningPerDay, line.diagram));
+            game.ApplyServicePlan(quote);
+            Assert.IsTrue(route.runningPerDay > 0 && route.useCompositionNum <= 1024);
+            Assert.IsTrue(line.runningPerDay > 0 && line.useCompositionNum <= 500);
+            Assert.IsTrue(line.runningPerDay + route.runningPerDay <= line.CalcGenkaiHonsuu(line.diagram, 0));
+            Assert.AreEqual(2000, train.HeldUnits + line.useCompositionNum + route.useCompositionNum);
+        }
     }
 }

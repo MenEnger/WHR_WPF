@@ -15,7 +15,7 @@ namespace whr_wpf.Model
     {
         internal ServicePlanQuote(GameInfo game, ImmutableArray<ServicePlanAssignment> assignments,
             ImmutableArray<(ServicePlanChange Change, Line Line)> sections, ImmutableArray<(Line Line, DiagramType Diagram)> diagrams,
-            ImmutableArray<ServicePlanStock> stock, long cost)
+            ImmutableArray<ServicePlanStock> stock, long cost, bool includeRetainedFreight)
         {
             Game = game;
             Assignments = assignments;
@@ -23,6 +23,7 @@ namespace whr_wpf.Model
             Diagrams = diagrams;
             Stock = stock;
             Cost = cost;
+            IncludeRetainedFreight = includeRetainedFreight;
             Purchases = stock.Where(item => item.PurchaseQuantity > 0)
                 .Select(item => new ServicePlanPurchase(item.Composition, item.PurchaseQuantity, item.Cost)).ToImmutableArray();
         }
@@ -32,6 +33,7 @@ namespace whr_wpf.Model
         public long Cost { get; }
 
         internal GameInfo Game { get; }
+        internal bool IncludeRetainedFreight { get; }
         internal ImmutableArray<(ServicePlanChange Change, Line Line)> Sections { get; }
         internal ImmutableArray<(Line Line, DiagramType Diagram)> Diagrams { get; }
         internal ImmutableArray<ServicePlanStock> Stock { get; }

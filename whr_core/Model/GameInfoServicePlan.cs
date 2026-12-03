@@ -14,6 +14,9 @@ namespace whr_wpf.Model
 
         /// <summary>変更を全件合わせて見積もる。資金、編成、運行には触れない。</summary>
         public ServicePlanQuote PreviewServicePlan(IEnumerable<ServicePlanChange> changes)
+            => PreviewServicePlan(changes, includeRetainedFreight: false);
+
+        private ServicePlanQuote PreviewServicePlan(IEnumerable<ServicePlanChange> changes, bool includeRetainedFreight)
         {
             ArgumentNullException.ThrowIfNull(changes);
             var direct = new Dictionary<Line, ServicePlanChange>();
@@ -38,7 +41,7 @@ namespace whr_wpf.Model
 
             var ordered = diagrams.Where(through.ContainsKey).Select(item => through[item])
                 .Concat(lines.Where(direct.ContainsKey).Select(item => direct[item])).ToArray();
-            var projectedDiagrams = ChooseServicePlanDiagrams(ordered, direct, through);
+            var projectedDiagrams = ChooseServicePlanDiagrams(ordered, direct, through, includeRetainedFreight);
             CheckUneditedAllocations(projectedDiagrams, direct, through);
 
             var assignments = ordered.Select(change =>
@@ -55,7 +58,7 @@ namespace whr_wpf.Model
             return new(this, assignments,
                 ordered.SelectMany(change => change.Sections.Select(section => (change, section))).ToImmutableArray(),
                 lines.Where(projectedDiagrams.ContainsKey).Select(line => (line, projectedDiagrams[line])).ToImmutableArray(),
-                stock, stock.Sum(item => item.Cost));
+                stock, stock.Sum(item => item.Cost), includeRetainedFreight);
         }
 
         /// <summary>承認済みの一括見積もりを照合し、支払・在庫・運行を反映する。</summary>
@@ -64,7 +67,7 @@ namespace whr_wpf.Model
             ArgumentNullException.ThrowIfNull(quote);
             if (!ReferenceEquals(this, quote.Game))
                 throw new ArgumentException("別のゲームの見積もりは適用できません。", nameof(quote));
-            var current = PreviewServicePlan(quote.Assignments.Select(item => item.Change));
+            var current = PreviewServicePlan(quote.Assignments.Select(item => item.Change), quote.IncludeRetainedFreight);
             if (!quote.Matches(current))
                 throw new InvalidOperationException("一括設定の条件が変わりました。見積もりをやり直してください。");
 
@@ -98,7 +101,8 @@ namespace whr_wpf.Model
         }
 
         private Dictionary<Line, DiagramType> ChooseServicePlanDiagrams(ServicePlanChange[] ordered,
-            Dictionary<Line, ServicePlanChange> direct, Dictionary<KeitoDiagram, ServicePlanChange> through)
+            Dictionary<Line, ServicePlanChange> direct, Dictionary<KeitoDiagram, ServicePlanChange> through,
+            bool includeRetainedFreight)
         {
             var affected = new Dictionary<Line, ServicePlanChange>();
             foreach (var change in ordered.Where(change => change.RunningPerDay > 0))
@@ -110,7 +114,8 @@ namespace whr_wpf.Model
             {
                 long trips = direct.TryGetValue(line, out var plannedDirect)
                     ? plannedDirect.RunningPerDay : line.runningPerDay;
-                if (plannedDirect?.RunningPerDay > 0) trips += line.kamotsuNumLastWeek;
+                if (plannedDirect is not null ? plannedDirect.RunningPerDay > 0 : includeRetainedFreight && line.runningPerDay > 0)
+                    trips += line.kamotsuNumLastWeek;
                 trips += line.belongingKeitoDiagrams.Sum(item =>
                     (long)(through.TryGetValue(item, out var planned) ? planned.RunningPerDay : item.runningPerDay));
 
