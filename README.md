@@ -35,6 +35,19 @@
 
 単線の削減操作は設備を保持する[休止](docs/decisions/0003-suspend-and-reconstruct.md)です。休止中は運行と維持費が停止し、投入編成を返却します。再建画面は保持した規格を引き継ぎ、原作寄りに建設費を再度支払います。
 
+### WPFのE2Eテスト
+
+Windowsにログインし、ロックを解除した対話セッションで、リポジトリのルートから実行します。.NET 9 SDKとWindows PowerShell 5.1を使います。
+
+```powershell
+dotnet build whr_wpf/whr_wpf.csproj -o artifacts/e2e/app
+powershell.exe -NoProfile -STA -ExecutionPolicy RemoteSigned -File tests/e2e/Start-AndAdvanceWeek.ps1 -AppPath artifacts/e2e/app/世界鉄道網.exe
+```
+
+テストは専用の小さなシナリオでゲームを起動し、週送りの前後で画面の日付と所持金を確認します。原作の配布データは不要です。成功時は起動から終了までの秒数、失敗時は確認できなかった操作とゲームの状態を出力します。実行ごとのビルドのコピーとシナリオは `artifacts/e2e/run-*` に残ります。確認後に削除できます。通常の `dotnet test` と、実画面での手動チェックとは別に実行します。
+
+対象の選び方と実測結果は [ADR 0055](docs/decisions/0055-wpf-e2e-first-week.md) を参照してください。
+
 ### 人口増加処理
 
 回収したオリジナル1.52の `main.as`、`include.as`、`start.as` に基づいて実装しています。技術補正前の総人口 `Ap` を保持し、年次の自然増加と技術開発による人口比率を適用して、運行中の路線・長距離接続によるシェアに配分します。首都補正、整数の切り捨て順序、シェアの半減も原作に合わせています。
