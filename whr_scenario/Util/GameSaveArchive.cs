@@ -4,6 +4,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using whr_wpf.Model;
 
@@ -12,7 +13,7 @@ namespace whr_wpf.Util
     public sealed record LoadedGameSave(GameInfo Game, IReadOnlyList<byte[]> MapImages,
         int ActiveMapNumber, bool ShowStationNames);
 
-    public static class GameSaveArchive
+    public static partial class GameSaveArchive
     {
         public const string Extension = ".whrsave";
 
@@ -26,34 +27,54 @@ namespace whr_wpf.Util
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             RespectRequiredConstructorParameters = true,
-            TypeInfoResolver = new DefaultJsonTypeInfoResolver
-            {
-                Modifiers =
-                {
-                    type =>
-                    {
-                        // record structは既定コンストラクターで読まれるため、各項目を必須にする。
-                        if (type.Type == typeof(GameRandomState))
-                        {
-                            foreach (var property in type.Properties) property.IsRequired = true;
-                        }
-                        string layoutProperty = type.Type == typeof(SaveStation) ? "mapNumber"
-                            : type.Type == typeof(SaveScenario) ? "mapInfoPositions" : null;
-                        // 0は全図への所属を表すため、項目が欠けた場合と区別する。
-                        if (layoutProperty != null)
-                            type.Properties.Single(property => property.Name == layoutProperty).IsRequired = true;
-                    },
-                },
-            },
+            TypeInfoResolver = SaveJsonContext.Default.WithAddedModifier(SetRequiredMembers),
         };
+        private static readonly JsonTypeInfo<SaveDocument> SaveType =
+            (JsonTypeInfo<SaveDocument>)JsonOptions.GetTypeInfo(typeof(SaveDocument));
 
         private sealed record SaveDocument(int FormatVersion, bool ShowStationNames, GameSaveSnapshot Snapshot,
             int ActiveMapNumber);
+
+        [JsonSourceGenerationOptions(GenerationMode = JsonSourceGenerationMode.Metadata)]
+        [JsonSerializable(typeof(SaveDocument))]
+        private sealed partial class SaveJsonContext : JsonSerializerContext;
+
+        private static void SetRequiredMembers(JsonTypeInfo type)
+        {
+            // 既存形式では乱数状態の全項目と地図の所属・配置を必須とする。
+            if (type.Type == typeof(GameRandomState))
+            {
+                foreach (var property in type.Properties) property.IsRequired = true;
+            }
+            string layoutProperty = type.Type == typeof(SaveStation) ? "mapNumber"
+                : type.Type == typeof(SaveScenario) ? "mapInfoPositions" : null;
+            if (layoutProperty != null)
+                type.Properties.Single(property => property.Name == layoutProperty).IsRequired = true;
+        }
 
         public static void Write(string path, GameInfo game, IReadOnlyList<byte[]> mapImages,
             int activeMapNumber, bool showStationNames)
         {
             string destination = SavePath(path);
+            byte[] state = PrepareState(game, mapImages, activeMapNumber, showStationNames);
+            WriteFileAtomically(destination, state, mapImages);
+        }
+
+        /// <summary>空の出力先にセーブを書き込み、呼び出し側のストリームは開いたままにする。</summary>
+        public static void WriteToStream(Stream destination, GameInfo game, IReadOnlyList<byte[]> mapImages,
+            int activeMapNumber, bool showStationNames)
+        {
+            ArgumentNullException.ThrowIfNull(destination);
+            if (!destination.CanWrite) throw new ArgumentException("書き込み可能なストリームが必要です。", nameof(destination));
+            if (destination.CanSeek && (destination.Position != 0 || destination.Length != 0))
+                throw new ArgumentException("空の出力先を指定してください。", nameof(destination));
+            byte[] state = PrepareState(game, mapImages, activeMapNumber, showStationNames);
+            WriteArchive(destination, state, mapImages);
+        }
+
+        private static byte[] PrepareState(GameInfo game, IReadOnlyList<byte[]> mapImages,
+            int activeMapNumber, bool showStationNames)
+        {
             ArgumentNullException.ThrowIfNull(game);
             ArgumentNullException.ThrowIfNull(mapImages);
             ValidateMapCount(game.Maps, activeMapNumber);
@@ -68,13 +89,13 @@ namespace whr_wpf.Util
                 } };
             ValidateMapLayout(snapshot);
             byte[] state = JsonSerializer.SerializeToUtf8Bytes(
-                new SaveDocument(FormatVersion, showStationNames, snapshot, activeMapNumber), JsonOptions);
+                new SaveDocument(FormatVersion, showStationNames, snapshot, activeMapNumber), SaveType);
             ValidateEntryLength(state.Length);
             ValidateTotalLength(state.LongLength + mapImages.Sum(image => image.LongLength));
-            WriteArchive(destination, state, mapImages);
+            return state;
         }
 
-        private static void WriteArchive(string destination, byte[] state, IReadOnlyList<byte[]> mapImages)
+        private static void WriteFileAtomically(string destination, byte[] state, IReadOnlyList<byte[]> mapImages)
         {
             // 同じフォルダーでZIPを完成させてから、保存先を1回だけ置き換える。
             string temporary = Path.Combine(Path.GetDirectoryName(destination), $".whr-save-{Guid.NewGuid():N}.tmp");
@@ -84,12 +105,7 @@ namespace whr_wpf.Util
                 using (var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
                     ownsTemporaryFile = true;
-                    using (var archive = new ZipArchive(file, ZipArchiveMode.Create, leaveOpen: true))
-                    {
-                        WriteEntry(archive, StateEntryName, state);
-                        for (int i = 0; i < mapImages.Count; i++)
-                            WriteEntry(archive, NumberedMapName(i + 1), mapImages[i]);
-                    }
+                    WriteArchive(file, state, mapImages);
                     file.Flush(flushToDisk: true);
                 }
                 File.Move(temporary, destination, overwrite: true);
@@ -101,10 +117,27 @@ namespace whr_wpf.Util
             }
         }
 
+        private static void WriteArchive(Stream destination, byte[] state, IReadOnlyList<byte[]> mapImages)
+        {
+            using var archive = new ZipArchive(destination, ZipArchiveMode.Create, leaveOpen: true);
+            WriteEntry(archive, StateEntryName, state);
+            for (int i = 0; i < mapImages.Count; i++)
+                WriteEntry(archive, NumberedMapName(i + 1), mapImages[i]);
+        }
+
         public static LoadedGameSave Read(string path)
         {
             using var file = File.OpenRead(SavePath(path));
-            using var archive = new ZipArchive(file, ZipArchiveMode.Read);
+            return ReadFromStream(file);
+        }
+
+        /// <summary>シーク可能なセーブを読み込み、呼び出し側のストリームは開いたままにする。</summary>
+        public static LoadedGameSave ReadFromStream(Stream source)
+        {
+            ArgumentNullException.ThrowIfNull(source);
+            if (!source.CanRead || !source.CanSeek)
+                throw new ArgumentException("読み込みとシークが可能なストリームが必要です。", nameof(source));
+            using var archive = new ZipArchive(source, ZipArchiveMode.Read, leaveOpen: true);
             try
             {
                 using var document = JsonDocument.Parse(ReadEntry(archive, StateEntryName));
@@ -128,7 +161,7 @@ namespace whr_wpf.Util
 
         private static LoadedGameSave ReadGame(ZipArchive archive, JsonElement root)
         {
-            var saved = root.Deserialize<SaveDocument>(JsonOptions);
+            var saved = root.Deserialize(SaveType);
             int count = saved.Snapshot?.Scenario?.Maps ?? 0;
             ValidateMapCount(count, saved.ActiveMapNumber);
             ValidateMapLayout(saved.Snapshot);
