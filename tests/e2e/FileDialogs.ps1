@@ -31,16 +31,6 @@ public static class NativeFileDialog
 }
 '@
 
-function Find-FileDialog([string]$Title) {
-    $dialog = Find-Window $ui::NameProperty $Title
-    if (-not $dialog) {
-        $main = Find-Window $ui::NameProperty '世界鉄道網'
-        if ($main) { $dialog = Find-Element $main $ui::NameProperty $Title }
-    }
-    if ($dialog -and $dialog.Current.ProcessId -eq $app.Id -and
-        $dialog.Current.ClassName -eq '#32770') { $dialog }
-}
-
 function Find-NativeControl($Dialog, [string]$Id, [string]$Class) {
     $condition = [System.Windows.Automation.AndCondition]::new(
         [System.Windows.Automation.PropertyCondition]::new($ui::AutomationIdProperty, $Id),
@@ -77,15 +67,15 @@ function Set-PickerPath($Dialog, [string]$EditId, [string]$Path) {
 
 function Open-Picker([string]$Button, [string]$Title) {
     Invoke-Button $Button
-    Wait-For "「$Title」が開くこと" { Find-FileDialog $Title }
+    Wait-For "「$Title」が開くこと" { Find-NativeDialog $Title }
 }
 
 function Wait-ForDialogClose([string]$Title) {
-    Wait-For "「$Title」が閉じること" { -not (Find-FileDialog $Title) } | Out-Null
+    Wait-For "「$Title」が閉じること" { -not (Find-NativeDialog $Title) } | Out-Null
 }
 
 function Close-ReadError([string]$Title) {
-    $dialog = Wait-For "「$Title」が開くこと" { Find-FileDialog $Title }
+    $dialog = Wait-For "「$Title」が開くこと" { Find-NativeDialog $Title }
     $dialog.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
     Wait-ForDialogClose $Title
 }
@@ -147,12 +137,12 @@ function Test-FileDialogs {
     }
 
     Invoke-Button ExitGameButton
-    $exitDialog = Wait-For 'ゲームの終了確認' { Find-FileDialog '終了確認' }
+    $exitDialog = Wait-For 'ゲームの終了確認' { Find-NativeDialog '終了確認' }
     Click-DialogButton $exitDialog '7'
     Wait-ForDialogClose '終了確認'
     Confirm-GameDisplay '1880年1月3週目' '5億200万円'
     Invoke-Button ExitGameButton
-    $exitDialog = Wait-For 'ゲームの終了確認' { Find-FileDialog '終了確認' }
+    $exitDialog = Wait-For 'ゲームの終了確認' { Find-NativeDialog '終了確認' }
     Click-DialogButton $exitDialog '6'
     if (-not $app.WaitForExit(5000) -or $app.ExitCode -ne 0) { throw '終了確認後にゲームが終了しませんでした。' }
     $nextApp = Start-Process -FilePath (Join-Path $runDirectory $source.Name) -WorkingDirectory $runDirectory -PassThru

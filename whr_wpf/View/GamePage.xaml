@@ -26,7 +26,7 @@
             <ToolBarTray HorizontalAlignment="Left" Height="28" VerticalAlignment="Top" Width="980" Grid.ColumnSpan="2" IsLocked="True">
                 <ToolBar x:Name="menu" HorizontalAlignment="Center" Height="28" VerticalAlignment="Center" Width="980" >
                     <Button Content="系統ダイヤ" Command="{Binding KeitoDaiya}"/>
-                    <Button Content="週送り" Command="{Binding AdvanceWeeks}"/>
+                    <Button x:Name="MultiWeekButton" Content="週送り" Command="{Binding AdvanceWeeks}"/>
                     <Button x:Name="NextWeekButton" Content="次週" Command="{Binding NextWeek}"/>
                     <Button Content="次月" Command="{Binding NextMonth}"/>
                     <Separator/>

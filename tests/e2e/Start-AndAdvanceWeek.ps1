@@ -1,7 +1,7 @@
 ﻿param(
     [Parameter(Mandatory = $true)]
     [string]$AppPath,
-    [ValidateSet('Week', 'FileDialogs')]
+    [ValidateSet('Week', 'FileDialogs', 'Deadline')]
     [string]$Journey = 'Week'
 )
 
@@ -23,6 +23,16 @@ function Find-Window($Property, [object]$Value) {
             [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $app.Id),
         [System.Windows.Automation.PropertyCondition]::new($Property, $Value))
     $desktop.FindFirst('Children', $condition)
+}
+
+function Find-NativeDialog([string]$Title) {
+    $dialog = Find-Window $ui::NameProperty $Title
+    if (-not $dialog) {
+        $main = Find-Window $ui::NameProperty '世界鉄道網'
+        if ($main) { $dialog = Find-Element $main $ui::NameProperty $Title }
+    }
+    if ($dialog -and $dialog.Current.ProcessId -eq $app.Id -and
+        $dialog.Current.ClassName -eq '#32770') { $dialog }
 }
 
 function Wait-For([string]$Step, [scriptblock]$Find) {
@@ -48,10 +58,13 @@ function Find-GameControl([string]$Id) {
     if ($window) { Find-Element $window $ui::AutomationIdProperty $Id }
 }
 
-function Invoke-Button([string]$Id) {
+function Invoke-Button([string]$Id, [string]$Title = '世界鉄道網') {
     $button = Wait-For "ボタン $Id" {
-        $element = Find-GameControl $Id
-        if ($element -and $element.Current.IsEnabled) { $element }
+        $window = Find-Window $ui::NameProperty $Title
+        if ($window) {
+            $element = Find-Element $window $ui::AutomationIdProperty $Id
+            if ($element -and $element.Current.IsEnabled) { $element }
+        }
     }
     $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
@@ -82,10 +95,10 @@ function Confirm-GameDisplay([string]$Date, [string]$Money) {
     } | Out-Null
 }
 
-function Write-Scenario([string]$Directory) {
+function Write-Scenario([string]$Directory, [int]$DeadlineYear = 1920) {
     New-Item -ItemType Directory -Path $Directory | Out-Null
     # 初週に運行収支や目標達成が発生しないよう、路線は未建設、所持金の目標は十分高くする。
-    @'
+    @"
 version:3
 basicyear:1880
 season:0
@@ -102,9 +115,9 @@ year:1880
 money:5000
 message:検証モードを開始します。
 mmoney:10000000
-myear:1920
+myear:$DeadlineYear
 #end
-'@ | Set-Content -LiteralPath (Join-Path $Directory 'index.mod') -Encoding UTF8
+"@ | Set-Content -LiteralPath (Join-Path $Directory 'index.mod') -Encoding UTF8
     '京都,0,1,10,20,1000,10', '大阪,0,1,30,40,2000,20' |
         Set-Content -LiteralPath (Join-Path $Directory 'town.csv') -Encoding UTF8
     '幹線,0,1,1,50,0' | Set-Content -LiteralPath (Join-Path $Directory 'line.csv') -Encoding UTF8
@@ -128,6 +141,9 @@ Get-ChildItem -LiteralPath $source.DirectoryName -File | Copy-Item -Destination 
 if ($Journey -eq 'FileDialogs') {
     . (Join-Path $PSScriptRoot 'FileDialogs.ps1')
     Write-Scenario (Join-Path $runDirectory 'selected-scenario')
+} elseif ($Journey -eq 'Deadline') {
+    . (Join-Path $PSScriptRoot 'WeeklyDeadline.ps1')
+    Write-Scenario (Join-Path $runDirectory 'jnr') 1880
 } else {
     Write-Scenario (Join-Path $runDirectory 'jnr')
 }
@@ -139,6 +155,8 @@ $app = Start-Process -FilePath (Join-Path $runDirectory $source.Name) -WorkingDi
 try {
     if ($Journey -eq 'FileDialogs') {
         Test-FileDialogs
+    } elseif ($Journey -eq 'Deadline') {
+        Test-WeeklyDeadline
     } else {
         Invoke-Button NewStart
         Start-TestMode
@@ -146,12 +164,13 @@ try {
         Invoke-Button NextWeekButton
         Confirm-GameDisplay '1880年1月2週目' '5億100万円'
     }
-    if (Find-Window $ui::ClassNameProperty '#32770') {
-        throw '週送り後に予期しないダイアログが表示されました。'
-    }
-
-    if (-not $app.CloseMainWindow() -or -not $app.WaitForExit(5000) -or $app.ExitCode -ne 0) {
-        throw 'ゲームが正常に終了しませんでした。'
+    if ($Journey -ne 'Deadline') {
+        if (Find-Window $ui::ClassNameProperty '#32770') {
+            throw '予期しないダイアログが残っています。'
+        }
+        if (-not $app.CloseMainWindow() -or -not $app.WaitForExit(5000) -or $app.ExitCode -ne 0) {
+            throw 'ゲームが正常に終了しませんでした。'
+        }
     }
     Write-Output "成功  $($timer.Elapsed.TotalSeconds.ToString('F2')) 秒"
 } catch {
