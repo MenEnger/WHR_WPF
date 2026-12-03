@@ -35,7 +35,7 @@
                     @onclick="() => showVehicles = !showVehicles">車両開発</button>
             <button type="button" class="quiet-button" aria-controls="technology-investment" aria-expanded="@(showTechnology ? "true" : "false")"
                     @onclick="() => showTechnology = !showTechnology">技術投資</button>
-            <button type="button" class="quiet-button" disabled="@ControlsLocked" @onclick="DownloadSave">セーブ</button>
+            <button type="button" class="quiet-button" disabled="@(ControlsLocked || practice is not null)" @onclick="DownloadSave">セーブ</button>
             <button type="button" class="quiet-button" disabled="@(activeAdvance is not null || showWeeks || saving || showSemiautomaticService)" @onclick="BeginExit">タイトルへ</button>
         </div>
     }
@@ -47,6 +47,10 @@
         <section class="start-screen panel" aria-labelledby="start-heading">
             <div class="start-content">
                 <h1 id="start-heading" tabindex="-1" @ref="title">@(imported is null ? CoastalScenario.Name : "読み込んだシナリオ")</h1>
+                @if (practiceEndNotice is not null)
+                {
+                    <p class="notice" role="status">@practiceEndNotice</p>
+                }
                 @if (imported is { } local)
                 {
                     var mode = local.Game.Modes[modeIndex];
@@ -79,6 +83,10 @@
                         }
                     </select></label>
                     <button type="button" class="primary" @onclick="Start" disabled="@importing">経営を始める <span aria-hidden="true">→</span></button>
+                    @if (imported is null)
+                    {
+                        <button type="button" class="quiet-button" @onclick="StartPractice" disabled="@importing">練習を始める</button>
+                    }
                 </div>
                 <section class="scenario-picker" aria-labelledby="scenario-files-title">
                     <label id="scenario-files-title" for="scenario-files">シナリオファイルを選ぶ</label>
@@ -107,7 +115,7 @@
     {
         <section class="dashboard-heading" aria-labelledby="game-heading">
             <div><h1 id="game-heading" tabindex="-1" @ref="title">@game.SelectedMode.Name</h1>
-                <p>@(freeMode ? "フリーモード" : GameText.Goals(game.SelectedMode, game.MYear))</p>
+                <p>@(practice is not null ? "練習モード" : freeMode ? "フリーモード" : GameText.Goals(game.SelectedMode, game.MYear))</p>
             </div>
             <div class="time-actions" role="group" aria-label="時間を進める">
                 <button type="button" class="quiet-button" disabled="@ControlsLocked" @onclick="() => showWeeks = true">複数週</button>
@@ -122,10 +130,14 @@
         @if (confirmExit)
         {
             <section class="notice panel" aria-label="終了確認">
-                <p>タイトルに戻りますか？ このゲームの進行状況は失われます。</p>
+                <p>@(practice is null ? "タイトルに戻りますか？ このゲームの進行状況は失われます。" : "練習を終了してタイトルに戻りますか？")</p>
                 <div><button type="button" class="quiet-button" @onclick="() => confirmExit = false">続ける</button>
                     <button type="button" class="primary" @onclick="ReturnToTitle">タイトルに戻る</button></div>
             </section>
+        }
+        @if (practice is { } progress)
+        {
+            <PracticeGuide @key="progress" Progress="progress" Locked="ControlsLocked" Exit="BeginExit" />
         }
         @if (showWeeks)
         {
@@ -229,6 +241,8 @@
 
 @code {
     private GameInfo? game;
+    private PracticeProgress? practice;
+    private string? practiceEndNotice;
     private DifficultyLevelEnum difficulty = DifficultyLevelEnum.Normal;
     private Station? selectedStation;
     private Line? selectedLine;
@@ -263,6 +277,7 @@
     private async Task Start()
     {
         if (importing || game is not null) return;
+        practiceEndNotice = null;
         if (imported is { } prepared)
         {
             var mode = prepared.Game.Modes[modeIndex];
@@ -291,6 +306,15 @@
             }
         }
         else game = StartGame(difficulty);
+        UpdateMapTargets();
+        moveFocus = true;
+    }
+
+    private void StartPractice()
+    {
+        if (importing || game is not null || imported is not null) return;
+        (game, practice) = CoastalScenario.StartPractice();
+        practiceEndNotice = null;
         UpdateMapTargets();
         moveFocus = true;
     }
@@ -341,6 +365,7 @@
             var previous = imported;
             imported = saved.Scenario;
             game = saved.Scenario.Game;
+            practiceEndNotice = null;
             mapNumber = saved.ActiveMap;
             showStationNames = saved.ShowStationNames;
             hasAdvanced = game.Year != game.SelectedMode.Year || game.Month != 1 || game.Week != 1;
@@ -363,7 +388,7 @@
 
     private async Task DownloadSave()
     {
-        if (game is null || ControlsLocked) return;
+        if (game is null || ControlsLocked || practice is not null) return;
         saving = true;
         saveFailed = false;
         saveNotice = null;
@@ -474,7 +499,7 @@
         await semiautomaticServiceButton.FocusAsync();
     }
 
-    private void AdvanceWeek()
+    private async Task AdvanceWeek()
     {
         if (game is null || ControlsLocked) return;
         events.Clear();
@@ -485,6 +510,11 @@
         }
         catch (GameOverException error)
         {
+            if (practice is not null)
+            {
+                await EndPracticeAfterGameOver(error.Failure);
+                return;
+            }
             gameOver = error.Failure;
         }
         hasAdvanced = true;
@@ -525,6 +555,7 @@
             activeAdvance = null;
             moveBatchFocus = true;
         }
+        if (practice is not null && gameOver is { } failure) await EndPracticeAfterGameOver(failure);
     }
 
     private void CaptureEvents(IEnumerable<GameEvent> received)
@@ -540,9 +571,11 @@
     {
         if (saving || activeAdvance is not null) return;
         game = null;
+        practice = null;
         selectedStation = null;
         selectedLine = null;
         gameOver = null;
+        moveBatchFocus = false;
         batchSummary = null;
         saveNotice = null;
         saveFailed = false;
@@ -564,6 +597,13 @@
         visibleStations = [];
         moveFocus = true;
         await ClearImport();
+    }
+
+    private async Task EndPracticeAfterGameOver(GameOverFailure failure)
+    {
+        await ReturnToTitle();
+        practiceEndNotice = failure.Reason == GameOverReason.DeadlineExceeded ? "練習期間が終了しました。"
+            : $"練習を終了しました。{GameText.EndMessage(failure, false)}";
     }
 
     private void BeginExit()
