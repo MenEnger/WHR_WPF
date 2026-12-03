@@ -12,15 +12,26 @@ namespace whr_wpf.View
     {
         private readonly GameInfo game;
         private readonly ServiceRow[] rows;
+        private readonly bool automatic;
         private ServicePlanQuote quote;
 
-        internal ServicePlanWindow(GameInfo game)
+        internal ServicePlanWindow(GameInfo game) : this(game, false) { }
+
+        internal ServicePlanWindow(GameInfo game, bool automatic)
         {
             this.game = game;
-            rows = game.diagrams.Where(item => item.route is { Count: > 0 } && item.IsExist)
+            this.automatic = automatic;
+            rows = automatic ? [] : game.diagrams.Where(item => item.route is { Count: > 0 } && item.IsExist)
                 .Select(item => new ServiceRow(item)).Concat(game.lines.Where(item => item.IsExist)
                     .Select(item => new ServiceRow(item))).ToArray();
             InitializeComponent();
+            if (automatic)
+            {
+                Title = "自動ダイヤ設定";
+                BackButton.Content = "見積もりをやり直す";
+                PreviewAutomatically();
+                return;
+            }
             Compositions.ItemsSource = game.compositions;
             Targets.ItemsSource = rows;
             Targets.SelectedIndex = 0;
@@ -93,12 +104,29 @@ namespace whr_wpf.View
         {
             var changes = Changes;
             if (changes.Length == 0) return;
-            quote = game.PreviewServicePlan(changes);
-            Summary.Text = FormatSummary(quote);
+            ShowReview(game.PreviewServicePlan(changes));
+        });
+
+        private void PreviewAutomatically()
+        {
+            quote = null;
+            Summary.Text = string.Empty;
+            ApplyButton.IsEnabled = false;
             Editor.Visibility = Visibility.Collapsed;
             Review.Visibility = Visibility.Visible;
+            WithFeedback(() => ShowReview(game.PreviewAutomaticServicePlan()));
+        }
+
+        private void ShowReview(ServicePlanQuote plan)
+        {
+            quote = plan;
+            Summary.Text = FormatSummary(plan);
+            Editor.Visibility = Visibility.Collapsed;
+            Review.Visibility = Visibility.Visible;
+            ApplyButton.IsEnabled = plan.Assignments.Length > 0;
+            if (!ApplyButton.IsEnabled) Feedback.Text = "切り替える運行はありません。";
             ApplyButton.Focus();
-        });
+        }
 
         private void Apply_Click(object sender, RoutedEventArgs e) => WithFeedback(() =>
         {
@@ -109,6 +137,11 @@ namespace whr_wpf.View
 
         private void Back_Click(object sender, RoutedEventArgs e)
         {
+            if (automatic)
+            {
+                PreviewAutomatically();
+                return;
+            }
             quote = null;
             Review.Visibility = Visibility.Collapsed;
             Editor.Visibility = Visibility.Visible;

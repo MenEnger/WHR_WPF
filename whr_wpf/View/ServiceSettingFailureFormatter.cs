@@ -13,6 +13,7 @@ namespace whr_wpf.View
             (ServiceSettingTarget.Direct, ServiceSettingRejectionReason.FrequencyExceeded) => "運行本数が限界です",
             (ServiceSettingTarget.Through, ServiceSettingRejectionReason.FrequencyExceeded) => "この路線には編成が設定できません",
             (ServiceSettingTarget.Direct or ServiceSettingTarget.Through, ServiceSettingRejectionReason.StockUnavailable) => "編成が足りません",
+            (ServiceSettingTarget.Direct or ServiceSettingTarget.Through, ServiceSettingRejectionReason.NoCompatibleComposition) => "運行できる編成がありません",
             _ => throw new ArgumentOutOfRangeException(nameof(failure))
         };
     }

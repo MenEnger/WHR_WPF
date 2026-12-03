@@ -28,6 +28,41 @@ namespace whr_wpf.View.Tests
             Assert.IsFalse(entry.Command.CanExecute(null));
             line.IsExist = true;
             Assert.IsTrue(entry.Command.CanExecute(null));
+            var automatic = (Button)page.FindName("AutomaticServiceButton");
+            Assert.IsNotNull(automatic.Command);
+            Assert.IsTrue(automatic.Command.CanExecute(null));
+        }
+
+        [STATestMethod]
+        public void AutomaticConfirmationShowsCostAndKeepsCurrentServiceUntilAffordable()
+        {
+            var game = Game();
+            var line = Model.Tests.CurrentBehaviorFixture.Line(game);
+            var train = Stock(game, 0);
+            game.Money = 99;
+            Type windowType = typeof(GamePage).Assembly.GetType("whr_wpf.View.ServicePlanWindow", throwOnError: true)!;
+            var window = (Window)Activator.CreateInstance(windowType, BindingFlags.Instance | BindingFlags.NonPublic,
+                null, [game, true], null)!;
+            bool closed = false;
+            window.Closed += (_, _) => closed = true;
+            try
+            {
+                Assert.AreEqual("自動ダイヤ設定", window.Title);
+                var summary = (TextBlock)window.FindName("Summary");
+                StringAssert.Contains(summary.Text, line.Name);
+                StringAssert.Contains(summary.Text, "1000万円");
+                Assert.AreEqual((99L, 0), (game.Money, line.runningPerDay));
+                Apply();
+                Assert.IsFalse(closed);
+                Assert.AreEqual("お金が足りません", ((TextBlock)window.FindName("Feedback")).Text);
+                Assert.AreEqual((99L, 0, 0), (game.Money, line.runningPerDay, train.HeldUnits));
+                game.Money = 100;
+                Apply();
+                Assert.IsTrue(closed);
+                Assert.AreEqual((0L, 54, 1), (game.Money, line.runningPerDay, line.useCompositionNum));
+            }
+            finally { if (!closed) window.Close(); }
+            void Apply() => ((Button)window.FindName("ApplyButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         }
 
         [STATestMethod]
