@@ -66,6 +66,33 @@ namespace whr_wpf.View.Tests
         }
 
         [STATestMethod]
+        public void CancellingAnAffordableAutomaticPlanLeavesFundsAndServiceUntouched()
+        {
+            var game = Game();
+            var line = Model.Tests.CurrentBehaviorFixture.Line(game);
+            var train = Stock(game, 0);
+            game.Money = 100;
+            Type windowType = typeof(GamePage).Assembly.GetType("whr_wpf.View.ServicePlanWindow", throwOnError: true)!;
+            var window = (Window)Activator.CreateInstance(windowType, BindingFlags.Instance | BindingFlags.NonPublic,
+                null, [game, true], null)!;
+            bool closed = false;
+            window.Closed += (_, _) => closed = true;
+            try
+            {
+                var summary = (TextBlock)window.FindName("Summary");
+                StringAssert.Contains(summary.Text, "1000万円");
+                Assert.IsTrue(((Button)window.FindName("ApplyButton")).IsEnabled);
+
+                CancelReview(window);
+
+                Assert.IsTrue(closed);
+                Assert.AreEqual((100L, 0, 0, 0), (game.Money, train.HeldUnits, line.runningPerDay, line.useCompositionNum));
+                Assert.IsNull(line.useComposition);
+            }
+            finally { if (!closed) window.Close(); }
+        }
+
+        [STATestMethod]
         [DataRow(false)]
         [DataRow(true)]
         public void ReviewsWarningsAndOnlyStopsTheSelectedServiceOnApproval(bool approve)
@@ -111,22 +138,7 @@ namespace whr_wpf.View.Tests
                 Assert.AreEqual("2", frequency.Text);
                 Click("PreviewButton");
                 if (approve) Click("ApplyButton");
-                else
-                {
-                    var cancel = new ButtonAutomationPeer((Button)window.FindName("CancelReviewButton"));
-                    var invoke = (IInvokeProvider)cancel.GetPattern(PatternInterface.Invoke);
-                    bool timedOut = false;
-                    var timeout = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-                    timeout.Tick += (_, _) => { timedOut = true; window.Close(); };
-                    timeout.Start();
-                    try
-                    {
-                        window.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(invoke.Invoke));
-                        Assert.AreEqual(false, window.ShowDialog());
-                        Assert.IsFalse(timedOut);
-                    }
-                    finally { timeout.Stop(); }
-                }
+                else CancelReview(window);
                 Assert.IsTrue(closed);
                 Assert.AreEqual(approve ? (0, 2, 1) : (60, 0, 0),
                     (line.runningPerDay, through.runningPerDay, train.HeldUnits));
@@ -134,6 +146,23 @@ namespace whr_wpf.View.Tests
             }
             finally { if (!closed) window.Close(); }
             void Click(string name) => ((Button)window.FindName(name)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+
+        private static void CancelReview(Window window)
+        {
+            var cancel = new ButtonAutomationPeer((Button)window.FindName("CancelReviewButton"));
+            var invoke = (IInvokeProvider)cancel.GetPattern(PatternInterface.Invoke);
+            bool timedOut = false;
+            var timeout = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+            timeout.Tick += (_, _) => { timedOut = true; window.Close(); };
+            timeout.Start();
+            try
+            {
+                window.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(invoke.Invoke));
+                Assert.AreEqual(false, window.ShowDialog());
+                Assert.IsFalse(timedOut);
+            }
+            finally { timeout.Stop(); }
         }
     }
 }
