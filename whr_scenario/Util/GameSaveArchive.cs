@@ -3,6 +3,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using whr_wpf.Model;
 
 namespace whr_wpf.Util
@@ -23,6 +24,18 @@ namespace whr_wpf.Util
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             RespectRequiredConstructorParameters = true,
+            TypeInfoResolver = new DefaultJsonTypeInfoResolver
+            {
+                Modifiers =
+                {
+                    type =>
+                    {
+                        // record structは既定コンストラクターで読まれるため、各項目を必須にする。
+                        if (type.Type != typeof(GameRandomState)) return;
+                        foreach (var property in type.Properties) property.IsRequired = true;
+                    },
+                },
+            },
         };
 
         private sealed record SaveDocument(int FormatVersion, bool ShowStationNames, GameSaveSnapshot Snapshot);

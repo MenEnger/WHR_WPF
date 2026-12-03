@@ -53,12 +53,7 @@ namespace whr_wpf.Model.Tests
             using var files = new ScenarioFiles();
             string path = SavePath(files);
             GameSaveArchive.Write(path, Start(files), MapPng, showStationNames: true);
-            JsonNode json;
-            using (var archive = ZipFile.OpenRead(path))
-            using (var content = archive.GetEntry("state.json")!.Open())
-            {
-                json = JsonNode.Parse(content)!;
-            }
+            var json = ReadStateJson(path);
 
             var play = json["snapshot"]!["play"]!.AsObject();
             Assert.IsTrue(play.Remove("outlay"));
@@ -67,6 +62,20 @@ namespace whr_wpf.Model.Tests
 
             play["outlay"] = 0;
             json["snapshot"]!["lines"]![0]!["start"] = 900;
+            WriteZip(path, ("state.json", Encoding.UTF8.GetBytes(json.ToJsonString())), ("map.png", MapPng));
+            Assert.ThrowsException<InvalidDataException>(() => GameSaveArchive.Read(path));
+        }
+
+        [DataTestMethod]
+        [DataRow("generatorState")]
+        [DataRow("twentyYearPhase")]
+        public void RejectsMissingRandomStateProperties(string property)
+        {
+            using var files = new ScenarioFiles();
+            string path = SavePath(files);
+            GameSaveArchive.Write(path, Start(files), MapPng, showStationNames: true);
+            var json = ReadStateJson(path);
+            Assert.IsTrue(json["snapshot"]!["play"]!["random"]!.AsObject().Remove(property));
             WriteZip(path, ("state.json", Encoding.UTF8.GetBytes(json.ToJsonString())), ("map.png", MapPng));
             Assert.ThrowsException<InvalidDataException>(() => GameSaveArchive.Read(path));
         }
@@ -145,6 +154,13 @@ namespace whr_wpf.Model.Tests
         }
 
         private static string SavePath(ScenarioFiles files) => Path.Combine(files.DirectoryPath, "記録" + GameSaveArchive.Extension);
+
+        private static JsonNode ReadStateJson(string path)
+        {
+            using var archive = ZipFile.OpenRead(path);
+            using var entry = archive.GetEntry("state.json")!.Open();
+            return JsonNode.Parse(entry)!;
+        }
 
         private static GameInfo Start(ScenarioFiles files)
         {
