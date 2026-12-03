@@ -1,46 +1,6 @@
 <section class="panel vehicle-panel service-plan" id="automatic-service-plan" aria-labelledby="automatic-service-heading">
     <h2 id="automatic-service-heading" tabindex="-1" @ref="heading">自動ダイヤ設定</h2>
-    @if (quote is { } proposal)
-    {
-        <dl class="vehicle-costs">
-            <div><dt>追加購入費</dt><dd>@GameText.Yen(proposal.Cost)</dd></div>
-            <div><dt>所持金</dt><dd>@GameText.Yen(Game.Money)</dd></div>
-        </dl>
-        @if (proposal.Assignments.Length == 0)
-        {
-            <p>切り替える運行はありません。</p>
-        }
-        else
-        {
-            <h3>切り替える運行</h3>
-            <ul class="developed-vehicles" aria-label="切り替える運行">
-                @foreach (var assignment in proposal.Assignments)
-                {
-                    var change = assignment.Change;
-                    <li>
-                        <strong>@(change.Line is null ? "系統" : "直接")・@assignment.Name</strong>
-                        <span>@Endpoints(change)</span>
-                        <span>@assignment.PreviousTrips → @change.RunningPerDay 本/日</span>
-                        <span>@change.Composition.Name・投入 @assignment.RequiredUnits 編成</span>
-                    </li>
-                }
-            </ul>
-        }
-        @if (proposal.Purchases.Length > 0)
-        {
-            <h3>追加購入する編成</h3>
-            <ul class="developed-vehicles" aria-label="追加購入する編成">
-                @foreach (var purchase in proposal.Purchases)
-                {
-                    <li>
-                        <strong>@purchase.Composition.Name</strong>
-                        <span>@purchase.Quantity 編成 × @GameText.Yen(purchase.Cost / purchase.Quantity)</span>
-                        <span>小計 @GameText.Yen(purchase.Cost)</span>
-                    </li>
-                }
-            </ul>
-        }
-    }
+    <ServicePlanReview Quote="quote" AvailableMoney="Game.Money" />
     @if (error is not null || NeedsFunds)
     {
         <p class="notice error" role="alert">@(error ?? "追加編成を購入する資金が不足しています。")</p>
@@ -79,7 +39,7 @@
         try { quote = Game.PreviewAutomaticServicePlan(); }
         catch (Exception failure) when (failure is InvalidOperationException or ArgumentException or OverflowException)
         {
-            error = Message(failure);
+            error = GameText.ServicePlanFailure(failure);
         }
     }
 
@@ -90,27 +50,11 @@
         catch (Exception failure) when (failure is InvalidOperationException or ArgumentException or OverflowException)
         {
             // 直前まで提示した内容は確認できるようにし、確定は再見積もりまで無効にする。
-            error = Message(failure);
+            error = GameText.ServicePlanFailure(failure);
             return;
         }
         quote = null;
         await Applied.InvokeAsync();
     }
 
-    private static string Endpoints(ServicePlanChange change) => change.Line is { } line
-        ? $"{line.Start.Name}〜{line.End.Name}" : $"{change.Through.start.Name}〜{change.Through.end.Name}";
-
-    private static string Message(Exception failure) => failure switch
-    {
-        MoneyShortException => "追加編成を購入する資金が不足しています。",
-        ServiceSettingRejectedException { Failure: var detail } => detail.Reason switch
-        {
-            ServiceSettingRejectionReason.NoCompatibleComposition => $"{detail.TargetName}で運行できる編成がありません。",
-            ServiceSettingRejectionReason.FrequencyExceeded => $"{detail.TargetName}で運行できる本数を超えています。",
-            _ => $"{detail.TargetName}の運行を設定できません。"
-        },
-        CompositionNotAppliedException { Failure: var detail } => $"{detail.LineName}の設備と編成が適合しません。",
-        OverflowException => "費用または編成数が計算できる範囲を超えています。",
-        _ => "運行条件を確認し、見積もりをやり直してください。"
-    };
 }

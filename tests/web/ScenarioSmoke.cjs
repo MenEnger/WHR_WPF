@@ -247,6 +247,22 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         await autoPanel.getByRole("button", { name: "ダイヤを一括設定" }).tap();
         await page.getByText("自動ダイヤを適用しました。", { exact: true }).waitFor();
         assert.equal(tenThousandYen(await balance.textContent()), cashBeforePlan - planCost);
+        await network.getByRole("button", { name: /^路線/ }).click();
+        await page.getByRole("list", { name: "路線一覧" }).getByRole("button", { name: /Inland/ }).tap();
+        await page.getByRole("group", { name: "路線工事" }).waitFor();
+        await page.getByRole("button", { name: "半自動ダイヤ設定", exact: true }).tap();
+        const semi = page.getByRole("region", { name: "半自動ダイヤ設定" });
+        assert.equal(await page.getByRole("button", { name: "次の週へ" }).isDisabled(), true);
+        assert.equal(await page.getByRole("group", { name: "路線工事" }).count(), 0);
+        await semi.getByLabel("変更する運行").selectOption({ label: "系統・連絡系統（京都〜Hill）" });
+        await semi.getByRole("button", { name: "運休を下書き" }).tap();
+        await semi.getByRole("button", { name: "一括見積もりを確認" }).tap();
+        await semi.getByRole("list", { name: "運休になる運行" }).getByText("京都〜Hill").waitFor();
+        await semi.getByRole("button", { name: "ダイヤを一括設定" }).tap();
+        await page.getByText("半自動ダイヤを適用しました。", { exact: true }).waitFor();
+        assert.equal(tenThousandYen(await balance.textContent()), cashBeforePlan - planCost);
+        assert.equal(await page.getByRole("button", { name: "次の週へ" }).isEnabled(), true);
+        await page.getByRole("group", { name: "路線工事" }).waitFor();
 
         await page.getByRole("button", { name: "タイトルへ", exact: true }).tap();
         await page.getByRole("button", { name: "タイトルに戻る" }).tap();

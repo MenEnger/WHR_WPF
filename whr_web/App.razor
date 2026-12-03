@@ -22,6 +22,9 @@
             <button type="button" class="quiet-button" disabled="@(ControlsLocked || !game.lines.Any(line => line.IsExist))"
                     aria-controls="@(showAutomaticService ? "automatic-service-plan" : null)" aria-expanded="@(showAutomaticService ? "true" : "false")"
                     @onclick="ToggleAutomaticService" @ref="automaticServiceButton">自動ダイヤ設定</button>
+            <button type="button" class="quiet-button" disabled="@(ExternalControlsLocked || !game.lines.Any(line => line.IsExist))"
+                    aria-controls="@(showSemiautomaticService ? "semiautomatic-service-plan" : null)" aria-expanded="@(showSemiautomaticService ? "true" : "false")"
+                    @onclick="ToggleSemiautomaticService" @ref="semiautomaticServiceButton">半自動ダイヤ設定</button>
             <button type="button" class="quiet-button" aria-controls="@(showCompositions ? "composition-management" : null)"
                     aria-expanded="@(showCompositions ? "true" : "false")" @onclick="() => showCompositions = !showCompositions">編成管理</button>
             <button type="button" class="quiet-button" aria-controls="@(showVehicles ? "vehicle-development" : null)" aria-expanded="@(showVehicles ? "true" : "false")"
@@ -29,7 +32,7 @@
             <button type="button" class="quiet-button" aria-controls="technology-investment" aria-expanded="@(showTechnology ? "true" : "false")"
                     @onclick="() => showTechnology = !showTechnology">技術投資</button>
             <button type="button" class="quiet-button" disabled="@ControlsLocked" @onclick="DownloadSave">セーブ</button>
-            <button type="button" class="quiet-button" disabled="@(activeAdvance is not null || showWeeks || saving)" @onclick="BeginExit">タイトルへ</button>
+            <button type="button" class="quiet-button" disabled="@(activeAdvance is not null || showWeeks || saving || showSemiautomaticService)" @onclick="BeginExit">タイトルへ</button>
         </div>
     }
 </header>
@@ -169,14 +172,19 @@
             <ThroughServices @key="(game, typeof(ThroughServices))" Game="game" Locked="ControlsLocked"
                 SelectLine="ChooseLine" Applied="StateHasChanged" />
         }
-        @if (automaticServiceApplied)
+        @if (servicePlanNotice is not null)
         {
-            <p class="notice" role="status">自動ダイヤを適用しました。</p>
+            <p class="notice" role="status">@servicePlanNotice</p>
         }
         @if (showAutomaticService)
         {
             <AutomaticServicePlan @key="(game, typeof(AutomaticServicePlan))" Game="game" Locked="ControlsLocked"
                 Close="ToggleAutomaticService" Applied="CompleteAutomaticService" />
+        }
+        @if (showSemiautomaticService)
+        {
+            <SemiautomaticServicePlan @key="(game, typeof(SemiautomaticServicePlan))" Game="game" Locked="ExternalControlsLocked"
+                Close="ToggleSemiautomaticService" Applied="CompleteSemiautomaticService" />
         }
         <div class="workspace">
             <section class="map-panel panel" aria-labelledby="map-heading">
@@ -216,8 +224,9 @@
     private List<string> events = [];
     private GameOverFailure? gameOver;
     private bool hasAdvanced, freeMode, confirmExit, moveFocus, showRoutes, showWeeks, showTechnology, showVehicles, showCompositions, showThroughServices;
-    private bool showAutomaticService, automaticServiceApplied;
-    private ElementReference automaticServiceButton;
+    private bool showAutomaticService, showSemiautomaticService;
+    private string? servicePlanNotice;
+    private ElementReference automaticServiceButton, semiautomaticServiceButton;
     private MultiWeekAdvance? activeAdvance;
     private string? batchSummary;
     private ElementReference title;
@@ -233,7 +242,8 @@
     private IReadOnlyList<Line> visibleLines = [];
     private const string BuiltInMapUrl = "maps/coastal.png";
     private string CurrentMapUrl => imported?.Maps[mapNumber - 1] ?? BuiltInMapUrl;
-    private bool ControlsLocked => gameOver is not null || confirmExit || showWeeks || activeAdvance is not null || saving;
+    private bool ControlsLocked => ExternalControlsLocked || showSemiautomaticService;
+    private bool ExternalControlsLocked => gameOver is not null || confirmExit || showWeeks || activeAdvance is not null || saving;
 
     private async Task Start()
     {
@@ -408,7 +418,8 @@
 
     private async Task ToggleAutomaticService()
     {
-        automaticServiceApplied = false;
+        servicePlanNotice = null;
+        showSemiautomaticService = false;
         showAutomaticService = !showAutomaticService;
         if (!showAutomaticService) await automaticServiceButton.FocusAsync();
     }
@@ -416,8 +427,23 @@
     private async Task CompleteAutomaticService()
     {
         showAutomaticService = false;
-        automaticServiceApplied = true;
+        servicePlanNotice = "自動ダイヤを適用しました。";
         await automaticServiceButton.FocusAsync();
+    }
+
+    private async Task ToggleSemiautomaticService()
+    {
+        servicePlanNotice = null;
+        showAutomaticService = false;
+        showSemiautomaticService = !showSemiautomaticService;
+        if (!showSemiautomaticService) await semiautomaticServiceButton.FocusAsync();
+    }
+
+    private async Task CompleteSemiautomaticService()
+    {
+        showSemiautomaticService = false;
+        servicePlanNotice = "半自動ダイヤを適用しました。";
+        await semiautomaticServiceButton.FocusAsync();
     }
 
     private void AdvanceWeek()
@@ -501,7 +527,8 @@
         showCompositions = false;
         showThroughServices = false;
         showAutomaticService = false;
-        automaticServiceApplied = false;
+        showSemiautomaticService = false;
+        servicePlanNotice = null;
         visibleLines = [];
         visibleStations = [];
         moveFocus = true;
