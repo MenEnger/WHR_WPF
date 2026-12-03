@@ -28,7 +28,7 @@
             <Button x:Name="NewStart" Content="始めから" HorizontalAlignment="Center" Margin="0,0,0,0" VerticalAlignment="Top" Height="50" Width="212" FontSize="24" Grid.Row="1" Click="NewStart_Click"/>
             <Button x:Name="ContinueStart" Content="続きから" HorizontalAlignment="Center" Margin="0,10,0,0" VerticalAlignment="Top" Height="50" Width="212" FontSize="24" IsEnabled="True" Click="ContinueStart_Click"/>
             <Button x:Name="Scenario" Content="シナリオ" HorizontalAlignment="Center" Margin="0,10,0,0" VerticalAlignment="Top" Height="50" Width="212" FontSize="24" Click="Scenario_Click"/>
-            <Button x:Name="Tutorial" Content="チュートリアル" HorizontalAlignment="Center" Margin="0,10,0,0" VerticalAlignment="Top" Height="50" Width="212" FontSize="24" IsEnabled="False"/>
+            <Button x:Name="Tutorial" Content="チュートリアル" HorizontalAlignment="Center" Margin="0,10,0,0" VerticalAlignment="Top" Height="50" Width="212" FontSize="24" Click="Tutorial_Click"/>
             <Button x:Name="Exit" Content="終了" HorizontalAlignment="Center" Margin="0,10,0,0" VerticalAlignment="Top" Height="50" Width="212" FontSize="24" Click="Exit_Click"/>
             <TextBlock x:Name="ScenarioStatus" Margin="0,8,0,0" Foreground="White" TextAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
         </StackPanel>

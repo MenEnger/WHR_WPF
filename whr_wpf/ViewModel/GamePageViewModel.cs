@@ -271,7 +271,8 @@ namespace whr_wpf.ViewModel
 			public override void Execute(object parameter)
 			{
 				var window = new TechnologyDevelopWindow(vm.GameInfo);
-				window.Show();
+				if (vm.page.IsTutorial) window.ShowDialog();
+				else window.Show();
 			}
 		}
 
@@ -307,7 +308,7 @@ namespace whr_wpf.ViewModel
 		{
 			GamePageViewModel vm;
 			public SaveCommand(GamePageViewModel vm) => this.vm = vm;
-			public override bool CanExecute(object parameter) => !vm.inProcessing;
+			public override bool CanExecute(object parameter) => !vm.inProcessing && !vm.page.IsTutorial;
 			public override void Execute(object parameter) => vm.page.SaveGame(vm.ShowStationNames);
 		}
 
@@ -316,7 +317,7 @@ namespace whr_wpf.ViewModel
 			GamePageViewModel vm;
 			public ExitCommand(GamePageViewModel vm) => this.vm = vm;
 			public override bool CanExecute(object parameter) => !vm.inProcessing;
-			public override void Execute(object parameter) => ApplicationUtil.Exit(vm.GameInfo);
+			public override void Execute(object parameter) => vm.page.ConfirmExit();
 		}
 
 		//canvas内要素で使うコマンド
