@@ -18,6 +18,8 @@ namespace whr_wpf.ViewModel
 	{
 		private readonly KeitoDiagram keitoDiagram;
 		private GameInfo gameInfo;
+		private readonly Func<string, bool> confirmCapacityUpgrade;
+		private readonly Action<string> showCapacityUpgradeError;
 
 		public List<IComposition> CompositionList { get; set; }
 
@@ -28,19 +30,7 @@ namespace whr_wpf.ViewModel
 			set
 			{
 				_composition = value;
-				try
-				{
-					keitoDiagram.ValidateCompositionAcceptable(value, gameInfo);
-					ErrorMsg = "";
-				}
-				catch (CompositionNotAppliedException e)
-				{
-					ErrorMsg = CompositionCompatibilityFormatter.Format(e.Failure);
-				}
-				catch (ArgumentNullException)
-				{
-					ErrorMsg = "編成が未選択です";
-				}
+				UpdateDraftError();
 				InvokeAllNotify();
 			}
 		}
@@ -53,11 +43,7 @@ namespace whr_wpf.ViewModel
 				if (value >= 0)
 				{
 					_runningPerDay = value;
-					(bool isAcceptableFreq, _) = JudgeDiagramForRunningPerDay(value);
-					if (!isAcceptableFreq)
-					{
-						ErrorMsg = "運行本数が限界です";
-					}
+					UpdateDraftError();
 				}
 				InvokeAllNotify();
 			}
@@ -73,12 +59,31 @@ namespace whr_wpf.ViewModel
 		[MethodImpl(MethodImplOptions.Synchronized)]
 		private (bool isAcceptableFreq, ImmutableDictionary<Line, DiagramType> lineDiagramPairs) JudgeDiagramForRunningPerDay(int runningPerDay)
 		{
+			if (keitoDiagram.route == null || keitoDiagram.route.Count == 0 || keitoDiagram.DoesIncludeUnlaidSections())
+				return (false, null);
 			return keitoDiagram.JudgeDiagramForRunningPerDay(runningPerDay, gameInfo);
+		}
+
+		private void UpdateDraftError()
+		{
+			try { keitoDiagram.ValidateCompositionAcceptable(Composition, gameInfo); }
+			catch (CompositionNotAppliedException error)
+			{
+				ErrorMsg = CompositionCompatibilityFormatter.Format(error.Failure);
+				return;
+			}
+			catch (ArgumentNullException)
+			{
+				ErrorMsg = "編成が未選択です";
+				return;
+			}
+			ErrorMsg = JudgeDiagramForRunningPerDay(RunningPerDay).isAcceptableFreq ? "" : "運行本数が限界です";
 		}
 
 		public string ErrorMsg { get; set; }
 		public string UseCompositionNum => $"投入編成数　{CalcUseCompositionNum()}編成";
 		public string TransportCapacity => $"輸送力　{LogicUtil.CalcMaximumCapacity(Composition, RunningPerDay)}00人/週";
+		public string EquipmentServiceLimit => $"設備上の上限　{keitoDiagram.GetEquipmentServiceLimit(gameInfo)}本/日";
 		public string RequiredMinutes => $"所要時間　{(Composition is null ? "-" : CalcRequieredMinutes().ToString())}分";
 		public string BestSpeed => $"最高速度　{Composition?.BestSpeed.ToString() ?? ""}km/h";
 		public string Gauge => Composition != null && Composition.Gauge != null ? $"軌間　{Composition.Gauge?.ToName() ?? ""}" : "";
@@ -101,6 +106,7 @@ namespace whr_wpf.ViewModel
 		public ICommand Up { get; set; }
 		public ICommand Down { get; set; }
 		public ICommand SpeedUp { get; set; }
+		public ICommand CapacityUp { get; }
 		public ICommand Close { get; set; }
 
 		/// <summary>
@@ -110,21 +116,53 @@ namespace whr_wpf.ViewModel
 		/// <param name="line"></param>
 		/// <param name="window"></param>
 		public KeitoDiagramSettingViewModel(GameInfo gameInfo, KeitoDiagram keitoDiagram, KeitoDiagramSettingWindow window)
+			: this(gameInfo, keitoDiagram, window, null, null)
+		{
+		}
+
+		internal KeitoDiagramSettingViewModel(GameInfo gameInfo, KeitoDiagram keitoDiagram, KeitoDiagramSettingWindow window,
+			Func<string, bool> confirmCapacityUpgrade, Action<string> showCapacityUpgradeError)
 		{
 			this.gameInfo = gameInfo;
 			CompositionList = gameInfo.compositions;
 			this.keitoDiagram = keitoDiagram;
 			this.Composition = keitoDiagram.useComposition;
 			this.window = window;
+			this.confirmCapacityUpgrade = confirmCapacityUpgrade;
+			this.showCapacityUpgradeError = showCapacityUpgradeError;
 			RunningPerDay = keitoDiagram.runningPerDay;
 
 			Kettei = new KetteiCommand(this);
 			Up = new HonsuuUpCommand(this);
 			Down = new HonsuuDownCommand(this);
 			SpeedUp = new SpeedUpCommand(this);
+			CapacityUp = new CapacityUpCommand(this);
 			Close = new CancelCommand(this);
 
 			gameInfo.lastSeenKeito = keitoDiagram;
+		}
+
+		private void UpgradeCapacity()
+		{
+			var quote = keitoDiagram.PreviewCapacityUpgrade(gameInfo);
+			if (quote == null) return;
+			string section = $"{quote.Line.Start.Name}～{quote.Line.End.Name}";
+			string work = quote.Work.Kind == LineCapacityUpgradeKind.PassingLoops
+				? "待避線を5km間隔に変更" : $"線路を{quote.Work.TrackCount}線に増設";
+			string effect = quote.After == quote.Before
+				? $"設備上の上限 {quote.Before}本/日（別区間も上限のため据え置き）"
+				: $"設備上の上限 {quote.Before} → {quote.After}本/日";
+			string text = $"{section}で{work}します。\n{effect}\n費用 {MoneyDisplayFormatter.Format(quote.Work.Cost)}\n実行しますか？";
+			if (!ConfirmEquipmentChange(text, () => keitoDiagram.IncreaseCapacity(gameInfo, quote), confirmCapacityUpgrade, showCapacityUpgradeError)) return;
+			UpdateDraftError();
+			InvokeAllNotify();
+			CommandManager.InvalidateRequerySuggested();
+		}
+
+		private sealed class CapacityUpCommand(KeitoDiagramSettingViewModel vm) : CommandBase
+		{
+			public override bool CanExecute(object parameter) => vm.keitoDiagram.PreviewCapacityUpgrade(vm.gameInfo) != null;
+			public override void Execute(object parameter) => vm.UpgradeCapacity();
 		}
 
 		/// <summary>

@@ -149,6 +149,38 @@ namespace whr_wpf.Model
 			return (bottleNeckLine.CalcExcessCapacityWithoutSpecifiedKeito(this, false, genkaiKyoyo), bottleNeckLine);
 		}
 
+		private bool CanEstimateEquipment => route != null && route.Count > 0
+			&& route.All(line => line != null && line.IsExist && line.LaneNum > 0);
+
+		private int OccupiedTrips(Line line) => line.runningPerDay
+			+ line.belongingKeitoDiagrams.Where(other => !ReferenceEquals(other, this)).Sum(other => other.runningPerDay);
+
+		public int GetEquipmentServiceLimit(GameInfo gameInfo) => CanEstimateEquipment
+			? Math.Max(0, route.Min(line => line.RemainingEquipmentSlots(gameInfo.genkaikyoyo, OccupiedTrips(line))))
+			: 0;
+
+		public KeitoCapacityUpgrade PreviewCapacityUpgrade(GameInfo gameInfo)
+		{
+			if (!CanEstimateEquipment) return null;
+			var limits = route.Select(line =>
+			{
+				int occupied = OccupiedTrips(line);
+				return (Line: line, Occupied: occupied, Limit: line.RemainingEquipmentSlots(gameInfo.genkaikyoyo, occupied));
+			}).OrderBy(segment => segment.Limit).ToArray();
+			var bottleneck = limits[0];
+			var work = bottleneck.Line.PreviewCapacityUpgrade(gameInfo, bottleneck.Occupied);
+			if (work == null) return null;
+			int after = limits.Length == 1 ? work.After : Math.Min(work.After, Math.Max(0, limits[1].Limit));
+			return new KeitoCapacityUpgrade(bottleneck.Line, work, work.Before, after);
+		}
+
+		public void IncreaseCapacity(GameInfo gameInfo, KeitoCapacityUpgrade expected)
+		{
+			if (expected == null || expected != PreviewCapacityUpgrade(gameInfo))
+				throw new LineEquipmentRejectedException(new(LineEquipmentRejectionReason.CapacityUpgradeUnavailable, Name, CanEstimateEquipment));
+			expected.Line.ApplyCapacityUpgrade(gameInfo, expected.Work);
+		}
+
 		/// <summary>
 		/// 系統の所要時間計算
 		/// </summary>
