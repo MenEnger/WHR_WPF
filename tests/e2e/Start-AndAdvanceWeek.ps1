@@ -1,6 +1,8 @@
 ﻿param(
     [Parameter(Mandatory = $true)]
-    [string]$AppPath
+    [string]$AppPath,
+    [ValidateSet('Week', 'FileDialogs')]
+    [string]$Journey = 'Week'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -41,15 +43,30 @@ function Wait-For([string]$Step, [scriptblock]$Find) {
     throw "${Step}を15秒以内に確認できませんでした。"
 }
 
+function Find-GameControl([string]$Id) {
+    $window = Find-Window $ui::NameProperty '世界鉄道網'
+    if ($window) { Find-Element $window $ui::AutomationIdProperty $Id }
+}
+
 function Invoke-Button([string]$Id) {
     $button = Wait-For "ボタン $Id" {
-        $window = Find-Window $ui::NameProperty '世界鉄道網'
-        if ($window) {
-            $element = Find-Element $window $ui::AutomationIdProperty $Id
-            if ($element -and $element.Current.IsEnabled) { $element }
-        }
+        $element = Find-GameControl $Id
+        if ($element -and $element.Current.IsEnabled) { $element }
     }
     $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+}
+
+function Start-TestMode {
+    Invoke-Button Medium
+    Invoke-Button mode0
+    $intro = Wait-For '検証モードの開始案内' {
+        $dialog = Find-Window $ui::ClassNameProperty '#32770'
+        if ($dialog -and (Find-Element $dialog $ui::NameProperty '検証モードを開始します。')) {
+            $dialog
+        }
+    }
+    $intro.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
+    Wait-For '開始案内が閉じること' { -not (Find-Window $ui::ClassNameProperty '#32770') } | Out-Null
 }
 
 function Confirm-GameDisplay([string]$Date, [string]$Money) {
@@ -108,28 +125,27 @@ if ($source.PSIsContainer -or $source.Name -cne '世界鉄道網.exe') {
 $runDirectory = Join-Path $PSScriptRoot "../../artifacts/e2e/run-$([guid]::NewGuid())"
 $runDirectory = (New-Item -ItemType Directory -Path $runDirectory -Force).FullName
 Get-ChildItem -LiteralPath $source.DirectoryName -File | Copy-Item -Destination $runDirectory
-Write-Scenario (Join-Path $runDirectory 'jnr')
+if ($Journey -eq 'FileDialogs') {
+    . (Join-Path $PSScriptRoot 'FileDialogs.ps1')
+    Write-Scenario (Join-Path $runDirectory 'selected-scenario')
+} else {
+    Write-Scenario (Join-Path $runDirectory 'jnr')
+}
 
 $ui = [System.Windows.Automation.AutomationElement]
 $desktop = $ui::RootElement
 $timer = [Diagnostics.Stopwatch]::StartNew()
 $app = Start-Process -FilePath (Join-Path $runDirectory $source.Name) -WorkingDirectory $runDirectory -PassThru
 try {
-    Invoke-Button NewStart
-    Invoke-Button Medium
-    Invoke-Button mode0
-    $intro = Wait-For '検証モードの開始案内' {
-        $dialog = Find-Window $ui::ClassNameProperty '#32770'
-        if ($dialog -and (Find-Element $dialog $ui::NameProperty '検証モードを開始します。')) {
-            $dialog
-        }
+    if ($Journey -eq 'FileDialogs') {
+        Test-FileDialogs
+    } else {
+        Invoke-Button NewStart
+        Start-TestMode
+        Confirm-GameDisplay '1880年1月1週目' '5億円'
+        Invoke-Button NextWeekButton
+        Confirm-GameDisplay '1880年1月2週目' '5億100万円'
     }
-    $intro.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
-    Wait-For '開始案内が閉じること' { -not (Find-Window $ui::ClassNameProperty '#32770') } | Out-Null
-
-    Confirm-GameDisplay '1880年1月1週目' '5億円'
-    Invoke-Button NextWeekButton
-    Confirm-GameDisplay '1880年1月2週目' '5億100万円'
     if (Find-Window $ui::ClassNameProperty '#32770') {
         throw '週送り後に予期しないダイアログが表示されました。'
     }
