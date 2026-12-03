@@ -66,7 +66,7 @@ const files = [
     payload("MAP1.BMP", bmp(20, 50, 90)), payload("MAP2.BMP", bmp(20, 70, 40))
 ];
 
-module.exports = async function testScenario(browser, url) {
+module.exports = async function testScenario(browser, url, tenThousandYen) {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     page.setDefaultTimeout(8_000);
     try {
@@ -97,6 +97,7 @@ module.exports = async function testScenario(browser, url) {
         await linear.getByRole("option", { name: "500億円", exact: true }).waitFor({ state: "attached" });
         assert.equal(await technology.getByRole("row").filter({ hasText: "電気モーター" }).locator("td:last-child").textContent(), "0円");
         await technologyButton.tap();
+        await testVehicleDevelopment(page, tenThousandYen);
         const map = page.getByRole("group", { name: "鉄道路線図の地図" });
         await map.getByRole("button", { name: "Bay", exact: true }).waitFor();
         await map.getByRole("button", { name: "Common", exact: true }).waitFor();
@@ -151,6 +152,9 @@ module.exports = async function testScenario(browser, url) {
         assert.equal(await page.getByLabel("駅名表示").isChecked(), false);
         await map.getByRole("button", { name: "京都", exact: true }).waitFor();
         assert.deepEqual(await pixel(map), [20, 70, 40]);
+        await page.getByRole("button", { name: "車両開発", exact: true }).tap();
+        await page.getByRole("list", { name: "開発済み車両" }).getByText("沿岸41形").waitFor();
+        await page.getByRole("button", { name: "車両開発", exact: true }).tap();
         await page.getByRole("button", { name: "次の週へ" }).tap();
         await page.getByText("1890年1月・第3週").waitFor();
 
@@ -180,6 +184,58 @@ module.exports = async function testScenario(browser, url) {
         await page.close();
     }
 };
+
+async function testVehicleDevelopment(page, tenThousandYen) {
+    const open = page.getByRole("button", { name: "車両開発", exact: true });
+    await open.tap();
+    const panel = page.getByRole("region", { name: "車両開発" });
+    const name = panel.getByLabel("車両名", { exact: true });
+    const speed = panel.getByLabel(/最高速度/);
+    const balance = page.locator(".stat").filter({ hasText: "所持金" }).locator("dd");
+    const before = await balance.textContent();
+    const review = panel.getByRole("button", { name: "開発内容を確認" });
+    await name.fill(" ");
+    await panel.getByText("車両名を入力してください。").waitFor();
+    assert.equal(await review.isDisabled(), true);
+    await name.fill("沿岸41形");
+    await panel.getByLabel("動力", { exact: true }).selectOption({ label: "電気モーター" });
+    await speed.fill("200");
+    await review.tap();
+    await panel.getByRole("alert").getByText(/資金が不足/).waitFor();
+    assert.equal(await panel.getByRole("button", { name: "開発を確定" }).isDisabled(), true);
+    await panel.getByRole("button", { name: "設定に戻る" }).tap();
+    assert.equal(await balance.textContent(), before);
+
+    await speed.fill("1e");
+    await panel.getByText("最高速度を整数で入力してください。").waitFor();
+    assert.equal(await review.isDisabled(), true);
+    await speed.fill("41");
+    await panel.getByLabel("軌間", { exact: true }).selectOption({ label: "標準軌" });
+    await panel.getByLabel("座席", { exact: true }).selectOption({ label: "回転クロスシート" });
+    await panel.getByLabel("二階建て", { exact: true }).check();
+    await name.fill("A".repeat(160));
+    await review.tap();
+    await panel.getByRole("heading", { name: "開発内容の確認" }).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await panel.getByRole("button", { name: "設定に戻る" }).tap();
+    await name.fill("沿岸41形");
+    await review.tap();
+    await panel.getByText(/沿岸41形・電気モーター・41 km\/h・標準軌・二階建て回転クロス/).waitFor();
+    const price = await panel.locator(".vehicle-costs div").filter({ hasText: "車両価格" }).locator("dd").textContent();
+    const cost = tenThousandYen(await panel.locator(".vehicle-costs div").filter({ hasText: "開発費" }).locator("dd").textContent());
+    await panel.getByRole("button", { name: "設定に戻る" }).tap();
+    assert.equal(await panel.getByRole("list", { name: "開発済み車両" }).count(), 0);
+    assert.equal(await balance.textContent(), before);
+    await review.tap();
+    await panel.getByRole("button", { name: "開発を確定" }).tap();
+    const result = panel.getByRole("list", { name: "開発済み車両" }).getByRole("listitem");
+    await result.getByText("沿岸41形").waitFor();
+    assert.equal(await result.count(), 1);
+    assert.match(await result.textContent(), /41 km\/h・標準軌・二階建て回転クロス/);
+    assert.ok((await result.textContent()).includes(price));
+    assert.equal(tenThousandYen(await balance.textContent()), tenThousandYen(before) - cost);
+    await open.tap();
+}
 
 function pixel(map) {
     return map.locator("img").evaluate(async image => {

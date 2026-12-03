@@ -234,7 +234,7 @@ async function main() {
         await mobile.getByRole("heading", { name: "柊野 駅" }).waitFor();
         assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
         if (process.env.WHR_WEB_MOBILE_SCREENSHOT) await mobile.screenshot({ path: process.env.WHR_WEB_MOBILE_SCREENSHOT, fullPage: true });
-        await testScenario(browser, url);
+        await testScenario(browser, url, tenThousandYen);
         console.log("Web版の静的配信、選択、週送り、再開始、スマートフォン幅を確認しました。");
     } catch (error) {
         for (const message of errors) console.error(message);

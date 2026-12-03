@@ -6,7 +6,7 @@
 
 段階2の前半は [建設・単線休止・再建](../decisions/0059-web-route-works.md)。設備改造、複線以上の削減と営業中の路線の作り直しは後続の対象。
 
-段階3の [週次技術投資](../decisions/0064-web-technology-investment.md) では設定と実支払累計を扱う。車両の開発、編成の作成と売買は後続の対象。
+段階3は [週次技術投資](../decisions/0064-web-technology-investment.md) と [車両開発](../decisions/0065-web-vehicle-development.md) を扱う。編成の作成と売買は後続の対象。
 
 段階5の時間進行は [次月と複数週送り](../decisions/0060-web-week-advance.md) で扱う。全体情報と路線別収支の一覧は後続の対象。
 
