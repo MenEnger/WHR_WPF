@@ -1,0 +1,14 @@
+@if (Assignments.Count > 0)
+{
+    <p>以下の編成割り当てと運行本数が解除されます。</p>
+    <ul class="developed-vehicles" aria-label="解除される運行">
+        @foreach (var assignment in Assignments)
+        {
+            <li><strong>@assignment.Title</strong><span>@assignment.Composition?.Name・@assignment.Trips 本/日</span></li>
+        }
+    </ul>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ServiceRelease> Assignments { get; set; } = [];
+}

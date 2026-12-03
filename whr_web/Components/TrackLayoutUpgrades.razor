@@ -1,0 +1,152 @@
+<div class="route-works" role="group" aria-label="線数・待避線の変更">
+    @if (feedback is not null)
+    {
+        <p class="work-message" role="@(failed ? "alert" : "status")">@feedback</p>
+    }
+    @if (pending is { } quote)
+    {
+        <h4>@Label(quote.Change)の確認</h4>
+        <dl class="work-quote">
+            <div><dt>線数</dt><dd>@GameText.TrackCount(quote.Before.Lanes) → @GameText.TrackCount(quote.Lanes)</dd></div>
+            <div><dt>待避線</dt><dd>@GameText.PassingLoops(quote.Before.Passing) → @GameText.PassingLoops(quote.Passing)</dd></div>
+            <div><dt>工事費</dt><dd>@GameText.Yen(quote.Cost)</dd></div>
+        </dl>
+        <ServiceReleaseList Assignments="quote.Affected" />
+        @if (InsufficientFunds(quote))
+        {
+            <p class="work-message" role="alert">工事費に対して資金が不足しています。</p>
+        }
+        <div class="work-actions">
+            <button type="button" class="quiet-button" @onclick="Cancel">取り消す</button>
+            <button type="button" class="primary" disabled="@InsufficientFunds(quote)" @onclick="Apply">線路工事を確定</button>
+        </div>
+    }
+    else if (editingPassing)
+    {
+        <div class="work-fields">
+            <div>
+                <label for="layout-passing">変更後の待避線</label>
+                <select id="layout-passing" @bind="passing">
+                    @foreach (var option in Enum.GetValues<TaihisenEnum>())
+                    {
+                        <option value="@option">@GameText.PassingLoops(option)</option>
+                    }
+                </select>
+            </div>
+        </div>
+        <div class="work-actions">
+            <button type="button" class="quiet-button" @onclick="Cancel">取り消す</button>
+            <button type="button" class="primary" @onclick="() => Preview(Change.Passing)">見積もりを確認</button>
+        </div>
+    }
+    else
+    {
+        <div class="work-actions">
+            @if (Route.CanAddLane())
+            {
+                <button type="button" class="quiet-button" @onclick="() => Preview(Change.Add)">増線する</button>
+            }
+            @if (Route.CanReduceOrRemoveLane() && Route.IsReduceOrRemoveLane())
+            {
+                <button type="button" class="quiet-button" @onclick="() => Preview(Change.Reduce)">減線する</button>
+            }
+            @if (Route.CanTaihiChange())
+            {
+                <button type="button" class="quiet-button" @onclick="EditPassing">待避線を変更</button>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public GameInfo Game { get; set; } = default!;
+    [Parameter, EditorRequired] public Line Route { get; set; } = default!;
+    [Parameter] public EventCallback Applied { get; set; }
+
+    private bool editingPassing, failed;
+    private TaihisenEnum passing;
+    private LayoutQuote? pending;
+    private string? feedback;
+
+    private void EditPassing()
+    {
+        feedback = null;
+        passing = Route.taihisen;
+        editingPassing = true;
+    }
+
+    private void Preview(Change change)
+    {
+        feedback = null;
+        pending = GetQuote(change, passing);
+        if (pending is not null) editingPassing = false;
+    }
+
+    private void Cancel()
+    {
+        editingPassing = false;
+        pending = null;
+    }
+
+    private LayoutQuote? GetQuote(Change change, TaihisenEnum target)
+    {
+        var before = new Layout(Route.LaneNum, Route.taihisen, Route.diagram, Route.bestSpeed, Route.Type, Route.gauge, Route.IsElectrified);
+        return change switch
+        {
+            Change.Add when Route.CanAddLane() => new(change, before, Route.GetLaneCountAfterAddition(),
+                TaihisenEnum.None, Route.CalcAddLaneCost(Game), []),
+            Change.Reduce when Route.CanReduceOrRemoveLane() && Route.IsReduceOrRemoveLane() =>
+                new(change, before, Route.GetLaneCountAfterReduction(), before.Passing, 0, ServiceRelease.For(Route)),
+            Change.Passing when Route.CanTaihiChange() && Enum.IsDefined(target) =>
+                new(change, before, before.Lanes, target, Route.CalcTaihisenChangeCost(target, Game), []),
+            _ => null
+        };
+    }
+
+    private bool InsufficientFunds(LayoutQuote quote) => quote.Change != Change.Reduce && Game.Money < quote.Cost;
+
+    private async Task Apply()
+    {
+        if (pending is not { } approval) return;
+        pending = null;
+        if (GetQuote(approval.Change, approval.Passing) is not { } current || current.Before != approval.Before
+            || current.Lanes != approval.Lanes || current.Cost != approval.Cost || !current.Affected.SequenceEqual(approval.Affected))
+        {
+            Reject("設備または運行が変わりました。工事内容をもう一度確認してください。");
+            return;
+        }
+
+        try
+        {
+            switch (approval.Change)
+            {
+                case Change.Add: Route.AddLane(Game); break;
+                case Change.Reduce: Route.ReduceOrRemoveLane(Game); break;
+                case Change.Passing: Route.ChangeTaihi(approval.Passing, Game); break;
+            }
+        }
+        catch (MoneyShortException) { Reject("工事費に対して資金が不足しています。"); return; }
+        catch (LineEquipmentRejectedException) { Reject("現在の路線設備では工事できません。"); return; }
+
+        failed = false;
+        feedback = "線路設備を変更しました。";
+        await Applied.InvokeAsync();
+    }
+
+    private void Reject(string message)
+    {
+        failed = true;
+        feedback = message;
+    }
+
+    private static string Label(Change change) => change switch
+    {
+        Change.Add => "増線", Change.Reduce => "減線", Change.Passing => "待避線変更",
+        _ => throw new ArgumentOutOfRangeException(nameof(change))
+    };
+
+    private enum Change { Add, Reduce, Passing }
+    private sealed record Layout(int Lanes, TaihisenEnum Passing, DiagramType Diagram, int Speed,
+        RailTypeEnum Type, RailGaugeEnum Gauge, bool? Electrified);
+    private sealed record LayoutQuote(Change Change, Layout Before, int Lanes, TaihisenEnum Passing, long Cost, ServiceRelease[] Affected);
+}

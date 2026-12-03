@@ -13,16 +13,7 @@
                 <div><dt>変更後</dt><dd>@TrackDescription(quote.After)</dd></div>
                 <div><dt>工事費</dt><dd>@GameText.Yen(quote.Cost)</dd></div>
             </dl>
-            @if (quote.Affected.Length > 0)
-            {
-                <p>以下の編成割り当てと運行本数が解除されます。</p>
-                <ul class="developed-vehicles" aria-label="解除される運行">
-                    @foreach (var assignment in quote.Affected)
-                    {
-                        <li><strong>@assignment.Title</strong><span>@assignment.Composition?.Name・@assignment.Trips 本/日</span></li>
-                    }
-                </ul>
-            }
+            <ServiceReleaseList Assignments="quote.Affected" />
             @if (InsufficientFunds(quote))
             {
                 <p class="work-message" role="alert">工事費に対して資金が不足しています。</p>
@@ -86,16 +77,7 @@
         };
         if (terms is not { } valid) return null;
 
-        var affected = new List<Assignment>();
-        if (Route.useComposition is not null || Route.runningPerDay > 0)
-            affected.Add(new(Route, $"直接・{Route.Name}", Route.useComposition, Route.useCompositionNum, Route.runningPerDay));
-        foreach (var through in Route.belongingKeitoDiagrams)
-        {
-            if (through.useComposition is not null || through.runningPerDay > 0)
-                affected.Add(new(through, $"系統・{through.Name}（{through.start.Name}〜{through.end.Name}）",
-                    through.useComposition, through.useCompositionNum, through.runningPerDay));
-        }
-        return new(change, before, valid.After, valid.Cost, affected.ToArray());
+        return new(change, before, valid.After, valid.Cost, ServiceRelease.For(Route));
     }
 
     private bool InsufficientFunds(TrackQuote quote) => quote.Change != Change.UnElectrify && Game.Money < quote.Cost;
@@ -146,6 +128,5 @@
 
     private enum Change { Electrify, UnElectrify, Widen, Narrow }
     private sealed record Track(RailTypeEnum Type, bool? Electrified, RailGaugeEnum Gauge, int Speed, int Lanes, TaihisenEnum Passing);
-    private sealed record Assignment(object Target, string Title, IComposition? Composition, int Units, int Trips);
-    private sealed record TrackQuote(Change Change, Track Before, Track After, long Cost, Assignment[] Affected);
+    private sealed record TrackQuote(Change Change, Track Before, Track After, long Cost, ServiceRelease[] Affected);
 }

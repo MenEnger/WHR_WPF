@@ -177,6 +177,16 @@ async function main() {
         await standard.getByText("路線設備を変更しました。").waitFor();
         await standard.getByRole("button", { name: "非電化にする" }).waitFor();
         assert.equal(tenThousandYen(await balance.textContent()), fundsBeforeElectrifying - electrifyCost);
+        const layout = detail.getByRole("group", { name: "線数・待避線の変更" });
+        await layout.getByRole("button", { name: "待避線を変更" }).click();
+        await layout.getByLabel("変更後の待避線").selectOption({ label: "100 kmごと" });
+        await layout.getByRole("button", { name: "見積もりを確認" }).click();
+        await layout.getByText("なし → 100 kmごと").waitFor();
+        await layout.getByRole("button", { name: "線路工事を確定" }).click();
+        await layout.getByText("線路設備を変更しました。").waitFor();
+        await layout.getByRole("button", { name: "待避線を変更" }).click();
+        assert.equal(await layout.getByLabel("変更後の待避線").inputValue(), "Every100km");
+        await layout.getByRole("button", { name: "取り消す" }).click();
 
         const dateDisplay = desktop.locator(".stat dd[aria-live]");
         const beforeBatch = await dateDisplay.textContent();
