@@ -17,6 +17,8 @@ namespace whr_wpf.ViewModel
 		private GameInfo gameInfo;
 		private readonly Func<string, bool> confirmCapacityUpgrade;
 		private readonly Action<string> showCapacityUpgradeError;
+		private readonly Func<string, bool> confirmServiceChange;
+		private readonly Action<string> showServiceChangeError;
 
 		public List<IComposition> CompositionList { get; set; }
 
@@ -109,7 +111,8 @@ namespace whr_wpf.ViewModel
 		}
 
 		internal LineDiagramSettingViewModel(GameInfo gameInfo, Line line, LineDiagramSettingWindow window,
-			Func<string, bool> confirmCapacityUpgrade, Action<string> showCapacityUpgradeError)
+			Func<string, bool> confirmCapacityUpgrade, Action<string> showCapacityUpgradeError,
+			Func<string, bool> confirmServiceChange = null, Action<string> showServiceChangeError = null)
 		{
 			this.gameInfo = gameInfo;
 			CompositionList = gameInfo.compositions;
@@ -118,6 +121,8 @@ namespace whr_wpf.ViewModel
 			this.window = window;
 			this.confirmCapacityUpgrade = confirmCapacityUpgrade;
 			this.showCapacityUpgradeError = showCapacityUpgradeError;
+			this.confirmServiceChange = confirmServiceChange;
+			this.showServiceChangeError = showServiceChangeError;
 			RunningPerDay = line.runningPerDay;
 
 			Kettei = new KetteiCommand(this);
@@ -156,22 +161,6 @@ namespace whr_wpf.ViewModel
 		}
 
 		/// <summary>
-		/// 不足した編成の購入コスト計算
-		/// </summary>
-		/// <returns></returns>
-		private long CalcCompositionPurchaseCost() => Composition.Price * CalcMissingCompositions();
-
-		/// <summary>
-		/// 不足した編成を購入
-		/// </summary>
-		private void PurchaseMissingCompositions() => Composition.Purchase(gameInfo, CalcMissingCompositions());
-
-		/// <summary>
-		/// 編成を設定
-		/// </summary>
-		private void CompositionSetting() => line.SettingComposition(Composition, RunningPerDay, JudgementSuitableDiagram(), gameInfo);
-
-		/// <summary>
 		/// 投入編成数を計算
 		/// </summary>
 		/// <returns></returns>
@@ -182,12 +171,6 @@ namespace whr_wpf.ViewModel
 				? 0
 				: Composition is null ? 0 : line.CalcUseCompositionNum(Composition, RunningPerDay, diagramType);
 		}
-
-		/// <summary>
-		/// 不足している編成数を計算
-		/// </summary>
-		/// <returns></returns>
-		private int CalcMissingCompositions() => line.CalcMissingCompositions(Composition, RunningPerDay, JudgementSuitableDiagram());
 
 		/// <summary>
 		/// 所要時間計算
@@ -247,17 +230,15 @@ namespace whr_wpf.ViewModel
 			public override bool CanExecute(object parameter) => vm.CanCompositonSettting();
 			public override void Execute(object parameter)
 			{
-				//編成が足りるか
-				if (vm.CalcMissingCompositions() > 0)
-				{
-					//不足分購入
-					string text = $"不足する編成を購入するには{MoneyDisplayFormatter.Format(vm.CalcCompositionPurchaseCost())}かかります。よろしいですか？";
-					ExecuteDelegete exec = new ExecuteDelegete(vm.PurchaseMissingCompositions);
-					vm.ExecuteWithMoney(text, exec);
-				}
-
-				//ダイヤ設定
-				vm.ExecuteWithMoney(new ExecuteDelegete(vm.CompositionSetting));
+				ServiceSettingConfirmation.Execute(vm.window,
+					() => vm.line.PreviewServiceSetting(vm.Composition, vm.RunningPerDay, vm.gameInfo),
+					quote =>
+					{
+						if (!ReferenceEquals(quote.Composition, vm.Composition) || quote.RunningPerDay != vm.RunningPerDay)
+							throw new InvalidOperationException("入力が変わりました。見積もりをやり直してください。");
+						vm.line.ApplyServiceSetting(quote, vm.gameInfo);
+					},
+					vm.confirmServiceChange, vm.showServiceChangeError);
 			}
 		}
 

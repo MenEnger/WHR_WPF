@@ -997,6 +997,50 @@ namespace whr_wpf.Model
 		/// <param name="gameInfo">ゲーム情報</param>
 		public void SettingComposition(IComposition newComposition, int runningPerDay, DiagramType newDiagramType, GameInfo gameInfo)
 		{
+			var (required, stock) = CalculateServiceSetting(newComposition, runningPerDay, newDiagramType, gameInfo);
+			if (stock.Missing > 0)
+			{
+				throw new ServiceSettingRejectedException(new(ServiceSettingTarget.Direct,
+					ServiceSettingRejectionReason.StockUnavailable, Name, runningPerDay)
+				{
+					RequiredUnits = required,
+					AvailableUnits = stock.Available,
+					CalculatedMissingUnits = stock.Missing,
+				});
+			}
+			ValidateServiceStockReturn(newComposition);
+			ApplyServiceSetting(newComposition, runningPerDay, newDiagramType, required);
+		}
+
+		public ServiceSettingQuote PreviewServiceSetting(IComposition composition, int runningPerDay, GameInfo gameInfo)
+		{
+			ArgumentNullException.ThrowIfNull(gameInfo);
+			return CreateServiceSettingQuote(composition, runningPerDay, gameInfo, out _);
+		}
+
+		public void ApplyServiceSetting(ServiceSettingQuote quote, GameInfo gameInfo)
+		{
+			ArgumentNullException.ThrowIfNull(quote);
+			quote.ValidateTarget(this, gameInfo);
+			var current = CreateServiceSettingQuote(quote.Composition, quote.RunningPerDay, gameInfo, out var diagram);
+			quote.ValidateTerms(current);
+			if (current.MissingUnits > 0)
+				current.Composition.Purchase(gameInfo, current.MissingUnits);
+			ApplyServiceSetting(current.Composition, current.RunningPerDay, diagram, current.RequiredUnits);
+		}
+
+		private ServiceSettingQuote CreateServiceSettingQuote(IComposition composition, int runningPerDay,
+			GameInfo gameInfo, out DiagramType suitableDiagram)
+		{
+			suitableDiagram = JudgeSuitableDiagram(runningPerDay, gameInfo.genkaikyoyo);
+			var (required, stock) = CalculateServiceSetting(composition, runningPerDay, suitableDiagram, gameInfo, requireSuitableDiagram: true);
+			ValidateServiceStockReturn(composition);
+			return new(this, gameInfo, composition, runningPerDay, required, stock.Missing, suitableDiagram);
+		}
+
+		private (int Required, ServiceStockAvailability Stock) CalculateServiceSetting(IComposition newComposition,
+			int runningPerDay, DiagramType newDiagramType, GameInfo gameInfo, bool requireSuitableDiagram = false)
+		{
 			if (runningPerDay < 0) { throw new ArgumentOutOfRangeException(nameof(runningPerDay), "運行本数は0以上で指定してください"); }
 			if (gameInfo is null)
 			{
@@ -1014,23 +1058,23 @@ namespace whr_wpf.Model
 				throw new ServiceSettingRejectedException(new(ServiceSettingTarget.Direct,
 					ServiceSettingRejectionReason.Unavailable, Name, runningPerDay));
 			}
+			if (requireSuitableDiagram && newDiagramType == DiagramType.None)
+				throw new ServiceSettingRejectedException(new(ServiceSettingTarget.Direct,
+					ServiceSettingRejectionReason.FrequencyExceeded, Name, runningPerDay));
 			ValidateCompositionAcceptable(newComposition, gameInfo);
 
 			int required = CalcUseCompositionNum(newComposition, runningPerDay, newDiagramType);
-			var stock = ServiceStockAvailability.For(required, newComposition, useComposition, useCompositionNum);
-			if (stock.Missing > 0)
-			{
-				throw new ServiceSettingRejectedException(new(ServiceSettingTarget.Direct,
-					ServiceSettingRejectionReason.StockUnavailable, Name, runningPerDay)
-				{
-					RequiredUnits = required,
-					AvailableUnits = stock.Available,
-					CalculatedMissingUnits = stock.Missing,
-				});
-			}
+			return (required, ServiceStockAvailability.For(required, newComposition, useComposition, useCompositionNum));
+		}
 
+		private void ValidateServiceStockReturn(IComposition newComposition)
+		{
 			if (useComposition != null && !ReferenceEquals(useComposition, newComposition))
 				ServiceStockAvailability.AfterReturn(useComposition, useCompositionNum);
+		}
+
+		private void ApplyServiceSetting(IComposition newComposition, int runningPerDay, DiagramType newDiagramType, int required)
+		{
 			int newUseCompositionNum = newDiagramType == DiagramType.None ? 0 : required;
 			//既存の編成を解放→新を確保して設定
 			ReleaseComposition();
@@ -1217,8 +1261,12 @@ namespace whr_wpf.Model
 		/// <param name="genkaiKyoyo">追加する許容路線本数</param>
 		/// <returns></returns>
 		public int CalcExcessCapacityWithoutSpecifiedKeito(KeitoDiagram keito, bool isIncludeKamotsu, int genkaiKyoyo)
+			=> CalcExcessCapacityWithoutSpecifiedKeito(keito, isIncludeKamotsu, genkaiKyoyo, diagram);
+
+		internal int CalcExcessCapacityWithoutSpecifiedKeito(KeitoDiagram keito, bool isIncludeKamotsu, int genkaiKyoyo,
+			DiagramType candidateDiagram)
 		{
-			int genkai = CalcGenkaiHonsuu(diagram, genkaiKyoyo);
+			int genkai = CalcGenkaiHonsuu(candidateDiagram, genkaiKyoyo);
 
 			int total = runningPerDay + (TripsOfBelongingDiagrams - keito.runningPerDay) + (isIncludeKamotsu ? kamotsuNumLastWeek : 0);
 

@@ -30,5 +30,12 @@ namespace whr_wpf.Model.Tests
             Assert.ThrowsException<OverflowException>(() => MoneyDisplayFormatter.Format(288230376151711744L));
         }
 
+        [DataTestMethod]
+        [DataRow(99_999_999_999L, "9999兆9999億9990万円")]
+        [DataRow(100_000_000_000L, "10,000,000,000,000,000円")]
+        [DataRow(long.MaxValue, "922,337,203,685,477,580,700,000円")]
+        public void PurchaseCostShowsEveryDigit(long amount, string expected)
+            => Assert.AreEqual(expected, MoneyDisplayFormatter.FormatPurchaseCost(amount));
+
     }
 }

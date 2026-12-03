@@ -110,13 +110,13 @@ namespace whr_wpf.ViewModel.Vehicle
 				if (Composition is null) { return ""; }
 
 				StringBuilder builder = new StringBuilder();
-				builder.Append($"合計購入価格　{MoneyDisplayFormatter.Format(CalcBuyPrice())}\n");
+				builder.Append($"合計購入価格　{MoneyDisplayFormatter.FormatPurchaseCost(CalcBuyPrice())}\n");
 				builder.Append($"合計売却価格　{MoneyDisplayFormatter.Format(CalcSalePrice())}\n");
 				return builder.ToString();
 			}
 		}
 
-		private int CalcBuyPrice() => Composition.Price * Quantity;
+		private long CalcBuyPrice() => (long)Composition.Price * Quantity;
 		private long CalcSalePrice() => Composition.CalcSalePrice(Quantity);
 
 		public ICommand QuantUp { get; set; }
@@ -163,7 +163,7 @@ namespace whr_wpf.ViewModel.Vehicle
 
 			public override void Execute(object parameter)
 			{
-				string text = $"編成を開発するには{MoneyDisplayFormatter.Format(vm.CalcBuyPrice())}拾万円かかります。よろしいですか？";
+				string text = $"編成を購入するには{MoneyDisplayFormatter.FormatPurchaseCost(vm.CalcBuyPrice())}かかります。よろしいですか？";
 				ExecuteDelegete exec = new ExecuteDelegete(Buy);
 				vm.ExecuteWithMoney(text, exec);
 			}

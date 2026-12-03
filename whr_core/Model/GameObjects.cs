@@ -351,7 +351,7 @@ namespace whr_wpf.Model
 		{
 			if (quantity < 0) { throw new ArgumentOutOfRangeException(nameof(quantity), "数量は0以上で指定してください"); }
 			if (quantity == 0) { return; }
-			gameInfo.SpendMoney(Price * quantity);
+			gameInfo.SpendMoney((long)Price * quantity);
 			HeldUnits += quantity;
 		}
 
@@ -416,7 +416,7 @@ namespace whr_wpf.Model
 		{
 			if (quantity < 0) { throw new ArgumentOutOfRangeException(nameof(quantity), "数量は0以上で指定してください"); }
 			if (quantity == 0) { return; }
-			gameInfo.SpendMoney(Price * quantity);
+			gameInfo.SpendMoney((long)Price * quantity);
 			HeldUnits += quantity;
 		}
 
