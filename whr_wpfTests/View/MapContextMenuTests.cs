@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using whr_wpf.Model;
@@ -25,8 +26,10 @@ namespace whr_wpf.View.Tests
             var page = new GamePage(game);
             page.DrawMap();
             var map = ArrangeMap(page);
-            var lineInfo = Item(map, "この路線の情報");
-            var townInfo = Item(map, "この駅の都市情報");
+            var root = (Grid)page.FindName("RootGrid");
+            var menu = root.ContextMenu;
+            var lineInfo = Item(menu, "この路線の情報");
+            var townInfo = Item(menu, "この駅の都市情報");
             var viewModel = page.DataContext;
             Assert.AreSame(viewModel.GetType().GetProperty("LineInfo")!.GetValue(viewModel), lineInfo.Command);
             Assert.AreSame(viewModel.GetType().GetProperty("Town")!.GetValue(viewModel), townInfo.Command);
@@ -46,7 +49,7 @@ namespace whr_wpf.View.Tests
             Assert.IsNull(lineInfo.CommandParameter);
             Assert.AreEqual(Visibility.Collapsed, lineInfo.Visibility);
 
-            var showNames = Item(map, "駅名表示");
+            var showNames = Item(menu, "駅名表示");
             Assert.IsTrue(showNames.IsChecked);
             showNames.SetCurrentValue(MenuItem.IsCheckedProperty, false);
             page.Dispatcher.Invoke(() => { }, DispatcherPriority.DataBind);
@@ -57,10 +60,13 @@ namespace whr_wpf.View.Tests
             Assert.IsNotNull(marker);
             OpenFrom(marker);
             Assert.AreSame(start, townInfo.CommandParameter);
-            OpenFrom(marker, keyboard: true);
+            var toolbarButton = (Button)page.FindName("NextWeekButton");
+            Assert.IsTrue(OpenFrom(toolbarButton).Handled, "地図外の右クリックでは地図メニューを開かない。");
+            Assert.IsFalse(OpenFrom(toolbarButton, keyboard: true).Handled, "WPFに共通メニューを開かせる。");
             Assert.AreEqual(Visibility.Collapsed, townInfo.Visibility);
             Assert.IsNull(townInfo.CommandParameter);
             OpenFrom(lineShape);
+            Assert.AreSame(route, lineInfo.CommandParameter);
             OpenFrom(map);
             Assert.IsNull(lineInfo.CommandParameter);
             Assert.AreEqual(Visibility.Collapsed, lineInfo.Visibility);
@@ -72,27 +78,60 @@ namespace whr_wpf.View.Tests
         public void CommonCommandsShareToolbarInstancesAndHandleEmptyLists()
         {
             var page = new GamePage(new GameInfo());
-            var map = ArrangeMap(page);
+            ArrangeMap(page);
+            var menu = ((Grid)page.FindName("RootGrid")).ContextMenu;
             var toolbar = (ToolBar)page.FindName("menu");
             foreach (string header in new[] { "路線コマンド", "系統ダイヤ", "週送り" })
             {
                 var tool = toolbar.Items.OfType<Button>().Single(button => Equals(button.Content, header));
                 Assert.IsNotNull(tool.Command);
-                Assert.AreSame(tool.Command, Item(map, header).Command);
+                Assert.AreSame(tool.Command, Item(menu, header).Command);
             }
 
             foreach (string header in new[] { "路線コマンド", "系統ダイヤ" })
             {
-                var command = Item(map, header).Command;
+                var command = Item(menu, header).Command;
                 Assert.IsFalse(command.CanExecute(null));
                 command.Execute(null);
+            }
+        }
+
+        [STATestMethod]
+        public void ContextMenuKeyFromToolbarOpensTheCommonMenu()
+        {
+            var page = (GamePage)Activator.CreateInstance(typeof(GamePage),
+                BindingFlags.Instance | BindingFlags.NonPublic, null,
+                [new ScenarioPresentation(new GameInfo()), true, false, null, null], null)!;
+            var window = new Window { Content = page, Width = 1000, Height = 760, ShowInTaskbar = false, ShowActivated = false };
+            var root = (Grid)page.FindName("RootGrid");
+            var menu = root.ContextMenu;
+            try
+            {
+                window.Show();
+                var button = (Button)page.FindName("NextWeekButton");
+                // 実デスクトップへキーを送らず、WPFの入力処理群を通してメニューキーを渡す。
+                var keyUp = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(button),
+                    Environment.TickCount, Key.Apps) { RoutedEvent = Keyboard.KeyUpEvent, Source = button };
+                InputManager.Current.ProcessInput(keyUp);
+                Assert.IsTrue(menu.IsOpen);
+                Assert.AreSame(root, menu.PlacementTarget);
+                Assert.AreEqual(PlacementMode.Center, menu.Placement);
+                Assert.AreEqual(Visibility.Visible, Item(menu, "次週").Visibility);
+                Assert.AreEqual(Visibility.Collapsed, Item(menu, "この路線の情報").Visibility);
+                Assert.AreEqual(Visibility.Collapsed, Item(menu, "この駅の都市情報").Visibility);
+            }
+            finally
+            {
+                menu.IsOpen = false;
+                window.Close();
             }
         }
 
         private static Grid ArrangeMap(GamePage page)
         {
             var map = (Grid)page.FindName("DispGrid");
-            map.ContextMenu.PlacementTarget = map;
+            var root = (Grid)page.FindName("RootGrid");
+            root.ContextMenu.PlacementTarget = root;
             var size = new Size(980, 730);
             page.Measure(size);
             page.Arrange(new Rect(size));
@@ -101,10 +140,10 @@ namespace whr_wpf.View.Tests
             return map;
         }
 
-        private static MenuItem Item(Grid map, string header) =>
-            map.ContextMenu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, header));
+        private static MenuItem Item(ContextMenu menu, string header) =>
+            menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, header));
 
-        private static void OpenFrom(UIElement source, bool keyboard = false)
+        private static ContextMenuEventArgs OpenFrom(UIElement source, bool keyboard = false)
         {
             // WPFのルーティング経路を、ポップアップを開かずに検査する。
             double position = keyboard ? -1 : 0;
@@ -112,6 +151,7 @@ namespace whr_wpf.View.Tests
                 BindingFlags.Instance | BindingFlags.NonPublic, null, [source, true, position, position], null)!;
             args.RoutedEvent = ContextMenuService.ContextMenuOpeningEvent;
             source.RaiseEvent(args);
+            return args;
         }
 
         private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
