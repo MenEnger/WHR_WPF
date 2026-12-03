@@ -259,19 +259,8 @@ namespace whr_wpf.Model
 		/// 乗車率
 		/// </summary>
 		/// <returns></returns>
-		public int Josharitsu
-		{
-			get
-			{
-				if (!IsExist) { return 0; }
-
-				//乗車数÷(ダイヤの乗車可能数+路線の乗車可能数)
-				int diagramCapacity = belongingKeitoDiagrams.Select(keito => keito.PassengerCapacityPerDay).Sum();
-				int baseNum = diagramCapacity + PassengerCapacityPerDay;
-
-				return CalcJosharitsuByCapacity(baseNum);
-			}
-		}
+		public int Josharitsu => IsExist
+			? ToOccupancyPercentage(CalcJosharitsuByCapacity(CalcServiceCapacity(useComposition, runningPerDay))) : 0;
 
 		/// <summary>
 		/// 日間最大乗車数
@@ -1180,24 +1169,22 @@ namespace whr_wpf.Model
 		public int PredicateJosharitsu(IComposition composition, int runningPerDay)
 		{
 			if (!IsExist) { return 0; }
-
-			int keitoDiagramCapacity = belongingKeitoDiagrams.Select(keito => keito.PassengerCapacityPerDay).Sum();
-			int baseNum = keitoDiagramCapacity + LogicUtil.CalcMaximumCapacity(composition, runningPerDay);
-			return CalcJosharitsuByCapacity(baseNum);
+			return ToOccupancyPercentage(CalcJosharitsuByCapacity(CalcServiceCapacity(composition, runningPerDay)));
 		}
+
+		private long CalcServiceCapacity(IComposition composition, int frequency) => checked(
+			LogicUtil.CalcMaximumCapacityLong(composition, frequency) + belongingKeitoDiagrams.Sum(keito =>
+				LogicUtil.CalcMaximumCapacityLong(keito.useComposition, keito.runningPerDay)));
+
+		private static int ToOccupancyPercentage(long occupancy) => (int)Math.Clamp(occupancy, int.MinValue, int.MaxValue);
 
 		/// <summary>
 		/// 系統ダイアグラムと路線ダイアのキャパシティから乗車率を計算
 		/// </summary>
 		/// <param name="capacity">乗車可能数</param>
 		/// <returns></returns>
-		private int CalcJosharitsuByCapacity(int capacity)
-		{
-			if (capacity == 0) { return 0; }
-
-			if (passengersLastWeek <= 1000000) { return passengersLastWeek * 100 * 50 / 7 / capacity; }
-			else { return passengersLastWeek * 71 * 10 / capacity; }
-		}
+		private long CalcJosharitsuByCapacity(long capacity)
+			=> capacity == 0 ? 0 : LogicUtil.CalcOccupancyNumerator(passengersLastWeek) / capacity;
 
 		/// <summary>
 		/// 適したダイアグラムを判定
@@ -1385,17 +1372,18 @@ namespace whr_wpf.Model
 		{
 			if (passengersLastWeek == 0) { return; }
 
+			long occupancy = IsExist ? CalcJosharitsuByCapacity(CalcServiceCapacity(useComposition, runningPerDay)) : 0;
 			retentionRate++;
-			if (Josharitsu <= 80) { retentionRate++; }
+			if (occupancy <= 80) { retentionRate++; }
 			//乗車率が高いほど定着率を下げる
-			if (Josharitsu > 120) { retentionRate--; }
-			if (Josharitsu > 140) { retentionRate--; }
-			if (Josharitsu > 160) { retentionRate--; }
-			if (Josharitsu > 180) { retentionRate--; }
-			if (Josharitsu >= 200)
+			if (occupancy > 120) { retentionRate--; }
+			if (occupancy > 140) { retentionRate--; }
+			if (occupancy > 160) { retentionRate--; }
+			if (occupancy > 180) { retentionRate--; }
+			if (occupancy >= 200)
 			{
 				//乗車率200%超えなら200%に乗客を修正
-				passengersLastWeek = passengersLastWeek * 200 / Josharitsu;
+				passengersLastWeek = (int)((long)passengersLastWeek * 200 / occupancy);
 				retentionRate--;
 			}
 			retentionRate = Math.Min(30000, retentionRate);
@@ -1419,12 +1407,10 @@ namespace whr_wpf.Model
 				return;
 			}
 
-			if (Josharitsu > 200)
+			long capacity = CalcServiceCapacity(useComposition, runningPerDay);
+			if (CalcJosharitsuByCapacity(capacity) > 200)
 			{
-				int keitoCapacity = belongingKeitoDiagrams.Select(keito => keito.PassengerCapacityPerDay).Sum();
-				int baseNum = keitoCapacity + PassengerCapacityPerDay;
-
-				passengersLastWeek = baseNum * 2;
+				passengersLastWeek = (int)Math.Min(int.MaxValue, capacity * 2);
 			}
 
 			incomeLastWeek = passengersLastWeek / 20 * CalcFare(gameInfo) / 100;
