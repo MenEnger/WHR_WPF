@@ -43,13 +43,15 @@ namespace whr_wpf.Util
 
 			int sectionCapacity = composition.PassengerCapacity * honsuu;
 
-			//標準軌は多めに乗れる設定
-			if (composition.Type == RailTypeEnum.Iron && composition.Gauge == CarGaugeEnum.Regular)
-			{
-				return sectionCapacity * 4;
-			}
-			return sectionCapacity * 3;
+			return sectionCapacity * GetCapacityFactor(composition);
 		}
+
+		// 標準軌の鉄道は多めに乗れる。
+		internal static int GetCapacityFactor(IComposition composition)
+			=> composition.Type == RailTypeEnum.Iron && composition.Gauge == CarGaugeEnum.Regular ? 4 : 3;
+
+		internal static long CalcOccupancyNumerator(int weeklyPassengers)
+			=> weeklyPassengers <= 1_000_000 ? (long)weeklyPassengers * 5000 / 7 : (long)weeklyPassengers * 710;
 
 		/// <summary>
 		/// 路線建造コスト計算ロジック
