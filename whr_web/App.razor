@@ -13,6 +13,8 @@
     @if (game is not null)
     {
         <div class="game-actions">
+            <button type="button" class="quiet-button" aria-controls="technology-investment" aria-expanded="@(showTechnology ? "true" : "false")"
+                    @onclick="() => showTechnology = !showTechnology">技術投資</button>
             <button type="button" class="quiet-button" disabled="@ControlsLocked" @onclick="DownloadSave">セーブ</button>
             <button type="button" class="quiet-button" disabled="@(activeAdvance is not null || showWeeks || saving)" @onclick="BeginExit">タイトルへ</button>
         </div>
@@ -140,6 +142,7 @@
                 }
             </ul>
         }
+        <TechnologyInvestment Game="game" Visible="showTechnology" Locked="ControlsLocked" />
         <div class="workspace">
             <section class="map-panel panel" aria-labelledby="map-heading">
                 <header class="panel-head"><div><h2 id="map-heading">鉄道路線図</h2><p>駅または路線を選んで詳細を表示</p></div>
@@ -177,7 +180,7 @@
     private Line? selectedLine;
     private List<string> events = [];
     private GameOverFailure? gameOver;
-    private bool hasAdvanced, freeMode, confirmExit, moveFocus, showRoutes, showWeeks;
+    private bool hasAdvanced, freeMode, confirmExit, moveFocus, showRoutes, showWeeks, showTechnology;
     private MultiWeekAdvance? activeAdvance;
     private string? batchSummary;
     private ElementReference title;
@@ -442,6 +445,7 @@
         hasAdvanced = freeMode = confirmExit = false;
         mapNumber = 1;
         showStationNames = true;
+        showTechnology = false;
         visibleLines = [];
         visibleStations = [];
         moveFocus = true;

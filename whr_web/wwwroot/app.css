@@ -86,6 +86,16 @@ a { color: var(--accent); }
 .stat dt { font-size: .78rem; color: var(--muted); margin-bottom: 4px; }
 .stat dd { font-size: clamp(.9rem, 2vw, 1.22rem); font-weight: 740; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .stat:nth-child(2) dd { color: var(--accent); }
+.technology-panel { padding: 14px clamp(10px, 3vw, 20px); margin: 0 0 16px; }
+.technology-panel table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: .86rem; }
+.technology-panel th, .technology-panel td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+.technology-panel thead th { color: var(--muted); font-weight: 500; }
+.technology-panel tbody th { font-weight: 650; }
+.technology-panel td:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.technology-panel select { min-height: 40px; max-width: 100%; padding: 5px 7px; color: inherit; background: #101e29; border: 1px solid var(--border); border-radius: 6px; }
+.technology-panel .notice { margin: 10px 0 0; }
+.inactive-investment, .pending-investment { color: var(--muted); }
+.pending-investment { display: block; font-size: .72rem; }
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(235px, 290px); gap: 16px; align-items: start; }
 .map-panel { overflow: hidden; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 15px 18px; }
