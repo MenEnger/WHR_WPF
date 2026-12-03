@@ -445,9 +445,11 @@ namespace whr_wpf.Model
 		/// <param name="gameInfo">ゲーム情報</param>
 		/// <returns>スピードアップ費用</returns>
 		public long CalcSpeedUpCost(GameInfo gameInfo)
-		{
-			return LogicUtil.CalcLineConstructionCost(GetSpeedUppedBestSpeed() / 5 - 40, LaneNum, Distance, Type, gauge, IsElectrified, taihisen, propertyType, gameInfo);
-		}
+			=> CalcSpeedUpCost(gameInfo, GetSpeedUppedBestSpeed());
+
+		private long CalcSpeedUpCost(GameInfo gameInfo, int targetSpeed)
+			=> LogicUtil.CalcLineConstructionCost(targetSpeed / 5 - 40, LaneNum, Distance, Type, gauge,
+				IsElectrified, taihisen, propertyType, gameInfo);
 
 		/// <summary>
 		/// 路線スピードアップ
@@ -468,10 +470,24 @@ namespace whr_wpf.Model
 
 			//お金チェックと消費
 			long cost = CalcSpeedUpCost(gameInfo);
-			SpendMoney(gameInfo, cost);
+			gameInfo.SpendMoney(cost);
+			ApplyPaidSpeedUpgrade(GetSpeedUppedBestSpeed(), cost);
+		}
 
-			this.bestSpeedUpKaisu++;
-			this.bestSpeed = GetSpeedUppedBestSpeed();
+		internal LineSpeedUpgrade PreviewKeitoSpeedUpgrade(GameInfo gameInfo)
+		{
+			if (!CanSpeedUp() || bestSpeedUpKaisu >= 5) return null;
+			int limit = Type != RailTypeEnum.Iron ? MaxSpeedLinear
+				: gauge == RailGaugeEnum.Narrow ? MaxSpeedNarrowGauge : MaxSpeedRegularGauge;
+			int target = Math.Min(limit, GetSpeedUppedBestSpeed());
+			return new LineSpeedUpgrade(this, bestSpeed, target, bestSpeedUpKaisu, CalcSpeedUpCost(gameInfo, target));
+		}
+
+		internal void ApplyPaidSpeedUpgrade(int targetSpeed, long cost)
+		{
+			totalBalance -= cost;
+			bestSpeedUpKaisu++;
+			bestSpeed = targetSpeed;
 		}
 
 		/// <summary>

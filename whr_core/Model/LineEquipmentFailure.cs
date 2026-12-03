@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Immutable;
 
 namespace whr_wpf.Model
 {
@@ -13,6 +14,7 @@ namespace whr_wpf.Model
 		ReduceUnavailable,
 		TaihiUnavailable,
         CapacityUpgradeUnavailable,
+        KeitoSpeedUpgradeUnavailable,
 	}
 
     public enum LineCapacityUpgradeKind { PassingLoops, AdditionalTracks }
@@ -23,6 +25,8 @@ namespace whr_wpf.Model
 
     /// <summary>系統の設備上限と、今回工事する一区間。</summary>
     public sealed record KeitoCapacityUpgrade(Line Line, LineCapacityUpgrade Work, int Before, int After);
+    public sealed record LineSpeedUpgrade(Line Line, int Before, int After, int PreviousImprovementCount, long Cost);
+    public sealed record KeitoSpeedUpgrade(ImmutableArray<LineSpeedUpgrade> Sections, long Cost);
 
 	/// <summary>設備操作の拒否理由と判定時点の路線状態。</summary>
 	public sealed record LineEquipmentFailure(LineEquipmentRejectionReason Reason, string LineName, bool IsExist)

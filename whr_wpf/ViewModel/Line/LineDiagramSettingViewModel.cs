@@ -221,8 +221,13 @@ namespace whr_wpf.ViewModel
 				? "待避線を5km間隔に変更" : $"線路を{quote.TrackCount}線に増設";
 			string text = $"{work}します。\n直接運行上限 {quote.Before} → {quote.After}本/日\n"
 				+ $"費用 {MoneyDisplayFormatter.Format(quote.Cost)}\n実行しますか？";
-			if (!ConfirmEquipmentChange(text, () => line.IncreaseCapacity(gameInfo, quote), confirmCapacityUpgrade, showCapacityUpgradeError)) return;
-			InvokeAllNotify();
+			if (!ConfirmEquipmentChange("輸送力の増強", text, () => line.IncreaseCapacity(gameInfo, quote),
+				confirmCapacityUpgrade, showCapacityUpgradeError)) return;
+			OnPropertyChanged(nameof(DirectServiceLimit));
+			OnPropertyChanged(nameof(DiagramType));
+			OnPropertyChanged(nameof(RequiredMinutes));
+			OnPropertyChanged(nameof(UseCompositionNum));
+			OnPropertyChanged(nameof(Josharitsu));
 			CommandManager.InvalidateRequerySuggested();
 		}
 

@@ -11,7 +11,9 @@ namespace whr_wpf.View.Tests
     public class LineCapacityUpgradeConnectionTests
     {
         [STATestMethod]
-        public void CapacityButtonKeepsTheDraftOpenOnCancellationShortageAndSuccess()
+        [DataRow("7")]
+        [DataRow("")]
+        public void CapacityButtonKeepsTheDraftOpenOnCancellationShortageAndSuccess(string draftTrips)
         {
             var game = Game();
             var route = Model.Tests.CurrentBehaviorFixture.Line(game);
@@ -36,12 +38,14 @@ namespace whr_wpf.View.Tests
                 var selection = (ComboBox)window.FindName("CompositionList");
                 selection.SetCurrentValue(ComboBox.SelectedItemProperty, draftTrain);
                 selection.GetBindingExpression(ComboBox.SelectedItemProperty)!.UpdateSource();
+                input.SetCurrentValue(TextBox.TextProperty, draftTrips);
                 var button = (Button)window.FindName("CapacityUpBtn");
                 var limit = (Label)window.FindName("DirectServiceLimitLabel");
                 string initialLimit = (string)limit.Content;
                 long money = game.Money;
                 Assert.IsTrue(button.Command.CanExecute(null));
                 Assert.AreSame(draftTrain, selection.SelectedItem);
+                Assert.AreEqual(draftTrips, input.Text);
 
                 button.Command.Execute(null);
                 Assert.AreEqual((2, money, 0), (route.LaneNum, game.Money, closed));
@@ -60,7 +64,7 @@ namespace whr_wpf.View.Tests
                 Assert.AreEqual((4, money - quote.Cost, 0), (route.LaneNum, game.Money, closed));
                 Assert.AreEqual($"直接運行上限　{quote.After}本/日", limit.Content);
                 Assert.AreNotEqual(initialLimit, limit.Content);
-                Assert.AreEqual("7", input.Text);
+                Assert.AreEqual(draftTrips, input.Text);
                 Assert.AreEqual(5, route.runningPerDay);
                 Assert.AreSame(draftTrain, selection.SelectedItem);
                 Assert.AreSame(train, route.useComposition);
