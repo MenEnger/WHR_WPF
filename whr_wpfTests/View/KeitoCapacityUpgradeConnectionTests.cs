@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using whr_wpf.Model;
@@ -10,6 +11,33 @@ namespace whr_wpf.View.Tests
     [TestClass]
     public class KeitoCapacityUpgradeConnectionTests
     {
+        [STATestMethod]
+        public void CapacityButtonCanBeScrolledIntoAHeightConstrainedSettingsView()
+        {
+            var game = Game();
+            var line = Model.Tests.CurrentBehaviorFixture.Line(game);
+            var window = new KeitoDiagramSettingWindow(Through(game, line), game);
+            try
+            {
+                var scroll = (ScrollViewer)window.Content;
+                var button = (Button)window.FindName("CapacityUpBtn");
+                var size = new Size(200, 200);
+                scroll.Measure(size);
+                scroll.Arrange(new Rect(size));
+                scroll.UpdateLayout();
+
+                var viewport = (ScrollContentPresenter)scroll.Template.FindName("PART_ScrollContentPresenter", scroll);
+                Assert.AreEqual(Visibility.Visible, scroll.ComputedVerticalScrollBarVisibility);
+                Assert.IsTrue(button.ActualHeight > 0);
+                Assert.IsTrue(button.TranslatePoint(new Point(), viewport).Y >= viewport.ActualHeight);
+                scroll.ScrollToBottom();
+                scroll.UpdateLayout();
+                double top = button.TranslatePoint(new Point(), viewport).Y;
+                Assert.IsTrue(top >= 0 && top + button.ActualHeight <= viewport.ActualHeight + 0.1);
+            }
+            finally { window.Close(); }
+        }
+
         [STATestMethod]
         public void CapacityUpgradeRefreshesDraftEligibilityAndKeepsExistingAssignment()
         {
