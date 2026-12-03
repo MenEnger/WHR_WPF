@@ -1,5 +1,5 @@
 <section class="panel vehicle-panel" id="composition-management" aria-labelledby="composition-heading">
-    <h2 id="composition-heading">編成管理</h2>
+    <h2 id="composition-heading" tabindex="-1" @ref="heading">編成管理</h2>
     @if (message is not null)
     {
         <p class="notice @(hasError ? "error" : "")" role="@(hasError ? "alert" : "status")">@message</p>
@@ -54,25 +54,36 @@
             @foreach (var composition in Game.compositions)
             {
                 <li @key="composition">
-                    <strong>@composition.Name</strong>
-                    <span>@composition.CarCount 両・@composition.BestSpeed km/h・@GameText.PowerName(composition.Power)</span>
-                    <span>余剰 @composition.HeldUnits 編成</span>
-                    <span>@GameText.Yen(GameText.CompositionPrice(composition))</span>
+                    <button type="button" class="composition-entry" aria-pressed="@(ReferenceEquals(selected, composition) ? "true" : "false")"
+                            @onclick="() => SelectComposition(composition)">
+                        <strong>@composition.Name</strong>
+                        <span>@composition.CarCount 両・@composition.BestSpeed km/h・@GameText.PowerName(composition.Power)</span>
+                        <span>@(composition.Gauge is { } gauge ? GameText.VehicleGauge(gauge) : "軌間指定なし")・@GameText.VehicleTilt(composition.Tilt)</span>
+                        <span>余剰 @composition.HeldUnits 編成</span>
+                        <span>@GameText.Yen(GameText.CompositionPrice(composition))</span>
+                    </button>
                 </li>
             }
         </ul>
+    }
+    @if (selected is { } target)
+    {
+        <CompositionTrading @key="target" Game="Game" Target="target" Locked="Locked" Applied="OnTrade" />
     }
 </section>
 
 @code {
     [Parameter, EditorRequired] public GameInfo Game { get; set; } = default!;
     [Parameter] public bool Locked { get; set; }
+    [Parameter] public EventCallback Applied { get; set; }
 
     private sealed record Draft(string Name, IReadOnlyList<KeyValuePair<Car, int>> Cars, int Speed, long Price);
     private readonly Dictionary<Car, string> counts = new(ReferenceEqualityComparer.Instance);
     private string name = "";
     private string? message;
-    private bool hasError;
+    private bool hasError, moveFocus;
+    private IComposition? selected;
+    private ElementReference heading;
 
     private string Quantity(Car car) => counts.GetValueOrDefault(car) ?? "0";
 
@@ -111,7 +122,7 @@
             hasError = true;
             return;
         }
-        try { Game.CreateComposition(draft.Name, draft.Cars); }
+        try { selected = Game.CreateComposition(draft.Name, draft.Cars); }
         catch (CompositionCreationRejectedException error)
         {
             message = GameText.CompositionError(error.Check);
@@ -122,5 +133,30 @@
         hasError = false;
         name = "";
         counts.Clear();
+    }
+
+    private void SelectComposition(IComposition composition)
+    {
+        selected = composition;
+        message = null;
+    }
+
+    private Task OnTrade(bool deleted)
+    {
+        if (deleted)
+        {
+            message = $"{selected?.Name}を削除しました。";
+            hasError = false;
+            selected = null;
+            moveFocus = true;
+        }
+        return Applied.InvokeAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!moveFocus) return;
+        moveFocus = false;
+        await heading.FocusAsync();
     }
 }

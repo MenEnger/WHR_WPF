@@ -167,6 +167,14 @@ internal static class GameText
         _ => "選んだ車両の仕様で編成を作成できません。"
     };
 
+    public static string DeletionError(CompositionDeletionStatus status) => status switch
+    {
+        CompositionDeletionStatus.InUse => "運行に使われている編成は削除できません。",
+        CompositionDeletionStatus.QuoteChanged => "売却する余剰編成や価格が変わりました。もう一度確認してください。",
+        CompositionDeletionStatus.InvalidSale => "余剰編成の売却数量または金額が有効範囲を超えています。",
+        _ => "削除する編成の登録を確認できません。"
+    };
+
     private static string TechnologyName(SpecialTechnology technology) => technology switch
     {
         SpecialTechnology.BlockingSignal => "閉塞信号",
