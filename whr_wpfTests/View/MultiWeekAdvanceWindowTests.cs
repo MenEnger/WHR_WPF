@@ -10,6 +10,30 @@ namespace whr_wpf.View.Tests
     public class MultiWeekAdvanceWindowTests
     {
         [STATestMethod]
+        public void FinishingTwoWeeksAdvancesTheDateAndShowsTheCompletionResult()
+        {
+            var game = Game();
+            var window = new MultiWeekAdvanceWindow(game);
+            ((TextBox)window.FindName("WeekLimitBox")).Text = "2";
+            Click((Button)window.FindName("StartButton"));
+            window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+
+            Assert.AreEqual(WeekAdvanceStopReason.WeekLimit, window.Advance.StopReason);
+            Assert.AreEqual(2, window.Advance.CompletedWeeks);
+            Assert.AreEqual((1880, 1, 3), (game.Year, game.Month, game.Week));
+            var status = (TextBlock)window.FindName("StatusText");
+            StringAssert.Contains(status.Text, "2週完了");
+            StringAssert.Contains(status.Text, "指定週数に達しました");
+            var close = (Button)window.FindName("CancelButton");
+            Assert.IsTrue(close.IsEnabled);
+            Assert.AreEqual("閉じる", close.Content);
+            var closed = false;
+            window.Closed += (_, _) => closed = true;
+            Click(close);
+            Assert.IsTrue(closed);
+        }
+
+        [STATestMethod]
         public void ValidatesInputAndUsesHundredMillionYenUnits()
         {
             var game = Game();

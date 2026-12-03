@@ -1,6 +1,9 @@
-using System.ComponentModel;
 using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
 using System.Windows.Threading;
 using whr_wpf.Model;
 using whr_wpf.View.Line;
@@ -46,31 +49,47 @@ namespace whr_wpf.View.Tests
         {
             var larger = MakeLine(10, 0);
             var smaller = MakeLine(2, 0);
+            var middle = MakeLine(6, 0);
             Rail? openedLine = null;
-            var window = new LineFinancialOverviewWindow([larger, smaller], line =>
+            var window = new LineFinancialOverviewWindow([larger, smaller, middle], line =>
             {
                 openedLine = line;
                 line.incomeLastWeek = 30;
             });
             var grid = ArrangeGrid(window);
 
-            grid.Items.SortDescriptions.Add(new SortDescription(grid.Columns[2].SortMemberPath, ListSortDirection.Ascending));
+            var headers = Descendants(grid).OfType<DataGridColumnHeadersPresenter>().Single();
+            var headersPeer = new DataGridColumnHeadersPresenterAutomationPeer(headers);
+            var column = grid.Columns[2];
+            var header = new DataGridColumnHeaderItemAutomationPeer(column.Header, column, headersPeer);
+            var sort = (IInvokeProvider)header.GetPattern(PatternInterface.Invoke);
+            sort.Invoke();
+            grid.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
             ArrangeGrid(window);
             Assert.AreEqual("20", CellText(grid, 0, 2));
-            Assert.AreEqual("100", CellText(grid, 1, 2));
+            Assert.AreEqual("60", CellText(grid, 1, 2));
+            Assert.AreEqual("100", CellText(grid, 2, 2));
             Assert.AreEqual("—", CellText(grid, 0, 3));
             Assert.AreEqual("—", CellText(grid, 0, 4));
             Assert.AreEqual("0", CellText(grid, 0, 7));
             Assert.AreEqual("—", CellText(grid, 0, 8));
 
-            var presenter = (ContentPresenter)grid.Columns[0].GetCellContent(grid.Items[0]);
+            sort.Invoke();
+            grid.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            ArrangeGrid(window);
+            Assert.AreEqual("100", CellText(grid, 0, 2));
+            Assert.AreEqual("60", CellText(grid, 1, 2));
+            Assert.AreEqual("20", CellText(grid, 2, 2));
+
+            var presenter = (ContentPresenter)grid.Columns[0].GetCellContent(grid.Items[2]);
             var button = (Button)presenter.ContentTemplate.FindName("LineDetailsButton", presenter);
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             ArrangeGrid(window);
 
             Assert.AreSame(smaller, openedLine);
-            Assert.AreEqual("100", CellText(grid, 0, 2));
-            Assert.AreEqual("300", CellText(grid, 1, 2));
+            Assert.AreEqual("300", CellText(grid, 0, 2));
+            Assert.AreEqual("100", CellText(grid, 1, 2));
+            Assert.AreEqual("60", CellText(grid, 2, 2));
         }
 
         private static Rail MakeLine(long income, long outlay) => new()
@@ -97,5 +116,15 @@ namespace whr_wpf.View.Tests
 
         private static string CellText(DataGrid grid, int row, int column) =>
             ((TextBlock)grid.Columns[column].GetCellContent(grid.Items[row])).Text;
+
+        private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
+        {
+            for (int index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, index);
+                yield return child;
+                foreach (var descendant in Descendants(child)) yield return descendant;
+            }
+        }
     }
 }

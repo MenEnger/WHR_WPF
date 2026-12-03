@@ -125,20 +125,22 @@ namespace whr_wpf.View.Tests
                 try
                 {
                     PumpBindings(window);
-                    var grid = (Grid)InvestmentCombos(window)[0].Parent;
+                    var steam = InvestmentCombos(window)[0];
+                    var grid = (Grid)steam.Parent;
                     var column = grid.Children.OfType<Label>().Where(label => Grid.GetColumn(label) == 2)
                         .OrderBy(Grid.GetRow).ToArray();
+                    string[] PaidAmounts() => column.Skip(1).Select(label => (string)label.Content).ToArray();
+                    string[] zero = ["0円", "0円", "0円", "0円", "0円"];
                     Assert.AreEqual("累計支払額", column[0].Content);
-                    CollectionAssert.AreEqual(new[] { "0円", "0円", "0円", "0円", "0円" },
-                        column.Skip(1).Select(label => (string)label.Content).ToArray());
+                    CollectionAssert.AreEqual(zero, PaidAmounts());
 
-                    game.SetSteamInvestment(InvestmentAmountEnum.MN2000);
+                    steam.SelectedValue = InvestmentAmountEnum.MN2000;
                     PumpBindings(window);
-                    Assert.AreEqual("0円", column[1].Content);
+                    Assert.AreEqual(InvestmentAmountEnum.MN2000, game.weeklyInvestment.steam);
+                    CollectionAssert.AreEqual(zero, PaidAmounts());
                     game.NextWeek();
                     PumpBindings(window);
-                    Assert.AreEqual("2000万円", column[1].Content);
-                    Assert.AreEqual("0円", column[4].Content);
+                    CollectionAssert.AreEqual(new[] { "2000万円", "0円", "0円", "0円", "0円" }, PaidAmounts());
                 }
                 finally { window.Close(); }
             });
