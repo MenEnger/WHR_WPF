@@ -162,14 +162,12 @@ namespace whr_wpf.Model
 		public int Distance
 		{
 			get => distance;
-			set
-			{
-				if (1 <= value && value <= 65535)
-					distance = value;
-				else throw new ArgumentException("距離は1~65535km");
-			}
+			set => distance = ValidateDistance(value);
 		}
 		private int distance;
+
+		public static int ValidateDistance(int value)
+			=> value is >= 1 and <= 65535 ? value : throw new ArgumentException("距離は1~65535km");
 
 		protected void OnPropertyChanged([CallerMemberName] string propertyName = null)
 		{

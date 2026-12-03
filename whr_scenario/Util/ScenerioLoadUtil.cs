@@ -49,21 +49,12 @@ namespace whr_wpf.Util
 					prepareMap(Path.GetFullPath(Path.Combine(baseDir, $"map{number}.bmp")));
 			}
 
-			//初期化
-
-			//駅
-			gameInfo.stations = CreateStationFromFile(baseDir, gameInfo.Maps);
-
-			//路線
-			gameInfo.lines = CreateLineFromFile(baseDir, gameInfo);
-			BindLinesToStations(gameInfo);
-
-			//乗り継ぎ
-			gameInfo.longwayList = CreateLongwayFromFile(baseDir, gameInfo);
-
-			//運転系統
-			gameInfo.diagrams = CreateDiagramFromFile(baseDir, gameInfo);
-			BindDiagramsToLines(gameInfo);
+			var stations = ReadStations(baseDir, settings.MapCount);
+			var lines = ReadLines(baseDir, stations);
+			var connections = ReadConnections(baseDir, stations, lines);
+			var throughServices = ReadThroughServices(baseDir, stations, lines);
+			gameInfo.InitializeScenarioNetwork(new(stations.ToImmutableArray(), lines.ToImmutableArray(),
+				connections.ToImmutableArray(), throughServices.ToImmutableArray()));
 
 			//モード読み込み
 			gameInfo.Modes = CreateModeList(modLines, new ReadContext(modPath, ScenarioReadStage.Modes));
@@ -145,10 +136,10 @@ namespace whr_wpf.Util
 		}
 
 		//town.csv読み込み
-		private static List<Station> CreateStationFromFile(string basePath, int mapCount)
+		private static List<ScenarioStation> ReadStations(string basePath, int mapCount)
 		{
 			using var csv = new CsvInput(Path.Combine(basePath, "town.csv"), ScenarioReadStage.Stations);
-			var stationList = new List<Station>();
+			var stationList = new List<ScenarioStation>();
 			while (csv.HasRows)
 			{
 				var cols = csv.ReadFields();
@@ -156,116 +147,90 @@ namespace whr_wpf.Util
 				int mapNumber = mapCount == 1 ? 0 : Number(Field(cols, 1, context, "マップ番号"), context, "マップ番号");
 				if (mapNumber < 0 || mapNumber > mapCount)
 					throw context.Error(ScenarioReadError.InvalidReference, property: "マップ番号");
-				stationList.Add(new Station
-				{
-					Name = Field(cols, 0, context),
-					MapNumber = mapNumber,
-					Size = (StationSize)Number(Field(cols, 2, context), context),
-					X = Number(Field(cols, 3, context), context),
-					Y = Number(Field(cols, 4, context), context),
-					Population = Number(Field(cols, 5, context), context),
-					KamotsuKibo = Number(Field(cols, 6, context), context)
-				});
+				stationList.Add(new(Field(cols, 0, context), mapNumber,
+					(StationSize)Number(Field(cols, 2, context), context),
+					Station.ValidateX(Number(Field(cols, 3, context), context)),
+					Station.ValidateY(Number(Field(cols, 4, context), context)),
+					Station.ValidatePopulation(Number(Field(cols, 5, context), context)),
+					Station.ValidateFreightScale(Number(Field(cols, 6, context), context))));
 			}
 			return stationList;
 		}
 
 		//line.csv読み込み
-		private static List<Line> CreateLineFromFile(string basePath, GameInfo gameInfo)
+		private static List<ScenarioLine> ReadLines(string basePath, List<ScenarioStation> stations)
 		{
 			using var csv = new CsvInput(Path.Combine(basePath, "line.csv"), ScenarioReadStage.Lines);
-			var lineList = new List<Line>();
+			var lineList = new List<ScenarioLine>();
 			while (csv.HasRows)
 			{
 				var cols = csv.ReadFields();
 				var context = csv.Context;
-				lineList.Add(new Line
-				{
-					Name = Field(cols, 0, context),
-					Start = Reference(gameInfo.stations, Number(Field(cols, 1, context), context), context),
-					End = Reference(gameInfo.stations, Number(Field(cols, 2, context), context), context),
-					grade = (LineGrade)Number(Field(cols, 3, context), context),
-					Distance = Number(Field(cols, 4, context), context),
-					propertyType = (LinePropertyType)Number(Field(cols, 5, context), context)
-				});
+				lineList.Add(new(Field(cols, 0, context),
+					ReferenceIndex(stations, Number(Field(cols, 1, context), context), context),
+					ReferenceIndex(stations, Number(Field(cols, 2, context), context), context),
+					(LineGrade)Number(Field(cols, 3, context), context),
+					Line.ValidateDistance(Number(Field(cols, 4, context), context)), (LinePropertyType)Number(Field(cols, 5, context), context)));
 			}
 			return lineList;
 		}
 
-		//路線を駅に紐付け
-		private static void BindLinesToStations(GameInfo gameInfo)
-		{
-			foreach (var line in gameInfo.lines)
-			{
-				line.Start.BelongingLines.Add(line);
-				line.End.BelongingLines.Add(line);
-			}
-		}
-
 		//longway.csv読み込み
-		private static List<Longway> CreateLongwayFromFile(string basePath, GameInfo gameInfo)
+		private static List<ScenarioConnection> ReadConnections(string basePath, List<ScenarioStation> stations,
+			List<ScenarioLine> lines)
 		{
 			using var csv = new CsvInput(Path.Combine(basePath, "longway.csv"), ScenarioReadStage.Longways);
-			var longwayList = new List<Longway>();
+			var longwayList = new List<ScenarioConnection>();
 			while (csv.HasRows)
 			{
 				var cols = csv.ReadFields();
 				var context = csv.Context;
-				var longway = new Longway
-				{
-					route = new List<Line>(),
-					start = Reference(gameInfo.stations, Number(Field(cols, 0, context), context), context),
-					end = Reference(gameInfo.stations, Number(Field(cols, 1, context), context), context),
-					isKamotuOperated = true
-				};
+				int start = ReferenceIndex(stations, Number(Field(cols, 0, context), context), context);
+				int end = ReferenceIndex(stations, Number(Field(cols, 1, context), context), context);
+				var route = ImmutableArray.CreateBuilder<int>();
+				bool carriesFreight = true;
 				for (int idx = 2; ; idx++)
 				{
 					var j = Number(Field(cols, idx, context, route: true), context);
 					if (j == -1) break;
-					if (j == -2) { longway.isKamotuOperated = false; break; }
-					longway.route.Add(Reference(gameInfo.lines, j - 1, context));
+					if (j == -2) { carriesFreight = false; break; }
+					route.Add(ReferenceIndex(lines, j - 1, context));
 				}
-				longwayList.Add(longway);
+				longwayList.Add(new(start, end, route.ToImmutable(), carriesFreight));
 			}
 			return longwayList;
 		}
 
 		//diagram.csv読み込み
-		private static List<KeitoDiagram> CreateDiagramFromFile(string basePath, GameInfo gameInfo)
+		private static List<ScenarioThroughService> ReadThroughServices(string basePath, List<ScenarioStation> stations,
+			List<ScenarioLine> lines)
 		{
 			using var csv = new CsvInput(Path.Combine(basePath, "diagram.csv"), ScenarioReadStage.Diagrams);
-			var diagramList = new List<KeitoDiagram>();
+			var diagramList = new List<ScenarioThroughService>();
 			while (csv.HasRows)
 			{
 				var cols = csv.ReadFields();
 				var context = csv.Context;
-				var diagram = new KeitoDiagram
-				{
-					route = new List<Line>(),
-					Name = Field(cols, 0, context),
-					start = Reference(gameInfo.stations, Number(Field(cols, 1, context), context), context),
-					end = Reference(gameInfo.stations, Number(Field(cols, 2, context), context), context)
-				};
+				string name = Field(cols, 0, context);
+				int start = ReferenceIndex(stations, Number(Field(cols, 1, context), context), context);
+				int end = ReferenceIndex(stations, Number(Field(cols, 2, context), context), context);
+				var route = ImmutableArray.CreateBuilder<int>();
 				for (int idx = 3; ; idx++)
 				{
 					var j = Number(Field(cols, idx, context, route: true), context);
 					if (j == -1) break;
-					diagram.route.Add(Reference(gameInfo.lines, j - 1, context));
+					route.Add(ReferenceIndex(lines, j - 1, context));
 				}
-				diagramList.Add(diagram);
+				diagramList.Add(new(name, start, end, route.ToImmutable()));
 			}
 			return diagramList;
 		}
 
-		/// <summary>
-		/// ダイアを路線に紐付け
-		/// </summary>
-		private static void BindDiagramsToLines(GameInfo gameInfo)
+		private static int ReferenceIndex<T>(List<T> items, int index, ReadContext context)
 		{
-			foreach (var diagram in gameInfo.diagrams)
-			{
-				diagram.route.ForEach(line => { line.belongingKeitoDiagrams.Add(diagram); });
-			}
+			// 旧形式の参照エラーは、索引を読んだ行で報告する。
+			_ = Reference(items, index, context);
+			return index;
 		}
 
 		/// <summary>

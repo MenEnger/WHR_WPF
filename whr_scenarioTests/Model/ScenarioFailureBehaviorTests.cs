@@ -93,6 +93,34 @@ namespace whr_wpf.Model.Tests
             Assert.AreEqual("warmode", error.PropertyName);
         }
 
+        [TestMethod]
+        public void InvalidStationReferencePrecedesLaterMalformedFieldsOnTheSameLine()
+        {
+            using var files = new ScenarioFiles();
+            string path = Path.Combine(files.DirectoryPath, "line.csv");
+            File.WriteAllText(path, "不正線,2,not-a-number,1,50,0\n");
+            var error = Assert.ThrowsException<ScenarioReadException>(() => ScenerioLoadUtil.LoadFile(files.DirectoryPath));
+            Assert.AreEqual(ScenarioReadStage.Lines, error.Stage);
+            Assert.AreEqual(ScenarioReadError.InvalidReference, error.Error);
+            Assert.AreEqual(path, error.FilePath);
+            Assert.IsInstanceOfType<ArgumentOutOfRangeException>(error.InnerException);
+        }
+
+        [DataTestMethod]
+        [DataRow("town.csv", "不正駅,0,1,-1,invalid,100,5", "駅のx座標は0~980")]
+        [DataRow("town.csv", "不正駅,0,1,20,685,invalid,5", "駅のy座標は0~684")]
+        [DataRow("town.csv", "不正駅,0,1,20,20,-1,invalid", "駅周辺人口は0以上")]
+        [DataRow("town.csv", "不正駅,0,1,20,20,100,256", "駅貨物の規模は0~255")]
+        [DataRow("line.csv", "不正線,0,1,1,0,invalid", "距離は1~65535km")]
+        public void ModelRangeFailuresKeepTheirCsvPositionAndException(string file, string invalidRow, string message)
+        {
+            using var files = new ScenarioFiles();
+            File.WriteAllText(Path.Combine(files.DirectoryPath, file), invalidRow + "\n");
+            File.Delete(Path.Combine(files.DirectoryPath, "longway.csv"));
+            var error = Assert.ThrowsException<ArgumentException>(() => ScenerioLoadUtil.LoadFile(files.DirectoryPath));
+            Assert.AreEqual(message, error.Message);
+        }
+
         private sealed class CountingRandom : Random
         {
             public int EconomyCalls { get; private set; }

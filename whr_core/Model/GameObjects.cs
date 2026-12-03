@@ -520,10 +520,8 @@ namespace whr_wpf.Model
 		/// </summary>
 		public int X
 		{
-			get => x; set
-			{
-				x = 0 <= value && value <= 980 ? value : throw new ArgumentException("駅のx座標は0~980");
-			}
+			get => x;
+			set => x = ValidateX(value);
 		}
 		int x;
 
@@ -532,10 +530,8 @@ namespace whr_wpf.Model
 		/// </summary>
 		public int Y
 		{
-			get => y; set
-			{
-				y = 0 <= value && value <= 684 ? value : throw new ArgumentException("駅のy座標は0~684");
-			}
+			get => y;
+			set => y = ValidateY(value);
 		}
 		int y;
 
@@ -545,11 +541,8 @@ namespace whr_wpf.Model
 		/// <remarks>0以上、単位は万人</remarks>
 		public int Population
 		{
-			get => population; set
-			{
-				if (value < 0) { throw new ArgumentException("駅周辺人口は0以上"); }
-				population = value;
-			}
+			get => population;
+			set => population = ValidatePopulation(value);
 		}
 		int population;
 
@@ -559,15 +552,22 @@ namespace whr_wpf.Model
 		/// <remarks>0～255</remarks>
 		public int KamotsuKibo
 		{
-			get => kamotsuKibo; set
-			{
-				if (0 <= value && value <= 255)
-					kamotsuKibo = value;
-				else
-					throw new ArgumentException("駅貨物の規模は0~255");
-			}
+			get => kamotsuKibo;
+			set => kamotsuKibo = ValidateFreightScale(value);
 		}
 		int kamotsuKibo;
+
+		public static int ValidateX(int value)
+			=> value is >= 0 and <= 980 ? value : throw new ArgumentException("駅のx座標は0~980");
+
+		public static int ValidateY(int value)
+			=> value is >= 0 and <= 684 ? value : throw new ArgumentException("駅のy座標は0~684");
+
+		public static int ValidatePopulation(int value)
+			=> value >= 0 ? value : throw new ArgumentException("駅周辺人口は0以上");
+
+		public static int ValidateFreightScale(int value)
+			=> value is >= 0 and <= 255 ? value : throw new ArgumentException("駅貨物の規模は0~255");
 	}
 
 	/// <summary>
