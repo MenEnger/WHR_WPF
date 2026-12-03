@@ -27,8 +27,14 @@ namespace whr_wpf.Model.Tests
                     var stock = game.compositions.Single();
                     Assert.AreSame(line, through.route.Single());
                     Assert.AreSame(through, line.belongingKeitoDiagrams.Single());
-                    line.SettingComposition(stock, 3, DiagramType.Regular, game);
-                    through.SettingComposition(stock, 2, game);
+                    long before = game.Money;
+                    var directQuote = line.PreviewServiceSetting(stock, 3, game);
+                    Assert.AreEqual((0, 0L), (directQuote.MissingUnits, directQuote.Cost));
+                    line.ApplyServiceSetting(directQuote, game);
+                    var throughQuote = through.PreviewServiceSetting(stock, 2, game);
+                    Assert.AreEqual((0, 0L), (throughQuote.MissingUnits, throughQuote.Cost));
+                    through.ApplyServiceSetting(throughQuote, game);
+                    Assert.AreEqual(before, game.Money);
                     Assert.AreSame(stock, line.useComposition);
                     Assert.AreSame(stock, through.useComposition);
                     Assert.IsTrue(line.useCompositionNum > 0 && through.useCompositionNum > 0);
