@@ -27,7 +27,7 @@
                 <ToolBar x:Name="menu" HorizontalAlignment="Center" Height="28" VerticalAlignment="Center" Width="980" >
                     <Button Content="系統ダイヤ" Command="{Binding KeitoDaiya}"/>
                     <Button Content="週送り" Command="{Binding AdvanceWeeks}"/>
-                    <Button Content="次週" Command="{Binding NextWeek}"/>
+                    <Button x:Name="NextWeekButton" Content="次週" Command="{Binding NextWeek}"/>
                     <Button Content="次月" Command="{Binding NextMonth}"/>
                     <Separator/>
                     <Button Content="路線コマンド" Command="{Binding Line}"/>
@@ -125,8 +125,8 @@
                 </ItemsControl.ItemContainerStyle>
             </ItemsControl>
             <StackPanel x:Name="MapInfoPanel" Margin="20" HorizontalAlignment="{Binding InfoPosiX}" VerticalAlignment="{Binding InfoPosiY}" Height="160">
-                <TextBlock Text="{Binding Date}" Foreground="White" FontSize="24" TextAlignment="Left" />
-                <TextBlock Text="{Binding Money}" Foreground="{Binding MoneyColor}" FontSize="24" TextAlignment="Left" />
+                <TextBlock x:Name="GameDateText" Text="{Binding Date}" Foreground="White" FontSize="24" TextAlignment="Left" />
+                <TextBlock x:Name="GameMoneyText" Text="{Binding Money}" Foreground="{Binding MoneyColor}" FontSize="24" TextAlignment="Left" />
                 <TextBlock Text="{Binding Income}" Foreground="White" FontSize="24" TextAlignment="Left" />
                 <TextBlock Text="{Binding Outlay}" Foreground="White" FontSize="24" TextAlignment="Left" />
                 <TextBlock Text="{Binding Benefit}" Foreground="{Binding BenefitColor}" FontSize="24" TextAlignment="Left" />
