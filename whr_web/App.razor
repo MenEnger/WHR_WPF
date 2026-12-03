@@ -1,3 +1,5 @@
+@inject Func<DifficultyLevelEnum, GameInfo> StartGame
+
 <header class="topbar">
     <div class="brand">
         <span class="brand-mark" aria-hidden="true"><span></span><span></span></span>
@@ -101,7 +103,7 @@
 
     private void Start()
     {
-        game = CoastalScenario.Start(difficulty);
+        game = StartGame(difficulty);
         ChooseStation(game.stations[0]);
         moveFocus = true;
     }
