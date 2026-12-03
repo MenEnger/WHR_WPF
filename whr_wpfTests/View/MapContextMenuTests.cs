@@ -1,3 +1,4 @@
+using System.IO;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
@@ -6,6 +7,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using whr_wpf.Model;
+using whr_wpf.Model.Tests;
 using Rail = whr_wpf.Model.Line;
 using RailShape = System.Windows.Shapes.Line;
 
@@ -72,6 +74,64 @@ namespace whr_wpf.View.Tests
             Assert.AreEqual(Visibility.Collapsed, lineInfo.Visibility);
             Assert.IsNull(game.lastSeenLine);
             Assert.IsNull(game.lastSeenKeito);
+        }
+
+        [STATestMethod]
+        public void MouseAreaExtendsPastTheVisibleLineAndFollowsMapTargets()
+        {
+            using var files = new ScenarioFiles();
+            string mapPath = Path.Combine(files.DirectoryPath, "map.bmp");
+            File.Copy(mapPath, Path.Combine(files.DirectoryPath, "map2.bmp"));
+            var game = new GameInfo { Maps = 2, MapImagePath = mapPath };
+            var first = AddRoute(300, 1);
+            var nearby = AddRoute(303, 1);
+            AddRoute(340, 1, built: false);
+            var otherMap = AddRoute(300, 2);
+            var page = new GamePage(game);
+            page.DrawMap();
+            var map = ArrangeMap(page);
+            var menu = ((Grid)page.FindName("RootGrid")).ContextMenu;
+            var lineInfo = Item(menu, "この路線の情報");
+
+            var visibleLine = (RailShape)Hit(400, 300);
+            Assert.AreSame(first, visibleLine.DataContext, "別の路線の判定範囲よりも実線を優先する。");
+            Assert.AreEqual(1d, visibleLine.StrokeThickness);
+            Assert.AreEqual(Colors.White, ((SolidColorBrush)visibleLine.Stroke).Color);
+            var extended = (RailShape)Hit(400, 297);
+            Assert.AreEqual(8d, extended.StrokeThickness);
+            Assert.AreEqual(Colors.Transparent, ((SolidColorBrush)extended.Stroke).Color);
+            var binding = extended.InputBindings.OfType<MouseBinding>().Single();
+            Assert.AreEqual(MouseAction.LeftClick, binding.MouseAction);
+            Assert.AreSame(lineInfo.Command, binding.Command);
+            Assert.AreSame(first, binding.CommandParameter);
+            OpenFrom(extended);
+            Assert.AreSame(first, lineInfo.CommandParameter);
+
+            OpenFrom(Hit(400, 301));
+            Assert.AreSame(nearby, lineInfo.CommandParameter, "判定範囲同士の重なりは手前の路線を優先する。");
+            OpenFrom(Hit(300, 300));
+            Assert.AreSame(first.Start, Item(menu, "この駅の都市情報").CommandParameter);
+            OpenFrom(Hit(400, 295));
+            Assert.IsNull(lineInfo.CommandParameter, "判定範囲外は余白として扱う。");
+            OpenFrom(Hit(400, 338));
+            Assert.IsNull(lineInfo.CommandParameter, "未敷設の路線は判定しない。");
+
+            ((Button)page.FindName("NextMap")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            ArrangeMap(page);
+            OpenFrom(Hit(400, 297));
+            Assert.AreSame(otherMap, lineInfo.CommandParameter);
+
+            UIElement Hit(int x, int y) => (UIElement)VisualTreeHelper.HitTest(map, new Point(x, y))!.VisualHit;
+
+            Rail AddRoute(int y, int mapNumber, bool built = true)
+            {
+                var start = new Station { Name = "起点", X = 300, Y = y, MapNumber = mapNumber, Size = StationSize.Other };
+                var end = new Station { Name = "終点", X = 500, Y = y, MapNumber = mapNumber, Size = StationSize.Other };
+                var route = new Rail { Start = start, End = end, IsExist = built, Type = RailTypeEnum.Iron, IsElectrified = false, LaneNum = 1 };
+                game.stations.AddRange([start, end]);
+                game.lines.Add(route);
+                return route;
+            }
         }
 
         [STATestMethod]
