@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Linq;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -55,10 +56,13 @@ namespace whr_wpf.ViewModel
 			}
 		}
 
+		private int mapNumber = 1;
+		private InfoPosiEnum InfoPosition => GameInfo.MapInfoPositions.Length >= mapNumber
+			? GameInfo.MapInfoPositions[mapNumber - 1] : GameInfo.InfoPosi;
 		public HorizontalAlignment InfoPosiX
-			=> GameInfo.InfoPosi == InfoPosiEnum.TopLeft || GameInfo.InfoPosi == InfoPosiEnum.BottomLeft ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+			=> InfoPosition == InfoPosiEnum.TopLeft || InfoPosition == InfoPosiEnum.BottomLeft ? HorizontalAlignment.Left : HorizontalAlignment.Right;
 		public VerticalAlignment InfoPosiY
-			=> GameInfo.InfoPosi == InfoPosiEnum.TopLeft || GameInfo.InfoPosi == InfoPosiEnum.TopRight ? VerticalAlignment.Top : VerticalAlignment.Bottom;
+			=> InfoPosition == InfoPosiEnum.TopLeft || InfoPosition == InfoPosiEnum.TopRight ? VerticalAlignment.Top : VerticalAlignment.Bottom;
 		public string Date => $"{GameInfo.Year}年{GameInfo.Month}月{GameInfo.Week}週目";
 		public string Money => $"所持金   {MoneyDisplayFormatter.Format(GameInfo.Money)}";
 		public Brush MoneyColor => GameInfo.Money >= 0 ? Brushes.White : Brushes.Red;
@@ -126,6 +130,20 @@ namespace whr_wpf.ViewModel
 
 			Lines = new ObservableCollection<Line>(gameInfo.lines);
 			Stations = new ObservableCollection<Station>(gameInfo.stations);
+		}
+
+		internal void ShowMap(int number)
+		{
+			mapNumber = number;
+			Stations.Clear();
+			foreach (var station in GameInfo.stations.Where(station => station.MapNumber == 0 || station.MapNumber == number))
+				Stations.Add(station);
+			Lines.Clear();
+			foreach (var line in GameInfo.lines.Where(line => line.Start.MapNumber == line.End.MapNumber
+				&& (line.Start.MapNumber == 0 || line.Start.MapNumber == number)))
+				Lines.Add(line);
+			OnPropertyChanged(nameof(InfoPosiX));
+			OnPropertyChanged(nameof(InfoPosiY));
 		}
 
 		public void Dispose()

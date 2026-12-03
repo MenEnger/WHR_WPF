@@ -22,7 +22,7 @@ namespace whr_wpf.Model
 
             var scenario = new SaveScenario(ScenerioVersion, BasicYear, Season, SteamYear, Kamotu,
                 FarePerKm, Rpm, LineMakeCost, TechCost, UpperPopulation, MaxPopulation, Maps, InfoPosi,
-                HojoStartYear, HojoEndYear, HojoAmount);
+                HojoStartYear, HojoEndYear, HojoAmount) { MapInfoPositions = MapInfoPositions.ToArray() };
             var play = new SavePlay(Difficulty, Year, Month, Week, MYear, Ap, Money, income, outlay,
                 OptionalSaveId(warIds, modss), OptionalSaveId(lineIds, lastSeenLine),
                 OptionalSaveId(diagramIds, lastSeenKeito), randomState);
@@ -36,7 +36,7 @@ namespace whr_wpf.Model
                 scenario, play, CaptureSaveTechnology(), mode,
                 warModeList.Select(war => new SaveWarPeriod(war.StartYear, war.EndYear, war.kamotsuIndex)).ToArray(),
                 stations.Select(station => new SaveStation(station.Name, station.Size, station.X, station.Y,
-                    station.Population, station.KamotsuKibo)).ToArray(),
+                    station.Population, station.KamotsuKibo) { MapNumber = station.MapNumber }).ToArray(),
                 vehicles.Select(car => new SaveCar(car.Name, car.bestSpeed, car.type, car.gauge, car.power,
                     car.seat, car.carTilt, car.money)).ToArray(),
                 compositions.Select(composition => CaptureSaveComposition(composition, vehicleIds)).ToArray(),

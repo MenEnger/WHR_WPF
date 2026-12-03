@@ -316,6 +316,7 @@ namespace whr_wpf.Model
 		/// 情報表示位置
 		/// </summary>
 		public InfoPosiEnum InfoPosi { get; set; }
+		public InfoPosiEnum[] MapInfoPositions { get; set; } = [];
 
 		/// <summary>
 		/// 政府補助金 開始年 hojo

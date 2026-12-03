@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Windows.Media.Imaging;
 using whr_wpf.Util;
 using whr_wpf.Model;
@@ -9,27 +11,42 @@ namespace whr_wpf.View
     public sealed class ScenarioPresentation
     {
         public GameInfo GameInfo { get; }
-        public BitmapImage MapImage { get; }
+        public BitmapImage MapImage => MapImages.Count == 0 ? null : MapImages[0];
+        internal IReadOnlyList<BitmapImage> MapImages { get; }
+        internal int InitialMapNumber { get; }
 
         public ScenarioPresentation(GameInfo gameInfo)
-            : this(gameInfo, string.IsNullOrEmpty(gameInfo.MapImagePath) ? null : LoadMap(gameInfo.MapImagePath))
+            : this(gameInfo, ReadMaps(gameInfo))
         {
         }
 
-        private ScenarioPresentation(GameInfo gameInfo, BitmapImage mapImage)
+        private ScenarioPresentation(GameInfo gameInfo, IReadOnlyList<BitmapImage> mapImages, int initialMapNumber = 1)
         {
             GameInfo = gameInfo;
             // 読込済み画像を難易度・モード選択からゲーム画面へ引き継ぐ。
-            MapImage = mapImage;
+            MapImages = mapImages;
+            InitialMapNumber = initialMapNumber;
+        }
+
+        private static IReadOnlyList<BitmapImage> ReadMaps(GameInfo game)
+        {
+            if (game.Maps > ScenerioLoadUtil.MaximumMapCount || (game.Maps > 1 && string.IsNullOrEmpty(game.MapImagePath)))
+                throw new InvalidDataException("マップの構成または画像の場所が無効です。");
+            if (string.IsNullOrEmpty(game.MapImagePath)) return [];
+            var maps = new List<BitmapImage> { LoadMap(game.MapImagePath) };
+            string directory = Path.GetDirectoryName(Path.GetFullPath(game.MapImagePath));
+            for (int number = 2; number <= game.Maps; number++)
+                maps.Add(LoadMap(Path.Combine(directory, $"map{number}.bmp")));
+            return maps;
         }
 
         public static ScenarioPresentation LoadScenario(string baseDirectory, Func<string, BitmapImage> readMap = null)
         {
-            BitmapImage mapImage = null;
+            var mapImages = new List<BitmapImage>();
             // 旧読込順と同じく、設定検証後・CSV解析前に表示側で画像を確保する。
             var gameInfo = ScenerioLoadUtil.LoadFile(baseDirectory,
-                path => mapImage = (readMap ?? LoadMap)(path));
-            return new ScenarioPresentation(gameInfo, mapImage);
+                path => mapImages.Add((readMap ?? LoadMap)(path)));
+            return new ScenarioPresentation(gameInfo, mapImages);
         }
 
         public static BitmapImage LoadMap(string filePath)
@@ -40,10 +57,14 @@ namespace whr_wpf.View
 
         internal static ScenarioPresentation FromSave(LoadedGameSave saved)
         {
-            using var stream = new MemoryStream(saved.MapPng, writable: false);
             try
             {
-                return new ScenarioPresentation(saved.Game, LoadMap(stream));
+                var maps = saved.AdditionalMapPng.Prepend(saved.MapPng).Select(png =>
+                {
+                    using var stream = new MemoryStream(png, writable: false);
+                    return LoadMap(stream);
+                }).ToArray();
+                return new ScenarioPresentation(saved.Game, maps, saved.ActiveMapNumber);
             }
             catch (Exception error) when (error is FileFormatException or IOException or NotSupportedException
                 or ArgumentException or InvalidOperationException)

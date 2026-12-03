@@ -14,6 +14,9 @@ namespace whr_wpf.Model
             var play = snapshot.Play ?? throw new ArgumentException("プレイ状態がありません。", nameof(snapshot));
             if (play.Month is < 1 or > 12 || play.Week is < 1 or > 4)
                 throw new ArgumentException("保存された月または週が無効です。", nameof(snapshot));
+            if (scenario.MapInfoPositions == null
+                || (scenario.MapInfoPositions.Length != 0 && scenario.MapInfoPositions.Length != scenario.Maps))
+                throw new ArgumentException("保存されたマップの表示位置が無効です。", nameof(snapshot));
 
             var game = new GameInfo
             {
@@ -30,6 +33,7 @@ namespace whr_wpf.Model
                 MaxPopulation = scenario.MaxPopulation,
                 Maps = scenario.Maps,
                 InfoPosi = scenario.InfoPosition,
+                MapInfoPositions = scenario.MapInfoPositions.ToArray(),
                 HojoStartYear = scenario.SubsidyStart,
                 HojoEndYear = scenario.SubsidyEnd,
                 HojoAmount = scenario.SubsidyAmount,
@@ -77,10 +81,15 @@ namespace whr_wpf.Model
             warModeList = restoredWars.ToList();
             modss = OptionalSaveReference(restoredWars, snapshot.Play.WarPeriod);
 
-            var restoredStations = SaveEntries(snapshot.Stations).Select(station => new Station
+            var restoredStations = SaveEntries(snapshot.Stations).Select(station =>
             {
-                Name = station.Name, Size = station.Size, X = station.X, Y = station.Y,
-                Population = station.Population, KamotsuKibo = station.Freight,
+                if (station.MapNumber < 0 || station.MapNumber > Math.Max(1, Maps))
+                    throw new ArgumentException("保存された駅のマップ番号が無効です。", nameof(snapshot));
+                return new Station
+                {
+                    Name = station.Name, Size = station.Size, X = station.X, Y = station.Y,
+                    Population = station.Population, KamotsuKibo = station.Freight, MapNumber = station.MapNumber,
+                };
             }).ToArray();
             stations.AddRange(restoredStations);
             var restoredVehicles = SaveEntries(snapshot.Vehicles).Select(car => new Car

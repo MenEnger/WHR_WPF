@@ -20,6 +20,7 @@ namespace whr_wpf
 		private readonly Func<string> chooseSaveFile;
 		private readonly Action<Exception> reportSaveError;
 		private readonly TutorialGuide tutorial;
+		private int mapNumber;
 		internal bool IsTutorial => tutorial != null;
 
 		public GamePage(GameInfo gameInfo) : this(new ScenarioPresentation(gameInfo))
@@ -54,6 +55,13 @@ namespace whr_wpf
 				: new GamePageViewModel(presentation.GameInfo, this);
 			viewModel.ShowStationNames = showStationNames;
 			DataContext = viewModel;
+			mapNumber = presentation.InitialMapNumber;
+			if (presentation.MapImages.Count > 1)
+			{
+				PreviousMap.IsEnabled = NextMap.IsEnabled = true;
+				MapNumberLabel.Visibility = Visibility.Visible;
+				UpdateMapView();
+			}
 			Loaded += (s, e) => { DrawMap(); };
 			if (showModeMessage) Loaded += ShowModeMessageAsync;
 			if (IsTutorial)
@@ -61,6 +69,26 @@ namespace whr_wpf
 				PracticeGuide.Visibility = Visibility.Visible;
 				ShowPracticeStep();
 			}
+		}
+
+		private void PreviousMap_Click(object sender, RoutedEventArgs e) => ChangeMap(-1);
+		private void NextMap_Click(object sender, RoutedEventArgs e) => ChangeMap(1);
+
+		private void ChangeMap(int offset)
+		{
+			int count = presentation.MapImages.Count;
+			if (count < 2) return;
+			mapNumber = (mapNumber - 1 + offset + count) % count + 1;
+			UpdateMapView();
+			DrawMap();
+		}
+
+		private void UpdateMapView()
+		{
+			((GamePageViewModel)DataContext).ShowMap(mapNumber);
+			MapNumberLabel.Text = $"{mapNumber}/{presentation.MapImages.Count}";
+			System.Windows.Automation.AutomationProperties.SetName(MapNumberLabel,
+				$"全{presentation.MapImages.Count}枚中のマップ{mapNumber}");
 		}
 
 		private void ShowPracticeStep()
@@ -126,7 +154,7 @@ namespace whr_wpf
 			try
 			{
 				string path = chooseSaveFile();
-				if (path != null) GameSavePresentation.Write(path, presentation, showStationNames);
+				if (path != null) GameSavePresentation.Write(path, presentation, mapNumber, showStationNames);
 			}
 			catch (Exception error) when (GameSavePresentation.IsFileOperationFailure(error))
 			{
@@ -162,10 +190,8 @@ namespace whr_wpf
 		{
 			StationMarkerCanvas.Children.Clear();
 
-			var info = presentation.GameInfo;
-
 			//地図
-			MapCanvas.Background = new ImageBrush(presentation.MapImage);
+			MapCanvas.Background = new ImageBrush(presentation.MapImages.Count == 0 ? null : presentation.MapImages[mapNumber - 1]);
 
 			////路線
 			//foreach (Model.Line lineRail in info.lines)
@@ -188,7 +214,7 @@ namespace whr_wpf
 			//}
 
 			// 駅記号を路線の手前に描き、駅名が非表示でも端点から都市情報を開けるようにする。
-			foreach (Station station in info.stations)
+			foreach (Station station in ((GamePageViewModel)DataContext).Stations)
 			{
 				var ellipse = new Ellipse();
 				ellipse.DataContext = station;
@@ -201,7 +227,7 @@ namespace whr_wpf
 				ellipse.MouseLeftButtonDown += (sender, e) =>
 				{
 					var vm = new TownViewModel(station);
-					var window = new TownWindow(vm, info);
+					var window = new TownWindow(vm, presentation.GameInfo);
 					window.ShowDialog();
 				};
 				StationMarkerCanvas.Children.Add(ellipse);

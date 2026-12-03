@@ -9,7 +9,10 @@ namespace whr_wpf.Model
     public sealed record SaveScenario(
         int ScenarioVersion, int BasicYear, SeasonEnum Season, int SteamYear, KamotsuEnum FreightTrend,
         int FarePerKm, int Rpm, int LineMakeCost, int TechCost, int UpperPopulation, int MaxPopulation,
-        int Maps, InfoPosiEnum InfoPosition, int SubsidyStart, int SubsidyEnd, int SubsidyAmount);
+        int Maps, InfoPosiEnum InfoPosition, int SubsidyStart, int SubsidyEnd, int SubsidyAmount)
+    {
+        public InfoPosiEnum[] MapInfoPositions { get; init; } = [];
+    }
 
     public sealed record SavePlay(
         DifficultyLevelEnum? Difficulty, int Year, int Month, int Week, int Deadline, int PopulationBase,
@@ -33,7 +36,10 @@ namespace whr_wpf.Model
 
     public sealed record SaveEngineGoal(PowerEnum Power, int Speed);
     public sealed record SaveWarPeriod(int StartYear, int EndYear, int FreightIndex);
-    public sealed record SaveStation(string Name, StationSize Size, int X, int Y, int Population, int Freight);
+    public sealed record SaveStation(string Name, StationSize Size, int X, int Y, int Population, int Freight)
+    {
+        public int MapNumber { get; init; }
+    }
     public sealed record SaveCar(
         string Name, int Speed, RailTypeEnum Type, CarGaugeEnum Gauge, PowerEnum Power,
         SeatEnum Seat, CarTiltEnum Tilt, int Price);

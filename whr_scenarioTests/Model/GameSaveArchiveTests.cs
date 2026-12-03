@@ -41,10 +41,108 @@ namespace whr_wpf.Model.Tests
         {
             using var files = new ScenarioFiles();
             string path = SavePath(files);
-            WriteZip(path, ("state.json", Encoding.UTF8.GetBytes("""{"formatVersion":2}""")));
+            WriteZip(path, ("state.json", Encoding.UTF8.GetBytes("""{"formatVersion":3}""")));
 
             var error = Assert.ThrowsException<NotSupportedException>(() => GameSaveArchive.Read(path));
-            StringAssert.Contains(error.Message, "2");
+            StringAssert.Contains(error.Message, "3");
+        }
+
+        [TestMethod]
+        public void VersionTwoRestoresAllMapsAndStationNumbersAndProtectsAgainstASingleMapWrite()
+        {
+            using var files = new ScenarioFiles();
+            var game = Start(files);
+            game.Maps = 2;
+            game.stations[0].MapNumber = 2;
+            byte[] second = (byte[])MapPng.Clone();
+            string path = SavePath(files);
+            GameSaveArchive.WriteMultipleMaps(path, game, [MapPng, second], 2, showStationNames: false);
+            byte[] original = File.ReadAllBytes(path);
+
+            var saved = GameSaveArchive.Read(path);
+            Assert.AreEqual(2, saved.ActiveMapNumber);
+            Assert.AreEqual(2, saved.Game.Maps);
+            Assert.IsFalse(saved.ShowStationNames);
+            CollectionAssert.AreEqual(new[] { 2, 0 }, saved.Game.stations.Select(station => station.MapNumber).ToArray());
+            CollectionAssert.AreEqual(second, saved.AdditionalMapPng.Single());
+            Assert.AreSame(saved.Game.stations[0], saved.Game.lines.Single().Start);
+            Assert.ThrowsException<InvalidDataException>(() => GameSaveArchive.Write(path, game, MapPng, true));
+            CollectionAssert.AreEqual(original, File.ReadAllBytes(path));
+        }
+
+        [TestMethod]
+        public void VersionTwoRejectsInvalidMapsAndMissingNumberedImages()
+        {
+            using var files = new ScenarioFiles();
+            var game = Start(files);
+            game.Maps = 2;
+            string path = SavePath(files);
+            GameSaveArchive.WriteMultipleMaps(path, game, [MapPng, MapPng], 2, showStationNames: true);
+            var state = ReadStateJson(path);
+            state["activeMapNumber"] = 3;
+            WriteZip(path, ("state.json", Encoding.UTF8.GetBytes(state.ToJsonString())),
+                ("map1.png", MapPng), ("map2.png", MapPng));
+            Assert.ThrowsException<InvalidDataException>(() => GameSaveArchive.Read(path));
+
+            state["activeMapNumber"] = 2;
+            WriteZip(path, ("state.json", Encoding.UTF8.GetBytes(state.ToJsonString())),
+                ("map1.png", MapPng), ("map1.png", MapPng));
+            Assert.ThrowsException<InvalidDataException>(() => GameSaveArchive.Read(path));
+
+            Assert.IsTrue(state["snapshot"]!["stations"]![0]!.AsObject().Remove("mapNumber"));
+            WriteZip(path, ("state.json", Encoding.UTF8.GetBytes(state.ToJsonString())),
+                ("map1.png", MapPng), ("map2.png", MapPng));
+            var failure = Assert.ThrowsException<InvalidDataException>(() => GameSaveArchive.Read(path));
+            StringAssert.Contains(failure.Message, "JSON");
+        }
+
+        [TestMethod]
+        public void VersionOneMapCountZeroStillReopensAsOneMap()
+        {
+            using var files = new ScenarioFiles();
+            string path = SavePath(files);
+            GameSaveArchive.Write(path, Start(files), MapPng, showStationNames: true);
+            var state = ReadStateJson(path);
+            Assert.IsFalse(state["snapshot"]!["scenario"]!.AsObject().ContainsKey("mapInfoPositions"));
+            Assert.IsFalse(state["snapshot"]!["stations"]![0]!.AsObject().ContainsKey("mapNumber"));
+            state["snapshot"]!["scenario"]!["maps"] = 0;
+            WriteZip(path, ("state.json", Encoding.UTF8.GetBytes(state.ToJsonString())), ("map.png", MapPng));
+
+            var loaded = GameSaveArchive.Read(path);
+            Assert.AreEqual(1, loaded.Game.Maps);
+            Assert.AreEqual(1, loaded.ActiveMapNumber);
+            Assert.AreEqual(0, loaded.AdditionalMapPng.Count);
+            Assert.IsTrue(loaded.Game.stations.All(station => station.MapNumber == 0));
+        }
+
+        [TestMethod]
+        public void SharedCityCountsOnceAtStartAndBothMapsAdvanceTheSameAfterResume()
+        {
+            using var files = new ScenarioFiles();
+            files.ReplaceProperty("version:3", "version:3\nmap:2");
+            files.ReplaceProperty("infoh:0", "infoh:1,4");
+            File.WriteAllText(Path.Combine(files.DirectoryPath, "town.csv"),
+                "同名,1,1,10,20,50,10\n同名,2,1,30,40,900,20\n別の都市,2,1,50,60,100,20\n");
+            var game = Start(files);
+            Assert.AreEqual(600, game.Ap);
+            CollectionAssert.AreEqual(new[] { 100, 1800, 200 }, game.stations.Select(station => station.Population).ToArray());
+            var snapshotCopy = GameInfo.RestoreSaveSnapshot(game.CaptureSaveSnapshot());
+            CollectionAssert.AreEqual(new[] { 1, 2, 2 }, snapshotCopy.stations.Select(station => station.MapNumber).ToArray());
+            CollectionAssert.AreEqual(new[] { InfoPosiEnum.TopLeft, InfoPosiEnum.BottomRight }, snapshotCopy.MapInfoPositions);
+            game.Month = 12;
+            game.Week = 4;
+            string path = SavePath(files);
+            GameSaveArchive.WriteMultipleMaps(path, game, [MapPng, MapPng], 2, showStationNames: true);
+            var resumed = GameSaveArchive.Read(path).Game;
+            CollectionAssert.AreEqual(new[] { InfoPosiEnum.TopLeft, InfoPosiEnum.BottomRight }, resumed.MapInfoPositions);
+
+            game.NextWeek();
+            resumed.NextWeek();
+            Assert.AreEqual(game.Ap, resumed.Ap);
+            CollectionAssert.AreEqual(game.stations.Select(station => station.Population).ToArray(),
+                resumed.stations.Select(station => station.Population).ToArray());
+            Assert.AreEqual(game.stations[0].Population, game.stations[1].Population);
+            Assert.AreEqual(game.CaptureRandomState(), resumed.CaptureRandomState());
         }
 
         [TestMethod]

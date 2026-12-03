@@ -105,6 +105,77 @@ namespace whr_wpf.View.Tests
             Assert.AreEqual(1, errors.Count);
         }
 
+        [STATestMethod]
+        public void SwitchingAndContinuingSelectsTheMatchingImageAndTargetsAfterOriginalMapsAreDeleted()
+        {
+            using var source = new ScenarioFiles();
+            using var target = new ScenarioFiles();
+            source.ReplaceProperty("version:3", "version:3\nmap:2");
+            source.ReplaceProperty("infoh:0", "infoh:1,4");
+            string firstMapPath = Path.Combine(source.DirectoryPath, "map.bmp");
+            string secondMapPath = Path.Combine(source.DirectoryPath, "map2.bmp");
+            byte[] blue = File.ReadAllBytes(firstMapPath);
+            blue[54] = 255;
+            blue[56] = 0;
+            File.WriteAllBytes(secondMapPath, blue);
+            File.WriteAllText(Path.Combine(source.DirectoryPath, "town.csv"),
+                "駅A,1,1,10,20,1000,10\n駅B,1,1,30,40,2000,20\n"
+                + "駅C,2,1,10,20,1500,10\n駅D,2,1,30,40,1800,20\n共通,0,1,50,60,1000,10\n");
+            File.WriteAllText(Path.Combine(source.DirectoryPath, "line.csv"),
+                "第一,0,1,1,50,0\n第二,2,3,1,50,0\n連絡,1,2,1,50,0\n");
+            var presentation = Start(source);
+            var directPage = new GamePage(presentation.GameInfo);
+            directPage.DrawMap();
+            AssertMap(directPage, 1, ["駅A", "駅B", "共通"], "第一", [0, 0, 255]);
+            Click(directPage, "NextMap");
+            AssertMap(directPage, 2, ["駅C", "駅D", "共通"], "第二", [255, 0, 0]);
+            File.Delete(firstMapPath);
+            File.Delete(secondMapPath);
+            string path = Path.Combine(target.DirectoryPath, "複数" + GameSaveArchive.Extension);
+            var errors = new List<Exception>();
+            var page = Create<GamePage>(presentation, true, false, (Func<string?>)(() => path), (Action<Exception>)errors.Add);
+            page.DrawMap();
+            AssertMap(page, 1, ["駅A", "駅B", "共通"], "第一", [0, 0, 255]);
+            Click(page, "PreviousMap");
+            AssertMap(page, 2, ["駅C", "駅D", "共通"], "第二", [255, 0, 0]);
+            Click(page, "NextMap");
+            AssertMap(page, 1, ["駅A", "駅B", "共通"], "第一", [0, 0, 255]);
+            Click(page, "NextMap");
+            Pump(page);
+            var toolbar = (ToolBar)page.FindName("menu");
+            toolbar.Items.OfType<Button>().Single(button => Equals(button.Content, "セーブ")).Command.Execute(null);
+            Assert.AreEqual(0, errors.Count);
+            var menu = Create<MainMenuPage>(null, null, (Func<string?>)(() => path), (Action<Exception>)errors.Add);
+            var frame = OpenMenu(menu);
+            ClickContinue(menu);
+            Assert.AreEqual(0, errors.Count);
+            Assert.IsInstanceOfType<GamePage>(frame.Content);
+            var resumed = (GamePage)frame.Content;
+            resumed.DrawMap();
+            AssertMap(resumed, 2, ["駅C", "駅D", "共通"], "第二", [255, 0, 0]);
+        }
+
+        private static void AssertMap(GamePage page, int mapNumber, string[] stations, string line, byte[] expectedPixel)
+        {
+            Pump(page);
+            Assert.AreEqual($"{mapNumber}/2", ((TextBlock)page.FindName("MapNumberLabel")).Text);
+            var info = (StackPanel)page.FindName("MapInfoPanel");
+            Assert.AreEqual(mapNumber == 1 ? HorizontalAlignment.Left : HorizontalAlignment.Right, info.HorizontalAlignment);
+            Assert.AreEqual(mapNumber == 1 ? VerticalAlignment.Top : VerticalAlignment.Bottom, info.VerticalAlignment);
+            var markers = (Canvas)page.FindName("StationMarkerCanvas");
+            CollectionAssert.AreEqual(stations, markers.Children.OfType<FrameworkElement>()
+                .Select(element => ((Station)element.DataContext).Name).ToArray());
+            var visibleLines = (IEnumerable<Model.Line>)page.DataContext.GetType().GetProperty("Lines")!.GetValue(page.DataContext)!;
+            Assert.AreEqual(line, visibleLines.Single().Name);
+            var image = (BitmapSource)((ImageBrush)((Canvas)page.FindName("MapCanvas")).Background).ImageSource;
+            var actual = new byte[3];
+            new FormatConvertedBitmap(image, PixelFormats.Bgr24, null, 0).CopyPixels(actual, 3, 0);
+            CollectionAssert.AreEqual(expectedPixel, actual);
+        }
+
+        private static void Click(GamePage page, string name)
+            => ((Button)page.FindName(name)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
         private static ScenarioPresentation Start(ScenarioFiles files)
         {
             var presentation = ScenarioPresentation.LoadScenario(files.DirectoryPath);

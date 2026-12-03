@@ -28,8 +28,13 @@ namespace whr_wpf.Model
 
 		private void InitializePopulation()
 		{
-			Ap = checked((int)(stations.Sum(station => (long)station.Population) * 100 / CalculatePopulationRatio()));
+			var cities = GroupStations(stations);
+			Ap = checked((int)(cities.Sum(city => (long)city[0].Population) * 100 / CalculatePopulationRatio()));
 		}
+
+		private IEnumerable<Station[]> GroupStations(IEnumerable<Station> source) => Maps > 1
+			? source.GroupBy(station => station.Name, StringComparer.Ordinal).Select(city => city.ToArray())
+			: source.Select(station => new[] { station });
 
 		private void UpdatePopulation()
 		{
@@ -56,46 +61,26 @@ namespace whr_wpf.Model
 			IEnumerable<Station> stations, IEnumerable<Longway> longwayList, int allPopulation)
 		{
 			if (allPopulation < 0) { throw new ArgumentOutOfRangeException(nameof(allPopulation)); }
-			var stationList = stations.ToList();
+			var cities = GroupStations(stations).ToArray();
 			var longways = longwayList.ToList();
+			var representatives = cities.SelectMany(city => city.Select(station => (station, representative: city[0])))
+				.ToDictionary(pair => pair.station, pair => pair.representative);
 			var shares = new Dictionary<Station, long>();
-			foreach (var station in stationList)
+			foreach (var city in cities)
 			{
-				long share = (long)station.Population * 100;
-				// 直接接続の加算は、路線運行に編成を投入している場合だけ（lct > 0）。
-				foreach (var line in station.BelongingLines)
+				var representative = city[0];
+				long share = (long)representative.Population * 100;
+				// 同じ都市の別マップ側から同一経路を数え直さない。
+				var seenLines = city.Length > 1 ? new HashSet<Line>() : null;
+				var seenLongways = city.Length > 1 ? new HashSet<Longway>() : null;
+				foreach (var station in city)
 				{
-					if (!line.IsExist || line.useCompositionNum <= 0) { continue; }
-					int minutes = line.CalcAverageRequireMinutes();
-					if (minutes <= 0) { continue; }
-					var otherStation = line.Start == station ? line.End : line.Start;
-					share += CalculateConnectedPopulationShare(minutes, otherStation.Population);
+					share += CalculateStationConnectionShare(station, representative, longways,
+						representatives, seenLines, seenLongways);
 				}
-				foreach (var longway in longways.Where(path => path.start == station || path.end == station))
-				{
-					long minutes = 0;
-					bool operated = longway.route.Count > 0;
-					foreach (var line in longway.route)
-					{
-						// 原作のhocは、投入編成のある系統だけを運行本数に加える。
-						long trips = line.runningPerDay + line.belongingKeitoDiagrams
-							.Where(diagram => diagram.useCompositionNum > 0)
-							.Sum(diagram => (long)diagram.runningPerDay);
-						if (!line.IsExist || trips <= 0) { operated = false; break; }
-						int segmentMinutes = line.CalcAverageRequireMinutes();
-						if (segmentMinutes <= 0) { operated = false; break; }
-						minutes += segmentMinutes;
-					}
-					if (!operated) { continue; }
-					var otherStation = longway.start == station ? longway.end : longway.start;
-					share += CalculateConnectedPopulationShare(minutes, otherStation.Population);
-				}
-				// 17はオリジナルの縮小表示時の首都。乗換駅の16にはボーナスを付けない。
-				if (station.Size == StationSize.Capital || (int)station.Size == 17)
-				{
+				if (city.Any(station => station.Size == StationSize.Capital || (int)station.Size == 17))
 					share = share / 10 * 101 / 10;
-				}
-				shares.Add(station, share);
+				shares.Add(representative, share);
 			}
 
 			long totalShare = shares.Values.Sum();
@@ -103,12 +88,61 @@ namespace whr_wpf.Model
 			while (totalShare >= 100000)
 			{
 				totalShare /= 2;
-				foreach (var station in stationList) { shares[station] /= 2; }
+				foreach (var city in cities) { shares[city[0]] /= 2; }
 			}
 			int ratio = CalculatePopulationRatio();
-			return shares.ToDictionary(pair => pair.Key, pair => totalShare == 0
-				? 1
-				: Math.Max(checked((int)((long)allPopulation * ratio * pair.Value / 100 / totalShare)), 1));
+			var population = new Dictionary<Station, int>();
+			foreach (var city in cities)
+			{
+				int value = totalShare == 0 ? 1
+					: Math.Max(checked((int)((long)allPopulation * ratio * shares[city[0]] / 100 / totalShare)), 1);
+				foreach (var station in city) population.Add(station, value);
+			}
+			return population;
+		}
+
+		private long CalculateStationConnectionShare(Station station, Station representative,
+			List<Longway> longways, Dictionary<Station, Station> representatives, HashSet<Line> seenLines, HashSet<Longway> seenLongways)
+		{
+			long share = 0;
+			bool sharedPopulation = Maps > 1;
+			long ConnectedShare(long minutes, Station other)
+			{
+				if (!sharedPopulation) return CalculateConnectedPopulationShare(minutes, other.Population);
+				var city = representatives.GetValueOrDefault(other, other);
+				return ReferenceEquals(city, representative) ? 0 : CalculateConnectedPopulationShare(minutes, city.Population);
+			}
+			// 直接接続の加算は、路線運行に編成を投入している場合だけ（lct > 0）。
+			foreach (var line in station.BelongingLines)
+			{
+				if (seenLines != null && !seenLines.Add(line)) { continue; }
+				if (!line.IsExist || line.useCompositionNum <= 0) { continue; }
+				int minutes = line.CalcAverageRequireMinutes();
+				if (minutes <= 0) { continue; }
+				var otherStation = line.Start == station ? line.End : line.Start;
+				share += ConnectedShare(minutes, otherStation);
+			}
+			foreach (var longway in longways.Where(path => path.start == station || path.end == station))
+			{
+				if (seenLongways != null && !seenLongways.Add(longway)) { continue; }
+				long minutes = 0;
+				bool operated = longway.route.Count > 0;
+				foreach (var line in longway.route)
+				{
+					// 原作のhocは、投入編成のある系統だけを運行本数に加える。
+					long trips = line.runningPerDay + line.belongingKeitoDiagrams
+						.Where(diagram => diagram.useCompositionNum > 0)
+						.Sum(diagram => (long)diagram.runningPerDay);
+					if (!line.IsExist || trips <= 0) { operated = false; break; }
+					int segmentMinutes = line.CalcAverageRequireMinutes();
+					if (segmentMinutes <= 0) { operated = false; break; }
+					minutes += segmentMinutes;
+				}
+				if (!operated) { continue; }
+				var otherStation = longway.start == station ? longway.end : longway.start;
+				share += ConnectedShare(minutes, otherStation);
+			}
+			return share;
 		}
 
 		private static long CalculateConnectedPopulationShare(long minutes, int population)
