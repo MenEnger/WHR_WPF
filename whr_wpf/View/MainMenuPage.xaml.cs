@@ -71,6 +71,31 @@ namespace whr_wpf
 			StartScenario(Path.Combine(AppContext.BaseDirectory, "jnr"), exitOnValidationError: true);
 		}
 
+		private void Tutorial_Click(object sender, RoutedEventArgs e)
+			=> StartTutorial(Path.Combine(AppContext.BaseDirectory, "jnr"));
+
+		internal void StartTutorial(string directory)
+		{
+			ScenarioStatus.Text = string.Empty;
+			GamePage page;
+			try
+			{
+				var presentation = ScenarioPresentation.LoadScenario(directory);
+				page = new GamePage(presentation, TutorialGuide.Start(presentation.GameInfo));
+			}
+			catch (InvalidDataException error)
+			{
+				ScenarioStatus.Text = error.Message;
+				return;
+			}
+			catch (Exception error)
+			{
+				reportScenarioReadError(error);
+				return;
+			}
+			GamePage.NavigateWithoutHistory(NavigationService, page);
+		}
+
 		private void Scenario_Click(object sender, RoutedEventArgs e)
 		{
 			ScenarioStatus.Text = string.Empty;

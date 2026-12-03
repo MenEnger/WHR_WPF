@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Navigation;
 using System.Windows.Shapes;
 using whr_wpf.Model;
 using whr_wpf.ViewModel;
@@ -18,6 +19,8 @@ namespace whr_wpf
 		private readonly ScenarioPresentation presentation;
 		private readonly Func<string> chooseSaveFile;
 		private readonly Action<Exception> reportSaveError;
+		private readonly TutorialGuide tutorial;
+		internal bool IsTutorial => tutorial != null;
 
 		public GamePage(GameInfo gameInfo) : this(new ScenarioPresentation(gameInfo))
 		{
@@ -29,14 +32,84 @@ namespace whr_wpf
 
 		internal GamePage(ScenarioPresentation presentation, bool showStationNames, bool showModeMessage,
 			Func<string> chooseSaveFile = null, Action<Exception> reportSaveError = null)
+			: this(presentation, showStationNames, showModeMessage, chooseSaveFile, reportSaveError, null)
+		{
+		}
+
+		internal GamePage(ScenarioPresentation presentation, TutorialGuide tutorial)
+			: this(presentation, true, false, null, null, tutorial)
+		{
+		}
+
+		private GamePage(ScenarioPresentation presentation, bool showStationNames, bool showModeMessage,
+			Func<string> chooseSaveFile, Action<Exception> reportSaveError, TutorialGuide tutorial)
 		{
 			InitializeComponent();
 			this.presentation = presentation;
+			this.tutorial = tutorial;
 			this.chooseSaveFile = chooseSaveFile ?? (() => GameSavePresentation.ChooseSavePath(Window.GetWindow(this)));
 			this.reportSaveError = reportSaveError ?? (error => GameSavePresentation.ShowError(Window.GetWindow(this), "セーブエラー", error));
-			DataContext = new GamePageViewModel(presentation.GameInfo, this) { ShowStationNames = showStationNames };
+			var viewModel = IsTutorial
+				? new GamePageViewModel(presentation.GameInfo, this, EndTutorialAfterGameOver)
+				: new GamePageViewModel(presentation.GameInfo, this);
+			viewModel.ShowStationNames = showStationNames;
+			DataContext = viewModel;
 			Loaded += (s, e) => { DrawMap(); };
 			if (showModeMessage) Loaded += ShowModeMessageAsync;
+			if (IsTutorial)
+			{
+				PracticeGuide.Visibility = Visibility.Visible;
+				ShowPracticeStep();
+			}
+		}
+
+		private void ShowPracticeStep()
+		{
+			PracticeStep.Text = tutorial.IsComplete ? "練習完了" : $"練習 {tutorial.Step + 1} / 4";
+			PracticeInstructions.Text = tutorial.Instructions;
+			PracticeConfirm.Visibility = tutorial.IsComplete ? Visibility.Collapsed : Visibility.Visible;
+			PracticeStatus.Text = string.Empty;
+		}
+
+		private void PracticeConfirm_Click(object sender, RoutedEventArgs e)
+		{
+			if (tutorial.ConfirmStep()) ShowPracticeStep();
+			else PracticeStatus.Text = "操作結果を確認できませんでした。上の手順を確認してください。";
+		}
+
+		internal void ConfirmExit(Func<bool> confirmTutorialExit = null)
+		{
+			if (!IsTutorial)
+			{
+				ApplicationUtil.Exit(presentation.GameInfo);
+				return;
+			}
+			confirmTutorialExit ??= () => MessageBox.Show("練習を終了してタイトルに戻りますか？", "練習の終了",
+				MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+			if (confirmTutorialExit())
+			{
+				ReturnFromTutorial();
+			}
+		}
+
+		private void EndTutorialAfterGameOver(GameOverFailure failure)
+		{
+			MessageBox.Show(GameFailureFormatter.Format(failure), "練習の終了", MessageBoxButton.OK, MessageBoxImage.Information);
+			ReturnFromTutorial();
+		}
+
+		private void ReturnFromTutorial() => NavigateWithoutHistory(NavigationService, new MainMenuPage());
+
+		internal static void NavigateWithoutHistory(NavigationService navigation, Page target)
+		{
+			// 遷移が完了してから履歴を除き、ショートカットでも古い練習画面に戻れないようにする。
+			void ForgetPreviousPages(object sender, NavigationEventArgs args)
+			{
+				navigation.Navigated -= ForgetPreviousPages;
+				while (navigation.RemoveBackEntry() != null) { }
+			}
+			navigation.Navigated += ForgetPreviousPages;
+			if (!navigation.Navigate(target)) navigation.Navigated -= ForgetPreviousPages;
 		}
 
 		private void ShowModeMessageAsync(object sender, EventArgs e)
@@ -49,6 +122,7 @@ namespace whr_wpf
 
 		internal void SaveGame(bool showStationNames)
 		{
+			if (IsTutorial) return;
 			try
 			{
 				string path = chooseSaveFile();

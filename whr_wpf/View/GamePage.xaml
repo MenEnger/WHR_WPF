@@ -129,6 +129,17 @@
                 <TextBlock Text="{Binding Outlay}" Foreground="White" FontSize="24" TextAlignment="Left" />
                 <TextBlock Text="{Binding Benefit}" Foreground="{Binding BenefitColor}" FontSize="24" TextAlignment="Left" />
             </StackPanel>
+            <Expander x:Name="PracticeGuide" Header="練習ガイド" IsExpanded="True" Visibility="Collapsed"
+                      HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="350" Margin="12"
+                      Padding="8" Background="#F5F5F5" Foreground="#183140">
+                <StackPanel>
+                    <TextBlock x:Name="PracticeStep" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="PracticeInstructions" TextWrapping="Wrap" Margin="0,6,0,6"/>
+                    <Button x:Name="PracticeConfirm" Content="確認して次へ" Click="PracticeConfirm_Click"
+                            HorizontalAlignment="Left" Padding="8,2"/>
+                    <TextBlock x:Name="PracticeStatus" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                </StackPanel>
+            </Expander>
         </Grid>
 
     </Grid>
