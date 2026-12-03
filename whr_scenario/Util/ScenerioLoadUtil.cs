@@ -1,6 +1,7 @@
 using Microsoft.VisualBasic.FileIO;
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
@@ -37,73 +38,14 @@ namespace whr_wpf.Util
 			string modPath = Path.Combine(baseDir, "index.mod");
 			var context = new ReadContext(modPath, ScenarioReadStage.Settings);
 			List<string> modLines = context.Read(() => File.ReadAllLines(modPath, GetScenarioEncoding(modPath)).ToList());
-			gameInfo.ScenerioVersion = context.Number(context.Property(modLines, "version", true), "version");
-			gameInfo.BasicYear = context.Number(context.Property(modLines, "basicyear", true), "basicyear");
-			gameInfo.Season = (SeasonEnum)context.Number(context.Property(modLines, "season", true), "season");
-			gameInfo.SteamYear = context.Number(context.Property(modLines, "steamyear", true), "steamyear");
-			gameInfo.Kamotu = (KamotsuEnum)context.Number(context.Property(modLines, "kamotu", true), "kamotu");
-			gameInfo.FarePerKm = context.Number(context.Property(modLines, "km", true), "km");
-			gameInfo.Rpm = context.Number(context.Property(modLines, "rpm", true), "rpm");
-			gameInfo.LineMakeCost = context.Number(context.Property(modLines, "linemc", true), "linemc");
-			gameInfo.TechCost = context.Number(context.Property(modLines, "tecc", true), "tecc");
-			string mapSetting = context.Property(modLines, "map");
-			gameInfo.Maps = mapSetting == null ? 1 : Math.Max(1, context.Number(mapSetting, "map"));
-			if (gameInfo.Maps > MaximumMapCount)
-				throw context.Error(ScenarioReadError.NumberOutOfRange, property: "map");
-			string infoPosition = context.Property(modLines, "infoh", true);
-			if (gameInfo.Maps > 1)
-			{
-				var positions = infoPosition.Split(',').Select(value => (InfoPosiEnum)context.Number(value, "infoh")).ToArray();
-				if (positions.Length > gameInfo.Maps)
-					throw context.Error(ScenarioReadError.InvalidSetting, property: "infoh");
-				gameInfo.MapInfoPositions = Enumerable.Range(0, gameInfo.Maps)
-					.Select(index => positions[Math.Min(index, positions.Length - 1)]).ToArray();
-				gameInfo.InfoPosi = positions[0];
-			}
-			else gameInfo.InfoPosi = (InfoPosiEnum)context.Number(infoPosition, "infoh");
-
-			var hojo = context.Property(modLines, "hojo", true).Split(",");
-			gameInfo.HojoStartYear = context.Number(context.Field(hojo, 0, "hojo"), "hojo");
-			gameInfo.HojoEndYear = context.Number(context.Field(hojo, 1, "hojo"), "hojo");
-			gameInfo.HojoAmount = context.Number(context.Field(hojo, 2, "hojo"), "hojo");
-
-			gameInfo.warModeList = CreateWarModeList(context.Properties(modLines, "warmode"), context);
-
-			//バリデーションor値補正
-			if (gameInfo.ScenerioVersion < 1)
-			{
-				throw new ScenarioValidationException(ScenarioValidationError.InvalidVersion, modPath, "version", gameInfo.ScenerioVersion);
-			}
-			if (gameInfo.BasicYear < 0)
-			{
-				throw new ScenarioValidationException(ScenarioValidationError.InvalidBasicYear, modPath, "basicyear", gameInfo.BasicYear);
-			}
-			//kamotuはenum定義なので一旦見送り。他のenumもチェックを一旦見送り
-			if (gameInfo.Rpm < 1)
-			{
-				gameInfo.Rpm = 100;
-			}
-			if (gameInfo.SteamYear < 1)
-			{
-				gameInfo.SteamYear = int.MaxValue;
-			}
-			if (gameInfo.LineMakeCost < 1)
-			{
-				gameInfo.LineMakeCost = 100;
-			}
-			if (gameInfo.TechCost < 1)
-			{
-				gameInfo.TechCost = 100;
-			}
+			var settings = ReadScenarioSettings(baseDir, modPath, context, modLines);
+			gameInfo.InitializeScenarioSettings(settings);
 
 			// 地図は参照先のみ記録し、画像の読込は表示側へ任せる。
-			string primary = Path.GetFullPath(Path.Combine(baseDir, "map.bmp"));
-			string numbered = Path.GetFullPath(Path.Combine(baseDir, "map1.bmp"));
-			gameInfo.MapImagePath = !File.Exists(primary) && File.Exists(numbered) ? numbered : primary;
 			if (prepareMap != null)
 			{
-				prepareMap(gameInfo.MapImagePath);
-				for (int number = 2; number <= gameInfo.Maps; number++)
+				prepareMap(settings.MainMapPath);
+				for (int number = 2; number <= settings.MapCount; number++)
 					prepareMap(Path.GetFullPath(Path.Combine(baseDir, $"map{number}.bmp")));
 			}
 
@@ -129,6 +71,61 @@ namespace whr_wpf.Util
 			// モードの人口補正・技術設定が適用された後でApを初期化する。
 
 			return gameInfo;
+		}
+
+		private static ScenarioSettings ReadScenarioSettings(string baseDir, string modPath, ReadContext context,
+			List<string> modLines)
+		{
+			int version = context.Number(context.Property(modLines, "version", true), "version");
+			int basicYear = context.Number(context.Property(modLines, "basicyear", true), "basicyear");
+			var season = (SeasonEnum)context.Number(context.Property(modLines, "season", true), "season");
+			int steamYear = context.Number(context.Property(modLines, "steamyear", true), "steamyear");
+			var cargo = (KamotsuEnum)context.Number(context.Property(modLines, "kamotu", true), "kamotu");
+			int fare = context.Number(context.Property(modLines, "km", true), "km");
+			int rpm = context.Number(context.Property(modLines, "rpm", true), "rpm");
+			int lineCost = context.Number(context.Property(modLines, "linemc", true), "linemc");
+			int techCost = context.Number(context.Property(modLines, "tecc", true), "tecc");
+			string mapSetting = context.Property(modLines, "map");
+			int mapCount = mapSetting == null ? 1 : Math.Max(1, context.Number(mapSetting, "map"));
+			if (mapCount > MaximumMapCount)
+				throw context.Error(ScenarioReadError.NumberOutOfRange, property: "map");
+
+			string rawPosition = context.Property(modLines, "infoh", true);
+			InfoPosiEnum infoPosition;
+			ImmutableArray<InfoPosiEnum> mapInfoPositions = [];
+			if (mapCount > 1)
+			{
+				var positions = rawPosition.Split(',').Select(value => (InfoPosiEnum)context.Number(value, "infoh")).ToArray();
+				if (positions.Length > mapCount)
+					throw context.Error(ScenarioReadError.InvalidSetting, property: "infoh");
+				mapInfoPositions = Enumerable.Range(0, mapCount)
+					.Select(index => positions[Math.Min(index, positions.Length - 1)]).ToImmutableArray();
+				infoPosition = positions[0];
+			}
+			else infoPosition = (InfoPosiEnum)context.Number(rawPosition, "infoh");
+
+			var subsidy = context.Property(modLines, "hojo", true).Split(",");
+			int subsidyStart = context.Number(context.Field(subsidy, 0, "hojo"), "hojo");
+			int subsidyEnd = context.Number(context.Field(subsidy, 1, "hojo"), "hojo");
+			int subsidyAmount = context.Number(context.Field(subsidy, 2, "hojo"), "hojo");
+			var wars = ReadWarPeriods(context.Properties(modLines, "warmode"), context).ToImmutableArray();
+
+			if (version < 1)
+				throw new ScenarioValidationException(ScenarioValidationError.InvalidVersion, modPath, "version", version);
+			if (basicYear < 0)
+				throw new ScenarioValidationException(ScenarioValidationError.InvalidBasicYear, modPath, "basicyear", basicYear);
+
+			string primary = Path.GetFullPath(Path.Combine(baseDir, "map.bmp"));
+			string numbered = Path.GetFullPath(Path.Combine(baseDir, "map1.bmp"));
+			return new ScenarioSettings
+			{
+				Version = version, BasicYear = basicYear, Season = season, Cargo = cargo, FarePerKm = fare,
+				SteamYear = steamYear < 1 ? int.MaxValue : steamYear,
+				Rpm = rpm < 1 ? 100 : rpm, LineMakeCost = lineCost < 1 ? 100 : lineCost, TechCost = techCost < 1 ? 100 : techCost,
+				SubsidyStartYear = subsidyStart, SubsidyEndYear = subsidyEnd, SubsidyAmount = subsidyAmount,
+				MapCount = mapCount, InfoPosition = infoPosition, MapInfoPositions = mapInfoPositions, WarPeriods = wars,
+				MainMapPath = !File.Exists(primary) && File.Exists(numbered) ? numbered : primary,
+			};
 		}
 
 		// 元シナリオのShift_JISと、新規シナリオのUTF-8を読み込む。
@@ -276,19 +273,20 @@ namespace whr_wpf.Util
 		/// </summary>
 		/// <param name="warModeStringList">戦時モードの文字列リスト</param>
 		/// <returns></returns>
-		public static List<WarMode> CreateWarModeList(List<string> warModeStringList) => CreateWarModeList(warModeStringList, null);
-		private static List<WarMode> CreateWarModeList(List<string> warModeStringList, ReadContext context)
+		public static List<WarMode> CreateWarModeList(List<string> warModeStringList) => ReadWarPeriods(warModeStringList, null)
+			.Select(item => new WarMode { StartYear = item.StartYear, EndYear = item.EndYear, kamotsuIndex = item.CargoIndex })
+			.ToList();
+
+		private static IEnumerable<ScenarioWarPeriod> ReadWarPeriods(List<string> warModeStringList, ReadContext context)
 		{
 			return warModeStringList.Select(warmodeStr =>
 			{
 				var arr = warmodeStr.Split(',');
-				return new WarMode
-				{
-					StartYear = Number(Field(arr, 0, context, "warmode"), context, "warmode"),
-					EndYear = Number(Field(arr, 1, context, "warmode"), context, "warmode"),
-					kamotsuIndex = Number(Field(arr, 2, context, "warmode"), context, "warmode"),
-				};
-			}).ToList();
+				return new ScenarioWarPeriod(
+					Number(Field(arr, 0, context, "warmode"), context, "warmode"),
+					Number(Field(arr, 1, context, "warmode"), context, "warmode"),
+					Number(Field(arr, 2, context, "warmode"), context, "warmode"));
+			});
 		}
 
 		/// <summary>

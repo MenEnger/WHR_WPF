@@ -60,5 +60,48 @@ namespace whr_wpf.Model.Tests
             var error = Assert.ThrowsException<IOException>(() => ScenerioLoadUtil.LoadFile(files.DirectoryPath, _ => throw failure));
             Assert.AreSame(failure, error);
         }
+
+        [TestMethod]
+        public void InjectedRandomIsInitializedBeforeMissingSettingsOrMapFailure()
+        {
+            using var files = new ScenarioFiles();
+            var randomForCallback = new CountingRandom();
+            var mapFailure = new IOException("地図を確保できません");
+            var caught = Assert.ThrowsException<IOException>(() => ScenerioLoadUtil.LoadFile(files.DirectoryPath, _ =>
+            {
+                Assert.AreEqual(4, randomForCallback.EconomyCalls);
+                throw mapFailure;
+            }, randomForCallback));
+            Assert.AreSame(mapFailure, caught);
+            Assert.AreEqual(4, randomForCallback.EconomyCalls);
+
+            File.Delete(Path.Combine(files.DirectoryPath, "index.mod"));
+            var randomForMissingFile = new CountingRandom();
+            var missing = Assert.ThrowsException<ScenarioReadException>(() =>
+                ScenerioLoadUtil.LoadFile(files.DirectoryPath, null!, randomForMissingFile));
+            Assert.AreEqual(ScenarioReadStage.Settings, missing.Stage);
+            Assert.AreEqual(4, randomForMissingFile.EconomyCalls);
+        }
+
+        [TestMethod]
+        public void WarSettingReadFailurePrecedesVersionValidation()
+        {
+            using var files = new ScenarioFiles();
+            files.ReplaceProperty("version:3", "version:0\nwarmode:aaa,1918,125");
+            var error = Assert.ThrowsException<ScenarioReadException>(() => ScenerioLoadUtil.LoadFile(files.DirectoryPath));
+            Assert.AreEqual(ScenarioReadStage.Settings, error.Stage);
+            Assert.AreEqual("warmode", error.PropertyName);
+        }
+
+        private sealed class CountingRandom : Random
+        {
+            public int EconomyCalls { get; private set; }
+
+            public override int Next(int minValue, int maxValue)
+            {
+                if ((minValue, maxValue) == (0, 360)) EconomyCalls++;
+                return minValue;
+            }
+        }
     }
 }
