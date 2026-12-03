@@ -12,6 +12,39 @@ namespace whr_wpf.View.Tests
     public class CompositionDeletionWindowTests
     {
         [STATestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void AssignedCompositionCannotBeDeletedFromTheWindow(bool throughService)
+        {
+            var game = new GameInfo();
+            var selected = new DefautltComposition { Name = "使用中の編成", Price = 19 };
+            selected.Release(2);
+            game.compositions.Add(selected);
+            if (throughService) game.diagrams.Add(new KeitoDiagram { useComposition = selected });
+            else game.lines.Add(new Model.Line { useComposition = selected });
+            var funds = game.Money;
+            var errors = new List<string>();
+            var window = new CompositionManageWindow(game);
+            try
+            {
+                window.DataContext = Activator.CreateInstance(window.DataContext.GetType(), game, window,
+                    (Func<string, bool>)(_ => throw new AssertFailedException("使用中の編成では売却確認を開かない。")),
+                    (Action<string>)errors.Add);
+                var list = (ComboBox)window.FindName("CompositionList");
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                list.SelectedItem = selected;
+                Invoke((Button)window.FindName("DeleteCompositionButton"));
+
+                Assert.AreEqual("路線または系統に設定されている編成は削除できません。", errors.Single());
+                Assert.AreSame(selected, list.SelectedItem);
+                Assert.AreSame(selected, game.compositions.Single());
+                Assert.AreEqual(2, selected.HeldUnits);
+                Assert.AreEqual(funds, game.Money);
+            }
+            finally { window.Close(); }
+        }
+
+        [STATestMethod]
         public void ConfirmationShowsTheTotalAndCancellationPreservesTheSelection()
         {
             var game = new GameInfo();
