@@ -31,6 +31,7 @@ namespace whr_wpf.ViewModel
 		public ICommand NextWeek { get; set; }
 		public ICommand NextMonth { get; set; }
 		public ICommand Line { get; set; }
+		public ICommand SemiautomaticService { get; }
 		public ICommand TechDevelop { get; set; }
 		public ICommand Vehicle { get; set; }
 		public ICommand LineFinancialOverview { get; }
@@ -116,6 +117,7 @@ namespace whr_wpf.ViewModel
 			NextWeek = new NextWeekCommand(this);
 			NextMonth = new NextMonthCommand(this);
 			Line = new LineCommand(this);
+			SemiautomaticService = new SemiautomaticServiceCommand(this);
 			TechDevelop = new TechDevCommand(this);
 			Vehicle = new VehicleCommand(this);
 			LineFinancialOverview = new LineFinancialOverviewCommand(this);
@@ -207,6 +209,17 @@ namespace whr_wpf.ViewModel
 				var page = new DiagramInfoPage(vm.GameInfo.lastSeenKeito ?? vm.GameInfo.diagrams[0], vm.GameInfo);
 				var window = new ToolWindow(page);
 				window.ShowDialog();
+			}
+		}
+
+		private sealed class SemiautomaticServiceCommand(GamePageViewModel vm) : CommandBase
+		{
+			public override bool CanExecute(object parameter) => !vm.inProcessing && vm.GameInfo.lines.Any(line => line.IsExist);
+
+			public override void Execute(object parameter)
+			{
+				if (!CanExecute(parameter)) return;
+				new ServicePlanWindow(vm.GameInfo) { Owner = Window.GetWindow(vm.page) }.ShowDialog();
 			}
 		}
 
