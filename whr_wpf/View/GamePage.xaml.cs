@@ -3,7 +3,6 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using whr_wpf.Model;
 using whr_wpf.ViewModel;
@@ -16,31 +15,49 @@ namespace whr_wpf
 	/// </summary>
 	public partial class GamePage : Page
 	{
-		private GameInfo gameInfo;
-		private readonly BitmapImage mapImage;
+		private readonly ScenarioPresentation presentation;
+		private readonly Func<string> chooseSaveFile;
+		private readonly Action<Exception> reportSaveError;
 
 		public GamePage(GameInfo gameInfo) : this(new ScenarioPresentation(gameInfo))
 		{
 		}
 
-		public GamePage(ScenarioPresentation presentation)
+		public GamePage(ScenarioPresentation presentation) : this(presentation, showStationNames: true, showModeMessage: true)
 		{
-			var gameInfo = presentation.GameInfo;
-			mapImage = presentation.MapImage;
-			InitializeComponent();
+		}
 
-			this.gameInfo = gameInfo;
-			this.DataContext = new GamePageViewModel(gameInfo, this);
+		internal GamePage(ScenarioPresentation presentation, bool showStationNames, bool showModeMessage,
+			Func<string> chooseSaveFile = null, Action<Exception> reportSaveError = null)
+		{
+			InitializeComponent();
+			this.presentation = presentation;
+			this.chooseSaveFile = chooseSaveFile ?? (() => GameSavePresentation.ChooseSavePath(Window.GetWindow(this)));
+			this.reportSaveError = reportSaveError ?? (error => GameSavePresentation.ShowError(Window.GetWindow(this), "セーブエラー", error));
+			DataContext = new GamePageViewModel(presentation.GameInfo, this) { ShowStationNames = showStationNames };
 			Loaded += (s, e) => { DrawMap(); };
-			Loaded += ShowModeMessageAsync;
+			if (showModeMessage) Loaded += ShowModeMessageAsync;
 		}
 
 		private void ShowModeMessageAsync(object sender, EventArgs e)
 		{
 			Task.Run(() =>
 			{
-				MessageBox.Show(gameInfo.SelectedMode.Message);
+				MessageBox.Show(presentation.GameInfo.SelectedMode.Message);
 			});
+		}
+
+		internal void SaveGame(bool showStationNames)
+		{
+			try
+			{
+				string path = chooseSaveFile();
+				if (path != null) GameSavePresentation.Write(path, presentation, showStationNames);
+			}
+			catch (Exception error) when (GameSavePresentation.IsFileOperationFailure(error))
+			{
+				reportSaveError(error);
+			}
 		}
 
 		private void MapContextMenu_Opening(object sender, ContextMenuEventArgs e)
@@ -71,10 +88,10 @@ namespace whr_wpf
 		{
 			StationMarkerCanvas.Children.Clear();
 
-			var info = gameInfo;
+			var info = presentation.GameInfo;
 
 			//地図
-			MapCanvas.Background = new ImageBrush(mapImage);
+			MapCanvas.Background = new ImageBrush(presentation.MapImage);
 
 			////路線
 			//foreach (Model.Line lineRail in info.lines)
@@ -110,7 +127,7 @@ namespace whr_wpf
 				ellipse.MouseLeftButtonDown += (sender, e) =>
 				{
 					var vm = new TownViewModel(station);
-					var window = new TownWindow(vm, gameInfo);
+					var window = new TownWindow(vm, info);
 					window.ShowDialog();
 				};
 				StationMarkerCanvas.Children.Add(ellipse);

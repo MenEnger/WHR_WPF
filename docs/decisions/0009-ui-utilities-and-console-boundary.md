@@ -3,6 +3,8 @@
 日付: 2026-10-06
 状態: 採用。ADR 0006の段階的な実装。関連Issue #25・#28。
 
+#9による保存・再開の実装と旧案内メソッドの削除は [ADR 0043](0043-wpf-save-and-continue.md) に記録した。
+
 ## 背景と判断
 
 `ApplicationUtil` は終了確認・保存不可の案内と、呼び出しのないテキスト読込・旧バイナリ保存APIを同居させていた。UI操作に使う `Exit`・`ForceExit`・`LoadData`・`SaveData` を残し、クラスを `View/ApplicationUtil.cs` へ移す。名前空間・呼び出し方・文言・終了判断は維持する。

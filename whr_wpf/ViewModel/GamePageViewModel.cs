@@ -308,7 +308,7 @@ namespace whr_wpf.ViewModel
 			GamePageViewModel vm;
 			public SaveCommand(GamePageViewModel vm) => this.vm = vm;
 			public override bool CanExecute(object parameter) => !vm.inProcessing;
-			public override void Execute(object parameter) => ApplicationUtil.SaveData(vm.GameInfo);
+			public override void Execute(object parameter) => vm.page.SaveGame(vm.ShowStationNames);
 		}
 
 		class ExitCommand : CommandBase
