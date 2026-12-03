@@ -323,30 +323,25 @@ namespace whr_wpf.Model
 
 			ValidateCompositionAcceptable(newComposition, gameInfo);
 
-			//現在の各路線のダイヤ設定を保存
-			ImmutableDictionary<Line, DiagramType> originalDiagram = route.ToImmutableDictionary(line => line, line => line.diagram);
-
-			int newUseCompositionNum = newUseCompositionNum = CalcUseCompositionNum(newComposition, runningPerDay, lineDiagramPairs);
-
-			int available = newComposition.HeldUnits;
-			int calculatedMissing = CalcMissingCompositions(newComposition, runningPerDay, lineDiagramPairs);
-			if (available < calculatedMissing)
+			int required = CalcUseCompositionNum(newComposition, runningPerDay, lineDiagramPairs);
+			var stock = ServiceStockAvailability.For(required, newComposition, useComposition, useCompositionNum);
+			if (stock.Missing > 0)
 			{
-				//例外発生時は復元
-				//route.ForEach(line => line.diagram = originalDiagram[line]);
 				throw new ServiceSettingRejectedException(new(ServiceSettingTarget.Through,
 					ServiceSettingRejectionReason.StockUnavailable, Name, runningPerDay)
 				{
-					RequiredUnits = newUseCompositionNum,
-					AvailableUnits = available,
-					CalculatedMissingUnits = calculatedMissing,
+					RequiredUnits = required,
+					AvailableUnits = stock.Available,
+					CalculatedMissingUnits = stock.Missing,
 				});
 			}
 
+			if (useComposition != null && !ReferenceEquals(useComposition, newComposition))
+				ServiceStockAvailability.AfterReturn(useComposition, useCompositionNum);
 			ReleaseComposition();
-			newComposition.Use(newUseCompositionNum);
+			newComposition.Use(required);
 			useComposition = newComposition;
-			useCompositionNum = newUseCompositionNum;
+			useCompositionNum = required;
 			this.runningPerDay = runningPerDay;
 			route.ForEach(line => line.diagram = lineDiagramPairs[line]);
 		}
@@ -360,19 +355,8 @@ namespace whr_wpf.Model
 		/// <returns></returns>
 		public int CalcMissingCompositions(IComposition newComposition, int runningPerDay, ImmutableDictionary<Line, DiagramType> lineDiagramPairs)
 		{
-			int newUseCompNum = CalcUseCompositionNum(newComposition, runningPerDay, lineDiagramPairs);
-
-			if (useComposition == newComposition)
-			{
-				//現行運用分を引き継いで使用パターン
-				int missing = newUseCompNum - useCompositionNum - newComposition.HeldUnits;
-				return missing > 0 ? missing : 0;
-			}
-			else
-			{
-				//編成変更パターン
-				return newUseCompNum - newComposition.HeldUnits;
-			}
+			int required = CalcUseCompositionNum(newComposition, runningPerDay, lineDiagramPairs);
+			return ServiceStockAvailability.For(required, newComposition, useComposition, useCompositionNum).Missing;
 		}
 
 		/// <summary>
