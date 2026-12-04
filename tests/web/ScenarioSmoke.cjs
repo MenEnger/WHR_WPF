@@ -47,6 +47,7 @@ year:1890
 money:10000
 elect:200
 message:内陸を開発します。
+lk:0,3,0
 ltn:1,1,1
 lbs:60,60,60
 las:1,1,1
@@ -98,6 +99,12 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         assert.equal(await technology.getByRole("row").filter({ hasText: "電気モーター" }).locator("td:last-child").textContent(), "0円");
         await technologyButton.tap();
         await testVehicleDevelopment(page, tenThousandYen);
+        await page.getByRole("group", { name: "一覧の表示対象" }).getByRole("button", { name: /^路線/ }).tap();
+        await page.getByRole("list", { name: "路線一覧" }).getByRole("button", { name: /Inland/ }).tap();
+        const directHeading = page.getByText("直接ダイヤ設定", { exact: true });
+        await directHeading.tap();
+        const directBeforeCreation = page.getByRole("group", { name: "直接ダイヤ設定" });
+        await directBeforeCreation.getByText(/編成管理で編成を作成/).waitFor();
         const manage = page.getByRole("button", { name: "編成管理", exact: true });
         await manage.tap();
         const compositions = page.getByRole("region", { name: "編成管理" });
@@ -112,6 +119,8 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         assert.equal(await compositions.getByRole("button", { name: "編成を作成" }).isDisabled(), true);
         await count.fill("1");
         await compositions.getByRole("button", { name: "編成を作成" }).tap();
+        await directBeforeCreation.getByLabel("使用する編成").getByRole("option", { name: /沿岸連絡編成/ }).waitFor({ state: "attached" });
+        await directHeading.tap();
         const composition = compositions.getByRole("list", { name: "登録済み編成" }).getByRole("listitem");
         await composition.getByText("沿岸連絡編成").waitFor();
         assert.equal(await composition.count(), 1);
@@ -137,12 +146,25 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         await accept.tap();
         await composition.getByText("余剰 1 編成").waitFor();
         await manage.tap();
+        const network = page.getByRole("group", { name: "一覧の表示対象" });
+        await network.getByRole("button", { name: /^路線/ }).click();
+        await page.getByRole("list", { name: "路線一覧" }).getByRole("button", { name: /Inland/ }).click();
+        await page.getByText("直接ダイヤ設定", { exact: true }).tap();
+        const direct = page.getByRole("group", { name: "直接ダイヤ設定" });
+        await direct.getByLabel("使用する編成").selectOption({ label: "沿岸連絡編成（41 km/h・余剰 1）" });
+        await direct.getByLabel("直接運行（本/日）").fill("1");
+        await direct.getByRole("button", { name: "ダイヤを設定" }).tap();
+        await direct.getByText("直接ダイヤを設定しました。").waitFor();
+        await direct.getByText("1 本/日", { exact: true }).waitFor();
+        await direct.getByLabel("直接運行（本/日）").fill("0");
+        await direct.getByRole("button", { name: "ダイヤを設定" }).tap();
+        await direct.getByLabel("使用する編成").getByRole("option", { name: /余剰 1/ }).waitFor({ state: "attached" });
         const map = page.getByRole("group", { name: "鉄道路線図の地図" });
         await map.getByRole("button", { name: "Bay", exact: true }).waitFor();
         await map.getByRole("button", { name: "Common", exact: true }).waitFor();
         assert.equal(await map.getByRole("button", { name: /SharedLink/ }).count(), 0);
         assert.deepEqual(await pixel(map), [85, 45, 30]);
-        await page.getByRole("group", { name: "一覧の表示対象" }).getByRole("button", { name: /^路線/ }).click();
+        await network.getByRole("button", { name: /^路線/ }).click();
         await page.getByRole("list", { name: "路線一覧" }).getByRole("button", { name: /SharedLink/ }).click();
         await page.getByRole("heading", { name: /SharedLink/ }).waitFor();
         await page.getByText("地図間の路線", { exact: true }).waitFor();

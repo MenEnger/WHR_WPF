@@ -54,6 +54,10 @@
             {
                 <RouteWorks @key="routeDetails" Game="Game" Route="routeDetails" Applied="Applied" />
             }
+            @if (routeDetails.IsExist)
+            {
+                <DirectService @key="(Game, routeDetails)" Game="Game" Route="routeDetails" Locked="@(!CanOperate)" Applied="Applied" />
+            }
         }
     </section>
 </aside>

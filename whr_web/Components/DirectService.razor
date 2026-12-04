@@ -1,0 +1,192 @@
+<details class="route-works direct-service">
+    <summary>直接ダイヤ設定</summary>
+    <div role="group" aria-label="直接ダイヤ設定">
+        <dl class="work-quote">
+            <div><dt>現在の直接運行</dt><dd>@Route.runningPerDay 本/日</dd></div>
+            <div><dt>系統列車</dt><dd>@Route.TripsOfBelongingDiagrams 本/日</dd></div>
+            <div><dt>直接運行の上限</dt><dd>@Route.GetDirectServiceLimit(Game) 本/日</dd></div>
+            @if (Route.useComposition is { } current)
+            {
+                <div><dt>現在の編成</dt><dd>@current.Name</dd></div>
+            }
+        </dl>
+        @if (Game.compositions.Count == 0)
+        {
+            <p>編成管理で編成を作成してください。</p>
+        }
+        else
+        {
+            <fieldset disabled="@Locked">
+                <div class="work-fields">
+                    <div>
+                        <label for="direct-composition">使用する編成</label>
+                        <select id="direct-composition" value="@SelectedIndex" @onchange="SelectComposition">
+                            <option value="">編成を選ぶ</option>
+                            @for (int index = 0; index < Game.compositions.Count; index++)
+                            {
+                                var option = Game.compositions[index];
+                                <option value="@index" selected="@ReferenceEquals(option, selected)">@option.Name（@option.BestSpeed km/h・余剰 @option.HeldUnits）</option>
+                            }
+                        </select>
+                    </div>
+                    <div>
+                        <label for="direct-trips">直接運行（本/日）</label>
+                        <input id="direct-trips" type="text" inputmode="numeric" value="@trips" @oninput="ChangeTrips" />
+                        <p>0本で直接運行を停止します。</p>
+                    </div>
+                </div>
+                @if (pending is { } quote)
+                {
+                    <h4>編成購入の確認</h4>
+                    <p>@quote.Composition.Name を @quote.MissingUnits 編成購入して、直接運行を @quote.RunningPerDay 本/日に変更します。</p>
+                    <dl class="work-quote">
+                        <div><dt>必要な編成</dt><dd>@quote.RequiredUnits 編成</dd></div>
+                        <div><dt>購入費</dt><dd>@GameText.Yen(quote.Cost)</dd></div>
+                        <div><dt>所持金</dt><dd>@GameText.Yen(Game.Money)</dd></div>
+                    </dl>
+                    @if (quote.Cost > Game.Money)
+                    {
+                        <p role="alert">編成を購入する資金が不足しています。</p>
+                    }
+                    <div class="work-actions">
+                        <button type="button" class="quiet-button" @onclick="Cancel">取り消す</button>
+                        <button type="button" class="primary" disabled="@(quote.Cost > Game.Money)" @onclick="Confirm">購入して適用</button>
+                    </div>
+                }
+                else
+                {
+                    <button type="button" class="primary" @onclick="Review">ダイヤを設定</button>
+                }
+            </fieldset>
+        }
+        @if (feedback is not null)
+        {
+            <p class="work-message" role="@(failed ? "alert" : "status")">@feedback</p>
+        }
+    </div>
+</details>
+
+@code {
+    [Parameter, EditorRequired] public GameInfo Game { get; set; } = default!;
+    [Parameter, EditorRequired] public Line Route { get; set; } = default!;
+    [Parameter] public bool Locked { get; set; }
+    [Parameter] public EventCallback Applied { get; set; }
+
+    private IComposition? selected;
+    private string trips = "";
+    private ServiceSettingQuote? pending;
+    private string? feedback;
+    private bool failed;
+
+    private string SelectedIndex
+    {
+        get
+        {
+            int index = Game.compositions.FindIndex(item => ReferenceEquals(item, selected));
+            return index >= 0 ? index.ToString(CultureInfo.InvariantCulture) : "";
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        selected = Route.useComposition;
+        trips = Route.runningPerDay.ToString(CultureInfo.InvariantCulture);
+    }
+
+    private void SelectComposition(ChangeEventArgs args)
+    {
+        selected = int.TryParse(args.Value?.ToString(), out var index) && index >= 0 && index < Game.compositions.Count
+            ? Game.compositions[index] : null;
+        Cancel();
+    }
+
+    private void ChangeTrips(ChangeEventArgs args)
+    {
+        trips = args.Value?.ToString() ?? "";
+        Cancel();
+    }
+
+    private void Cancel()
+    {
+        pending = null;
+        feedback = null;
+    }
+
+    private async Task Review()
+    {
+        if (Locked || pending is not null) return;
+        if (selected is null || !Registered(selected))
+        {
+            Reject("使用する編成を選択してください。");
+            return;
+        }
+        if (!int.TryParse(trips, NumberStyles.None, CultureInfo.InvariantCulture, out var count))
+        {
+            Reject("運行本数を0以上の整数で入力してください。");
+            return;
+        }
+
+        ServiceSettingQuote quote;
+        try { quote = Route.PreviewServiceSetting(selected, count, Game); }
+        catch (InvalidOperationException error) { Reject(Failure(error)); return; }
+        catch (OverflowException) { Reject("編成数または購入額が有効範囲を超えています。"); return; }
+        if (quote.MissingUnits > 0)
+        {
+            feedback = null;
+            pending = quote;
+            return;
+        }
+        await Apply(quote);
+    }
+
+    private async Task Confirm()
+    {
+        if (Locked || pending is not { } quote) return;
+        pending = null;
+        await Apply(quote);
+    }
+
+    private async Task Apply(ServiceSettingQuote quote)
+    {
+        if (!Registered(quote.Composition))
+        {
+            Reject("編成の登録が変わりました。選び直してください。");
+            return;
+        }
+        try { Route.ApplyServiceSetting(quote, Game); }
+        catch (InvalidOperationException error) { Reject(Failure(error)); return; }
+        catch (OverflowException) { Reject("編成数または購入額が有効範囲を超えています。"); return; }
+        feedback = "直接ダイヤを設定しました。";
+        failed = false;
+        await Applied.InvokeAsync();
+    }
+
+    private bool Registered(IComposition composition) => Game.compositions.Any(item => ReferenceEquals(item, composition));
+
+    private void Reject(string message)
+    {
+        feedback = message;
+        failed = true;
+    }
+
+    private static string Failure(InvalidOperationException error) => error switch
+    {
+        MoneyShortException => "編成を購入する資金が不足しています。",
+        CompositionNotAppliedException incompatible => incompatible.Failure.Reason switch
+        {
+            CompositionCompatibilityReason.RequiresLinearVehicle => "リニア軌道にはリニア車両が必要です。",
+            CompositionCompatibilityReason.RequiresLinearTrack => "リニア車両にはリニア軌道が必要です。",
+            CompositionCompatibilityReason.GaugeMismatch => "路線と編成の軌間が一致しません。",
+            CompositionCompatibilityReason.RequiresElectrification => "この編成を運行するには路線の電化が必要です。",
+            CompositionCompatibilityReason.SteamExpired => "この年には蒸気機関を運行できません。",
+            _ => "この編成は路線で運行できません。"
+        },
+        ServiceSettingRejectedException rejected => rejected.Failure.Reason switch
+        {
+            ServiceSettingRejectionReason.FrequencyExceeded => "直接運行の上限を超えています。",
+            ServiceSettingRejectionReason.Unavailable => "この路線では直接運行を設定できません。",
+            _ => "編成を確保できません。"
+        },
+        _ => "運行条件が変わりました。見積もりをやり直してください。"
+    };
+}
