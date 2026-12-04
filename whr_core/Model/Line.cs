@@ -1177,9 +1177,15 @@ namespace whr_wpf.Model
 			return ToOccupancyPercentage(CalcJosharitsuByCapacity(CalcServiceCapacity(composition, runningPerDay)));
 		}
 
-		private long CalcServiceCapacity(IComposition composition, int frequency) => checked(
+		internal int PredictThroughOccupancy(KeitoDiagram through, IComposition composition, int frequency) => IsExist
+			? ToOccupancyPercentage(CalcJosharitsuByCapacity(CalcServiceCapacity(useComposition, runningPerDay, through, composition, frequency))) : 0;
+
+		private long CalcServiceCapacity(IComposition composition, int frequency, KeitoDiagram predictionTarget = null,
+			IComposition predictionComposition = null, int predictionFrequency = 0) => checked(
 			LogicUtil.CalcMaximumCapacityLong(composition, frequency) + belongingKeitoDiagrams.Sum(keito =>
-				LogicUtil.CalcMaximumCapacityLong(keito.useComposition, keito.runningPerDay)));
+				ReferenceEquals(keito, predictionTarget)
+					? LogicUtil.CalcMaximumCapacityLong(predictionComposition, predictionFrequency)
+					: LogicUtil.CalcMaximumCapacityLong(keito.useComposition, keito.runningPerDay)));
 
 		private static int ToOccupancyPercentage(long occupancy) => (int)Math.Clamp(occupancy, int.MinValue, int.MaxValue);
 

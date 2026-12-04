@@ -12,7 +12,7 @@
 
 段階3は [週次技術投資](../decisions/0064-web-technology-investment.md)、[車両開発](../decisions/0065-web-vehicle-development.md)、[編成作成](../decisions/0066-web-composition-creation.md)、[編成の売買と削除](../decisions/0067-web-composition-trading.md) を扱う。
 
-段階4の個別設定は [路線の直接ダイヤ](../decisions/0068-web-direct-service.md) と [定義済みの系統ダイヤ](../decisions/0069-web-through-service.md) を扱う。一括設定は [自動ダイヤ](../decisions/0070-web-automatic-service-plan.md) と [半自動ダイヤ](../decisions/0071-web-semiautomatic-service-plan.md) を扱う。速度・輸送力と運行の詳細表示は後続の対象。
+段階4の個別設定は [路線の直接ダイヤ](../decisions/0068-web-direct-service.md)、[定義済みの系統ダイヤ](../decisions/0069-web-through-service.md)、[運行の予測](../decisions/0083-web-service-forecasts.md) を扱う。一括設定は [自動ダイヤ](../decisions/0070-web-automatic-service-plan.md) と [半自動ダイヤ](../decisions/0071-web-semiautomatic-service-plan.md) を扱う。
 
 段階5は [次月と複数週送り](../decisions/0060-web-week-advance.md)、[全体情報](../decisions/0078-web-game-overview.md)、[路線別収支](../decisions/0079-web-line-financial-overview.md) を扱う。
 
@@ -32,3 +32,5 @@
 | 8 | WPFとの差分確認と主要導線E2E、静的配信 | 既存仕様と異なる決定・理由を記録し、公開用ファイルだけでの動作を確認 |
 
 保存と再開では既存アーカイブとの相互運用を評価する。ファイルの選択を取り消した場合や読み込みが失敗した場合は、現在のゲームを維持する。選択画面と詳細を分ける場合は、閉じた後に元の操作へフォーカスを戻す。
+
+配布時は `dotnet publish` が生成する静的ファイルを使う。Edgeでは公開ファイルだけをリポジトリ名のサブパスから読み込み、主要操作をPC幅・スマートフォン幅で確認する。GitHub Pagesへの公開設定はリポジトリの管理操作として別に扱う。

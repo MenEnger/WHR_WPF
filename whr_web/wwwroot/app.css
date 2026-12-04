@@ -221,6 +221,7 @@ a { color: var(--accent); }
 .service-editor { margin-top: 10px; }
 .service-editor fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .service-editor fieldset > button { justify-self: start; }
+.service-forecast { padding: 8px; background: #11222e; border: 1px solid var(--border); border-radius: 8px; }
 .through-panel .network-list { max-height: 280px; }
 .plan-editor { min-inline-size: 0; margin: 0 0 12px; padding: 0; border: 0; }
 .plan-editor > .work-actions { margin-top: 8px; }

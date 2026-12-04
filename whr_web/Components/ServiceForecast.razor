@@ -1,0 +1,82 @@
+<div class="service-forecast" role="group" aria-label="運行の予測">
+    <dl class="work-quote">
+        <div><dt>動力</dt><dd>@GameText.PowerName(Train.Power)</dd></div>
+        <div><dt>軌間</dt><dd>@(Train.Gauge is { } gauge ? GameText.VehicleGauge(gauge) : "なし")</dd></div>
+        <div><dt>編成両数</dt><dd>@Train.CarCount 両</dd></div>
+        <div><dt>編成購入価格</dt><dd>@GameText.Yen(GameText.CompositionPrice(Train))</dd></div>
+    </dl>
+    @{
+        var forecast = ReadForecast();
+    }
+    @if (forecast.Error is { } error)
+    {
+        <p class="work-message">@error</p>
+    }
+    else if (forecast.Estimate is { } estimate)
+    {
+        <dl class="work-quote">
+            <div><dt>投入編成</dt><dd>@estimate.Units 編成</dd></div>
+            <div><dt>所要時間</dt><dd>@estimate.Minutes.ToString("N0") 分</dd></div>
+            @if (estimate.Diagram is { } diagram)
+            {
+                <div><dt>候補ダイヤ</dt><dd>@GameText.DiagramName(diagram)</dd></div>
+                <div><dt>予想乗車率</dt><dd>@Percent(estimate.DirectOccupancy)</dd></div>
+            }
+        </dl>
+        @if (Through is { } through && estimate.ThroughOccupancy is { } occupancy)
+        {
+            <h4>区間別の予想乗車率</h4>
+            <ul class="developed-vehicles" aria-label="区間別の予想乗車率">
+                @foreach (var line in through.route)
+                {
+                    <li><strong>@line.Name（@line.Start.Name〜@line.End.Name）</strong><span>@occupancy[line]%</span></li>
+                }
+            </ul>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public GameInfo Game { get; set; } = default!;
+    [Parameter, EditorRequired] public IComposition Train { get; set; } = default!;
+    [Parameter] public Line? Route { get; set; }
+    [Parameter] public KeitoDiagram? Through { get; set; }
+    [Parameter] public int? Trips { get; set; }
+
+    private (Estimate? Estimate, string? Error) ReadForecast()
+    {
+        try
+        {
+            if (Through is { } through)
+            {
+                if (through.HasRepeatedSections) return (null, GameText.RepeatedThroughService);
+                through.ValidateCompositionAcceptable(Train, Game);
+                if (Trips is not int count) return (null, null);
+                var (accepted, candidates) = through.JudgeDiagramForRunningPerDay(count, Game);
+                if (!accepted) return (null, "この系統で運行できる本数を超えています。");
+                long minutes = through.CalcRequiredMinutes(Train, candidates);
+                int units = through.CalcUseCompositionNum(Train, count, candidates);
+                return (new(units, minutes, null, 0, through.PredicateJosharitsu(Train, count)), null);
+            }
+
+            var route = Route!;
+            route.ValidateCompositionAcceptable(Train, Game);
+            if (Trips is not int trips) return (null, null);
+            var diagram = route.JudgeSuitableDiagram(trips, Game.genkaikyoyo);
+            if (diagram == DiagramType.None) return (null, "直接運行の上限を超えています。");
+            int duration = route.CalcRequiredMinutes(Train, diagram);
+            if (duration == int.MaxValue) return (null, "この編成の所要時間を計算できません。");
+            int required = route.CalcUseCompositionNum(Train, trips, diagram);
+            return (new(required, duration, diagram, route.PredicateJosharitsu(Train, trips), null), null);
+        }
+        catch (CompositionNotAppliedException failure) { return (null, GameText.ServiceSettingFailure(failure)); }
+        catch (Exception failure) when (failure is InvalidOperationException or ArgumentException or OverflowException)
+        {
+            return (null, "この編成と本数では所要時間または投入数を計算できません。");
+        }
+    }
+
+    private static string Percent(int value) => value > 0 ? $"{value}%" : "—";
+    private sealed record Estimate(int Units, long Minutes, DiagramType? Diagram, int DirectOccupancy,
+        IReadOnlyDictionary<Line, int>? ThroughOccupancy);
+}
