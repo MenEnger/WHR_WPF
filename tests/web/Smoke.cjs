@@ -169,6 +169,14 @@ async function main() {
         await speed.getByRole("button", { name: "速度向上を確定" }).click();
         await detail.getByText("67 km/h", { exact: true }).waitFor();
         assert.equal(tenThousandYen(await balance.textContent()), fundBeforeSpeed - speedCost);
+        const standard = detail.getByRole("group", { name: "電化・軌間の変更" });
+        const fundsBeforeElectrifying = tenThousandYen(await balance.textContent());
+        await standard.getByRole("button", { name: "電化する", exact: true }).click();
+        const electrifyCost = tenThousandYen(await standard.locator(".work-quote div").filter({ hasText: "工事費" }).locator("dd").textContent());
+        await standard.getByRole("button", { name: "設備変更を確定" }).click();
+        await standard.getByText("路線設備を変更しました。").waitFor();
+        await standard.getByRole("button", { name: "非電化にする" }).waitFor();
+        assert.equal(tenThousandYen(await balance.textContent()), fundsBeforeElectrifying - electrifyCost);
 
         const dateDisplay = desktop.locator(".stat dd[aria-live]");
         const beforeBatch = await dateDisplay.textContent();
