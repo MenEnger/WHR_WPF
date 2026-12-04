@@ -66,6 +66,10 @@ whr-fullscreen-toggle[hidden] { display: none; }
 .scenario-picker input { max-width: 100%; min-width: 0; color: var(--muted); font: inherit; font-size: .8rem; }
 .scenario-picker input::file-selector-button { min-height: 40px; margin-right: 9px; border: 1px solid var(--border); border-radius: 7px; color: #e5eeef; background: #253947; cursor: pointer; }
 .scenario-picker button { justify-self: start; }
+whr-file-drop { display: block; margin-top: 20px; padding: 12px; border: 1px dashed #668390; border-radius: 8px; }
+whr-file-drop[data-dragging] { border-color: var(--accent); background: #244341; }
+whr-file-drop p { margin: 0; color: #d3e6e4; font-size: .85rem; pointer-events: none; }
+whr-file-drop .file-drop-message:not(:empty) { margin-top: 4px; color: var(--amber); }
 .start-illustration { position: relative; min-height: 200px; background: #162d3f; overflow: hidden; }
 .start-illustration .terrain { inset: -23%; transform: rotate(-18deg); }
 .start-track {
