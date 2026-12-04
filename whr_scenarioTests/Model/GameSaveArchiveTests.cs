@@ -13,6 +13,63 @@ namespace whr_wpf.Model.Tests
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAAD0lEQVR4AQEEAPv/AP8AAAMBAQCNHeWCAAAAAElFTkSuQmCC");
 
         [TestMethod]
+        public void PathAndStreamSavesShareTheSameFormatAndKeepCallerStreamsOpen()
+        {
+            using var files = new ScenarioFiles();
+            var game = Start(files);
+            game.NextWeek();
+            game.Maps = 2;
+            game.stations[0].MapNumber = 2;
+            string path = SavePath(files);
+            GameSaveArchive.Write(path, game, [MapPng, MapPng], 2, false);
+            var expectedJson = ReadStateJson(path);
+
+            LoadedGameSave pathResult;
+            using (var fromFile = File.OpenRead(path))
+            {
+                pathResult = GameSaveArchive.ReadFromStream(fromFile);
+                Assert.IsTrue(fromFile.CanRead);
+            }
+            using var toMemory = new MemoryStream();
+            GameSaveArchive.WriteToStream(toMemory, game, [MapPng, MapPng], 2, false);
+            Assert.IsTrue(toMemory.CanWrite);
+            File.WriteAllBytes(path, toMemory.ToArray());
+            Assert.IsTrue(JsonNode.DeepEquals(expectedJson, ReadStateJson(path)));
+
+            var memoryResult = GameSaveArchive.Read(path);
+            foreach (var result in new[] { pathResult, memoryResult })
+            {
+                Assert.AreEqual(2, result.ActiveMapNumber);
+                Assert.IsFalse(result.ShowStationNames);
+                Assert.AreEqual(2, result.Game.stations[0].MapNumber);
+                Assert.AreEqual(game.CaptureRandomState(), result.Game.CaptureRandomState());
+                Assert.AreEqual((game.Week, game.Money), (result.Game.Week, result.Game.Money));
+                CollectionAssert.AreEqual(MapPng, result.MapImages[1]);
+            }
+        }
+
+        [TestMethod]
+        public void StreamFailuresKeepCallerStreamsOpenAndInvalidStateIsNotWritten()
+        {
+            using var files = new ScenarioFiles();
+            var game = Start(files);
+            using var toMemory = new MemoryStream();
+            Assert.ThrowsException<InvalidDataException>(() => GameSaveArchive.WriteToStream(toMemory, game, [], 1, true));
+            Assert.AreEqual(0L, toMemory.Length);
+            Assert.IsTrue(toMemory.CanWrite);
+
+            GameSaveArchive.WriteToStream(toMemory, game, [MapPng], 1, true);
+            var original = toMemory.ToArray();
+            toMemory.Position = 0;
+            Assert.ThrowsException<ArgumentException>(() => GameSaveArchive.WriteToStream(toMemory, game, [MapPng], 1, true));
+            CollectionAssert.AreEqual(original, toMemory.ToArray());
+
+            using var invalid = new MemoryStream([1, 2, 3]);
+            Assert.ThrowsException<InvalidDataException>(() => GameSaveArchive.ReadFromStream(invalid));
+            Assert.IsTrue(invalid.CanRead);
+        }
+
+        [TestMethod]
         public void ArchiveRoundTripsAndReplacesThePreviousSaveWithoutScenarioFiles()
         {
             using var source = new ScenarioFiles();
