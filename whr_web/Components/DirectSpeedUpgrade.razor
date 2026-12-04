@@ -1,0 +1,78 @@
+@if (Route.CanSpeedUp() || pending is not null || feedback is not null)
+{
+    <div class="route-works" role="group" aria-label="路線の速度向上">
+        @if (feedback is not null)
+        {
+            <p class="work-message" role="@(failed ? "alert" : "status")">@feedback</p>
+        }
+        @if (pending is { } quote)
+        {
+            <h4>速度向上の確認</h4>
+            <dl class="work-quote">
+                <div><dt>最高速度</dt><dd>@quote.Before → @quote.After km/h</dd></div>
+                <div><dt>工事費</dt><dd>@GameText.Yen(quote.Cost)</dd></div>
+                <div><dt>所持金</dt><dd>@GameText.Yen(Game.Money)</dd></div>
+            </dl>
+            @if (Game.Money < quote.Cost)
+            {
+                <p class="work-message" role="alert">速度向上の工事費に対して資金が不足しています。</p>
+            }
+            <div class="work-actions">
+                <button type="button" class="quiet-button" @onclick="Cancel">取り消す</button>
+                <button type="button" class="primary" disabled="@(Game.Money < quote.Cost)" @onclick="Apply">速度向上を確定</button>
+            </div>
+        }
+        else if (Route.CanSpeedUp())
+        {
+            <button type="button" class="quiet-button" @onclick="Preview">速度を向上する</button>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public GameInfo Game { get; set; } = default!;
+    [Parameter, EditorRequired] public Line Route { get; set; } = default!;
+    [Parameter] public EventCallback Applied { get; set; }
+
+    private SpeedQuote? pending;
+    private string? feedback;
+    private bool failed;
+
+    private SpeedQuote? GetQuote() => Route.CanSpeedUp()
+        ? new(Route.bestSpeed, Route.GetSpeedUppedBestSpeed(), Route.bestSpeedUpKaisu, Route.CalcSpeedUpCost(Game)) : null;
+
+    private void Preview()
+    {
+        feedback = null;
+        pending = GetQuote();
+    }
+
+    private void Cancel() => pending = null;
+
+    private async Task Apply()
+    {
+        if (pending is not { } quote) return;
+        pending = null;
+        if (GetQuote() != quote)
+        {
+            Reject("工事条件が変わりました。見積もりをやり直してください。");
+            return;
+        }
+
+        try { Route.SpeedUp(Game); }
+        catch (MoneyShortException) { Reject("速度向上の工事費に対して資金が不足しています。"); return; }
+        catch (LineEquipmentRejectedException) { Reject("現在の路線設備では速度を向上できません。"); return; }
+
+        failed = false;
+        feedback = "路線の最高速度を向上しました。";
+        await Applied.InvokeAsync();
+    }
+
+    private void Reject(string message)
+    {
+        failed = true;
+        feedback = message;
+    }
+
+    private sealed record SpeedQuote(int Before, int After, int Improvements, long Cost);
+}

@@ -6,6 +6,8 @@
 
 段階2の前半は [建設・単線休止・再建](../decisions/0059-web-route-works.md)。設備改造、複線以上の削減と営業中の路線の作り直しは後続の対象。
 
+設備改良は [直接路線の速度向上](../decisions/0072-web-direct-speed-upgrade.md) から進める。
+
 段階3は [週次技術投資](../decisions/0064-web-technology-investment.md)、[車両開発](../decisions/0065-web-vehicle-development.md)、[編成作成](../decisions/0066-web-composition-creation.md)、[編成の売買と削除](../decisions/0067-web-composition-trading.md) を扱う。
 
 段階4の個別設定は [路線の直接ダイヤ](../decisions/0068-web-direct-service.md) と [定義済みの系統ダイヤ](../decisions/0069-web-through-service.md) を扱う。一括設定は [自動ダイヤ](../decisions/0070-web-automatic-service-plan.md) と [半自動ダイヤ](../decisions/0071-web-semiautomatic-service-plan.md) を扱う。速度・輸送力と運行の詳細表示は後続の対象。
