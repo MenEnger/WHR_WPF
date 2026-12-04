@@ -26,7 +26,7 @@
     else if (confirmed is { } quote)
     {
         <h4>@(quote.Reconstruction ? "再建の確認" : "建設の確認")</h4>
-        <p>@quote.Track.Label・@TrackLabel(quote.Lanes)・@quote.Speed km/h・待避線 @PassingLabel(quote.Passing)</p>
+        <p>@quote.Track.Label・@GameText.TrackCount(quote.Lanes)・@quote.Speed km/h・待避線 @GameText.PassingLoops(quote.Passing)</p>
         <dl class="work-quote">
             <div><dt>工事費</dt><dd>@GameText.Yen(quote.Cost)</dd></div>
             <div><dt>所持金</dt><dd>@GameText.Yen(Game.Money)</dd></div>
@@ -61,7 +61,7 @@
                 <select id="route-lanes" @bind="lanes">
                     @foreach (var count in new[] { 1, 2, 4, originalLanes }.Distinct().Order())
                     {
-                        <option value="@count">@TrackLabel(count)</option>
+                        <option value="@count">@GameText.TrackCount(count)</option>
                     }
                 </select>
             </div>
@@ -74,7 +74,7 @@
                 <select id="route-passing" @bind="passing">
                     @foreach (var option in Enum.GetValues<TaihisenEnum>())
                     {
-                        <option value="@option">@PassingLabel(option)</option>
+                        <option value="@option">@GameText.PassingLoops(option)</option>
                     }
                 </select>
             </div>
@@ -246,17 +246,4 @@
         await workPanel.FocusAsync();
     }
 
-    private static string TrackLabel(int count) => count switch { 1 => "単線", 2 => "複線", 4 => "複々線", _ => $"{count}線" };
-
-    private static string PassingLabel(TaihisenEnum value) => value switch
-    {
-        TaihisenEnum.None => "なし",
-        TaihisenEnum.Every100km => "100 kmごと",
-        TaihisenEnum.Every50km => "50 kmごと",
-        TaihisenEnum.Every20km => "20 kmごと",
-        TaihisenEnum.Every10km => "10 kmごと",
-        TaihisenEnum.Every5km => "5 kmごと",
-        TaihisenEnum.Every2km => "2 kmごと",
-        _ => "不明"
-    };
 }

@@ -29,6 +29,20 @@ internal static class GameText
 
     public static string NetworkStatus(Line line) => line.IsExist ? "敷設済み" : line.IsSuspended ? "休止中" : "未敷設";
 
+    public static string TrackCount(int count) => count switch { 1 => "単線", 2 => "複線", 4 => "複々線", _ => $"{count}線" };
+
+    public static string PassingLoops(TaihisenEnum value) => value switch
+    {
+        TaihisenEnum.None => "なし",
+        TaihisenEnum.Every100km => "100 kmごと",
+        TaihisenEnum.Every50km => "50 kmごと",
+        TaihisenEnum.Every20km => "20 kmごと",
+        TaihisenEnum.Every10km => "10 kmごと",
+        TaihisenEnum.Every5km => "5 kmごと",
+        TaihisenEnum.Every2km => "2 kmごと",
+        _ => "不明"
+    };
+
     public static string Goals(Mode mode, int deadline)
     {
         var goals = new List<string>();

@@ -706,6 +706,16 @@ namespace whr_wpf.Model
 			throw new InvalidOperationException("レーン数が異常です");
 		}
 
+		public int GetLaneCountAfterAddition() => LaneNum + AddedLaneNum();
+
+		/// <summary>減線後の線数。単線を休止するときは設備を保持する。</summary>
+		public int GetLaneCountAfterReduction() => LaneNum switch
+		{
+			<= 1 => LaneNum,
+			2 => 1,
+			_ => LaneNum - 2
+		};
+
 		/// <summary>
 		/// 路線増設
 		/// </summary>
@@ -720,7 +730,7 @@ namespace whr_wpf.Model
 			long cost = CalcAddLaneCost(gameInfo);
 			SpendMoney(gameInfo, cost);
 
-			LaneNum += AddedLaneNum();
+			LaneNum = GetLaneCountAfterAddition();
 			taihisen = TaihisenEnum.None;
 			if (LaneNum >= 4)
 			{
@@ -764,14 +774,7 @@ namespace whr_wpf.Model
 			if (IsReduceOrRemoveLane())
 			{
 				//削減
-				if (LaneNum <= 2)
-				{
-					LaneNum--;
-				}
-				else
-				{
-					LaneNum -= 2;
-				}
+				LaneNum = GetLaneCountAfterReduction();
 			}
 			else
 			{
