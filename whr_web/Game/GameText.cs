@@ -100,7 +100,7 @@ internal static class GameText
         PowerEnum.Electricity => "電気モーター",
         PowerEnum.Diesel => "ディーゼル機関",
         PowerEnum.LinearMotor => "リニアモーター",
-        _ => throw new ArgumentOutOfRangeException(nameof(power))
+        _ => $"未定義の動力（{(int)power}）"
     };
 
     private static string TechnologyName(SpecialTechnology technology) => technology switch
