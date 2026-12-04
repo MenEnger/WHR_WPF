@@ -22,6 +22,9 @@ namespace whr_wpf.Model
 		/// </summary>
 		public int Year { get; set; }
 
+		/// <summary>運賃・需要などの計算基準年。省略時はシナリオ共通の年を使う。</summary>
+		public int? BasicYearOverride { get; set; }
+
 		/// <summary>
 		/// 所持金 10万円単位
 		/// </summary>

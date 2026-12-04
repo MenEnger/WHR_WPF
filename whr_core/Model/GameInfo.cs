@@ -74,6 +74,7 @@ namespace whr_wpf.Model
 			{
 				_selectedMode = mode;
 				ApplyModeSetting(mode);
+				BasicYear = mode.BasicYearOverride ?? BasicYear;
 				HasStarted = true;
 			}
 			finally

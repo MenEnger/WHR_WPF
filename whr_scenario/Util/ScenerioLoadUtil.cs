@@ -299,6 +299,9 @@ namespace whr_wpf.Util
 			//ゲーム設定
 			mode.Name = Property(modeLines, context, "#mode");
 			mode.Year = Number(Property(modeLines, context, "year", true), context, "year");
+			mode.BasicYearOverride = OptionalNumber(ExtractModProperty(modeLines, "modebasicyear:"), context, "modebasicyear");
+			if (mode.BasicYearOverride is int basicYear && (basicYear < 1 || basicYear > mode.Year))
+				throw InvalidSetting(context, "modebasicyear", new ArgumentOutOfRangeException("modebasicyear"));
 			mode.Money = LongNumber(Property(modeLines, context, "money", true), context, "money");
 			mode.Message = Property(modeLines, context, "message", true).Replace(',', '\n');
 			mode.MYear = Number(Property(modeLines, context, "myear", true), context, "myear");

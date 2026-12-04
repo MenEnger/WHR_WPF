@@ -185,6 +185,9 @@ namespace whr_wpf.Model.Tests
         [DataRow("money:5000", "money:no", "money", ScenarioReadError.InvalidNumber)]
         [DataRow("money:5000", "money:9223372036854775808", "money", ScenarioReadError.NumberOutOfRange)]
         [DataRow("\nyear:1880", "", "year", ScenarioReadError.MissingValue)]
+        [DataRow("\nyear:1880", "\nyear:1880\nmodebasicyear:no", "modebasicyear", ScenarioReadError.InvalidNumber)]
+        [DataRow("\nyear:1880", "\nyear:1880\nmodebasicyear:0", "modebasicyear", ScenarioReadError.InvalidSetting)]
+        [DataRow("\nyear:1880", "\nyear:1880\nmodebasicyear:1881", "modebasicyear", ScenarioReadError.InvalidSetting)]
         [DataRow("message:開始,案内", "", "message", ScenarioReadError.MissingValue)]
         [DataRow("message:開始,案内", "message", "message", ScenarioReadError.MissingField)]
         public void ModeErrorsIdentifyTheirBlockAndProperty(string before, string after, string property, ScenarioReadError reason)
@@ -195,6 +198,18 @@ namespace whr_wpf.Model.Tests
             AssertSource(error, files, "index.mod", ScenarioReadStage.Modes, reason);
             Assert.AreEqual(1, error.ModeNumber);
             Assert.AreEqual(property, error.PropertyName);
+        }
+
+        [TestMethod]
+        public void ModeBasicYearIgnoresUnrecognizedKeysWithTheSamePrefix()
+        {
+            using var files = new ScenarioFiles();
+            files.ReplaceProperty("\nyear:1880", "\nyear:1880\nmodebasicyearmemo:備考");
+            var game = ScenerioLoadUtil.LoadFile(files.DirectoryPath);
+            Assert.IsNull(game.Modes.Single().BasicYearOverride);
+            game.Difficulty = DifficultyLevelEnum.Normal;
+            game.StartMode(game.Modes.Single());
+            Assert.AreEqual(1880, game.BasicYear);
         }
 
         [TestMethod]
