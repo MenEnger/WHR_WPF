@@ -5,6 +5,7 @@ const { createServer } = require("node:http");
 const path = require("node:path");
 const { chromium } = require("playwright");
 const testScenario = require("./ScenarioSmoke.cjs");
+const testPractice = require("./PracticeSmoke.cjs");
 
 const prefix = "/WHR_WPF/";
 const contentTypes = {
@@ -299,6 +300,7 @@ async function main() {
         assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
         if (process.env.WHR_WEB_MOBILE_SCREENSHOT) await mobile.screenshot({ path: process.env.WHR_WEB_MOBILE_SCREENSHOT, fullPage: true });
         await testScenario(browser, url, tenThousandYen);
+        await testPractice(browser, url);
         console.log("Web版の静的配信、選択、週送り、再開始、スマートフォン幅を確認しました。");
     } catch (error) {
         for (const message of errors) console.error(message);

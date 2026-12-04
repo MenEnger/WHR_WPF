@@ -7,21 +7,14 @@ namespace whr_wpf.View
 {
     internal sealed class TutorialGuide
     {
-        private readonly GameInfo game;
-        private readonly RailwayLine line;
-        private readonly IComposition train;
-        private readonly long initialUnits;
-        private (int Year, int Month, int Week) assignmentDate;
+        private readonly PracticeProgress progress;
 
-        internal int Step { get; private set; }
-        internal bool IsComplete => Step == 4;
+        internal int Step => progress.Step;
+        internal bool IsComplete => progress.IsComplete;
 
         private TutorialGuide(GameInfo game, RailwayLine line, IComposition train)
         {
-            this.game = game;
-            this.line = line;
-            this.train = train;
-            initialUnits = train.HeldUnits;
+            progress = new PracticeProgress(game, line, train);
         }
 
         internal static TutorialGuide Start(GameInfo game)
@@ -58,31 +51,12 @@ namespace whr_wpf.View
         internal string Instructions => Step switch
         {
             0 => "「路線コマンド」で京都〜大阪を選び、単線・非電化狭軌で敷設します。最高速度は初期値のままで進められます。敷設すると地図に路線が表示されます。",
-            1 => $"「車両」→「編成情報/売買」で「{train.Name}」を1編成買います。使える編成が増え、資金が減ります。",
-            2 => $"地図の京都〜大阪を開き、「路線ダイヤ設定」で「{train.Name}」を選んで運行本数を1に設定します。配備後、週を送る前に下のボタンを押してください。",
+            1 => $"「車両」→「編成情報/売買」で「{progress.Train.Name}」を1編成買います。使える編成が増え、資金が減ります。",
+            2 => $"地図の京都〜大阪を開き、「路線ダイヤ設定」で「{progress.Train.Name}」を選んで運行本数を1に設定します。配備後、週を送る前に下のボタンを押してください。",
             3 => "「次週」を押し、日付が進んだことと、京都〜大阪の路線情報に乗客が表示されることを確かめます。",
             _ => "敷設から運行開始、週次の結果確認まで完了しました。「終了」でタイトルに戻り、通常のゲームを始められます。",
         };
 
-        private bool IsRouteBuilt => line.IsExist && line.Type == RailTypeEnum.Iron
-            && line.gauge == RailGaugeEnum.Narrow && line.IsElectrified == false && line.LaneNum == 1;
-
-        private bool IsAssigned => IsRouteBuilt && ReferenceEquals(line.useComposition, train) && line.runningPerDay == 1;
-
-        internal bool ConfirmStep()
-        {
-            bool ready = Step switch
-            {
-                0 => IsRouteBuilt,
-                1 => (long)train.HeldUnits + (ReferenceEquals(line.useComposition, train) ? line.useCompositionNum : 0) > initialUnits,
-                2 => IsAssigned,
-                3 => IsAssigned && (game.Year, game.Month, game.Week) != assignmentDate && line.passengersLastWeek > 0,
-                _ => false,
-            };
-            if (!ready) return false;
-            if (Step == 2) assignmentDate = (game.Year, game.Month, game.Week);
-            Step++;
-            return true;
-        }
+        internal bool ConfirmStep() => progress.ConfirmStep();
     }
 }

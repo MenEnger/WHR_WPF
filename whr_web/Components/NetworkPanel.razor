@@ -48,6 +48,7 @@
                 @if (routeDetails.IsExist)
                 {
                     <div><dt>最高速度</dt><dd>@routeDetails.bestSpeed km/h</dd></div>
+                    <div><dt>前週の乗車数</dt><dd>@((routeDetails.passengersLastWeek * 100L).ToString("N0")) 人</dd></div>
                 }
             </dl>
             @if (CanOperate)

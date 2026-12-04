@@ -6,7 +6,15 @@ internal static class CoastalScenario
 {
     public const string Name = "潮凪地方";
 
-    public static GameInfo Start(DifficultyLevelEnum difficulty)
+    public static GameInfo Start(DifficultyLevelEnum difficulty) => Create(difficulty, practice: false);
+
+    public static (GameInfo Game, PracticeProgress Progress) StartPractice()
+    {
+        var game = Create(DifficultyLevelEnum.VeryEasy, practice: true);
+        return (game, new PracticeProgress(game, game.lines.Single(line => line.Name == "朝峰線"), game.compositions.Single()));
+    }
+
+    private static GameInfo Create(DifficultyLevelEnum difficulty, bool practice)
     {
         var game = new GameInfo { Difficulty = difficulty };
         game.InitializeScenarioSettings(new ScenarioSettings
@@ -40,8 +48,9 @@ internal static class CoastalScenario
 
         var mode = new Mode
         {
-            Name = Name, Year = 1880, Money = 3_000, MYear = 1890, goalMoney = 6_000,
-            DefautltCompositions = [], KeitoDefaultSettings = [],
+            Name = practice ? "潮凪地方の練習" : Name, Year = 1880, Money = practice ? 20_000 : 3_000,
+            MYear = 1890, goalMoney = practice ? null : 6_000,
+            DefautltCompositions = practice ? [PracticeTrain()] : [], KeitoDefaultSettings = [],
             LineSettings = Enumerable.Range(0, game.lines.Count).Select(index => new Mode.LineDefaultSetting
             {
                 IsExist = index < 3, LaneNum = index < 3 ? 1 : 0, bestSpeed = index < 3 ? 60 : 0,
@@ -51,5 +60,16 @@ internal static class CoastalScenario
         game.InitializeScenarioModes([mode]);
         game.StartMode(game.Modes.Single());
         return game;
+    }
+
+    private static DefautltComposition PracticeTrain()
+    {
+        var train = new DefautltComposition
+        {
+            Name = "潮凪の蒸気編成", BestSpeed = 60, CarCount = 4, Price = 100,
+            Power = PowerEnum.Steam, Type = RailTypeEnum.Iron, Gauge = CarGaugeEnum.Narrow, seat = SeatEnum.Semi
+        };
+        train.Release(1);
+        return train;
     }
 }
