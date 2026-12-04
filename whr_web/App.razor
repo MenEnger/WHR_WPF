@@ -245,12 +245,12 @@
                         HasRoutes="@(game.lines.Count > 0)" HasThroughServices="@(game.diagrams.Count > 0)" ShowStationNames="showStationNames"
                         Select="UseMapAction" Close="CloseMapMenuWithFocus" Dismiss="DismissMapMenu" />
                 }
-                <RailMap Stations="visibleStations" Lines="visibleLines" SelectedStation="selectedStation" SelectedLine="selectedLine"
+                <RailMap @key="(game, mapNumber)" Stations="visibleStations" Lines="visibleLines" SelectedStation="selectedStation" SelectedLine="selectedLine"
                     BackgroundUrl="@CurrentMapUrl" ShowStationNames="showStationNames"
                     SelectStation="ChooseStation" SelectLine="ChooseLine" OpenMenu="OpenMapMenu" />
             </section>
             <NetworkPanel @ref="networkPanel" Game="game" Stations="visibleStations" Lines="game.lines" SelectedStation="selectedStation" SelectedLine="selectedLine"
-                ShowRoutes="showRoutes" ChangeList="ChangeList" SelectStation="ChooseStation" SelectLine="ChooseLine"
+                ShowRoutes="showRoutes" ChangeList="ChangeList" SelectStation="ChooseStationFromList" SelectLine="ChooseLineFromList"
                 CanOperate="@(!ControlsLocked)" Applied="StateHasChanged" />
         </div>
     }
@@ -270,6 +270,7 @@
     private bool showGameOverview;
     private bool showLineFinancials, openedLineFinancials;
     private bool focusNetworkSelection;
+    private bool revealNetworkSelection;
     private bool showMapMenu, restoreMapMenuFocus;
     private int mapMenuVersion;
     private object? mapMenuTarget;
@@ -479,6 +480,18 @@
     }
 
     private void ChangeList(bool routes) => showRoutes = routes;
+
+    private void ChooseStationFromList(Station station)
+    {
+        ChooseStation(station);
+        revealNetworkSelection = true;
+    }
+
+    private void ChooseLineFromList(Line line)
+    {
+        ChooseLine(line);
+        revealNetworkSelection = true;
+    }
 
     private void ToggleLineFinancials()
     {
@@ -744,6 +757,11 @@
         {
             focusNetworkSelection = false;
             await networkPanel.FocusSelectionAsync();
+        }
+        if (revealNetworkSelection)
+        {
+            revealNetworkSelection = false;
+            await Js.InvokeVoidAsync("whrMapNavigation.revealSelection");
         }
         if (mapActionPanel is { } panel)
         {

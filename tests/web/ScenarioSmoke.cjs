@@ -252,7 +252,10 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         await page.getByRole("heading", { name: /SharedLink/ }).waitFor();
         await page.getByText("地図間の路線", { exact: true }).waitFor();
 
+        await page.getByRole("button", { name: "地図を拡大", exact: true }).tap();
+        assert.equal(await page.getByLabel("地図の倍率").textContent(), "150%");
         await page.getByRole("button", { name: "次の地図" }).click();
+        assert.equal(await page.getByLabel("地図の倍率").textContent(), "100%");
         await map.getByRole("button", { name: "京都", exact: true }).waitFor();
         await map.getByRole("button", { name: "Common", exact: true }).waitFor();
         assert.equal(await map.getByRole("button", { name: "Bay", exact: true }).count(), 0);
