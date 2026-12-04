@@ -24,7 +24,8 @@
         <Label x:Name="label" Content="世界鉄道網" HorizontalAlignment="Left" Height="133" Margin="74,56,0,0" VerticalAlignment="Top" Width="503" FontSize="96" FontWeight="Bold" FontStyle="Normal" Foreground="White"/>
         <Label x:Name="Version" Content="ver. XXXX" Foreground="White" Margin="90,180,0,0" FontSize="30" Padding="5,0" Width="200" HorizontalAlignment="Left" Height="40" VerticalAlignment="Top"/>
 
-        <StackPanel HorizontalAlignment="Center" Height="355" Margin="0,264,0,0" VerticalAlignment="Top" Width="315" >
+        <StackPanel HorizontalAlignment="Center" Margin="0,244,0,0" VerticalAlignment="Top" Width="315" >
+            <Button x:Name="JapanStart" Content="列島幹線" HorizontalAlignment="Center" Margin="0,0,0,10" Height="50" Width="212" FontSize="24" Click="JapanStart_Click"/>
             <Button x:Name="NewStart" Content="始めから" HorizontalAlignment="Center" Margin="0,0,0,0" VerticalAlignment="Top" Height="50" Width="212" FontSize="24" Grid.Row="1" Click="NewStart_Click"/>
             <Button x:Name="ContinueStart" Content="続きから" HorizontalAlignment="Center" Margin="0,10,0,0" VerticalAlignment="Top" Height="50" Width="212" FontSize="24" IsEnabled="True" Click="ContinueStart_Click"/>
             <Button x:Name="Scenario" Content="シナリオ" HorizontalAlignment="Center" Margin="0,10,0,0" VerticalAlignment="Top" Height="50" Width="212" FontSize="24" Click="Scenario_Click"/>

@@ -1,0 +1,47 @@
+const assert = require("node:assert/strict");
+const { readFile } = require("node:fs/promises");
+
+module.exports = async function testPublicJapan(browser, url) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    try {
+        await page.goto(url);
+        const choices = page.getByRole("group", { name: "同梱シナリオ" });
+        const japan = choices.getByRole("button", { name: "列島幹線", exact: true });
+        await japan.click();
+        await page.getByRole("heading", { name: "列島幹線", exact: true }).waitFor();
+        assert.equal(await choices.getByRole("button", { name: "日本鉄道網", exact: true }).count(), 0);
+        await page.getByText("36 駅・44 路線", { exact: true }).waitFor();
+        const mode = page.getByLabel("モード");
+        assert.deepEqual(await mode.locator("option").allTextContents(), ["港と幹線の復興", "列島物流の再編"]);
+        await choices.getByRole("button", { name: "潮凪地方", exact: true }).click();
+        await page.getByRole("button", { name: "練習を始める" }).waitFor();
+        await japan.click();
+        await mode.selectOption({ label: "列島物流の再編" });
+        await page.getByRole("button", { name: "経営を始める" }).click();
+        await page.getByText("1985年1月・第1週").waitFor();
+        const map = page.getByRole("group", { name: "鉄道路線図の地図" });
+        await map.getByRole("button", { name: "稚内", exact: true }).click();
+        await page.getByRole("heading", { name: "稚内 駅" }).waitFor();
+        const dimensions = await map.locator("img.map-image").evaluate(async image => {
+            await image.decode();
+            return [image.naturalWidth, image.naturalHeight];
+        });
+        assert.deepEqual(dimensions, [980, 684]);
+        if (process.env.WHR_JAPAN_MAP_SCREENSHOT) await map.screenshot({ path: process.env.WHR_JAPAN_MAP_SCREENSHOT });
+        await page.getByRole("button", { name: "次の週へ" }).click();
+        await page.getByText("1985年1月・第2週").waitFor();
+        const downloadPromise = page.waitForEvent("download");
+        await page.getByRole("button", { name: "セーブ", exact: true }).click();
+        const download = await downloadPromise;
+        const buffer = await readFile(await download.path());
+        await page.getByRole("button", { name: "タイトルへ", exact: true }).click();
+        await page.getByRole("button", { name: "タイトルに戻る" }).click();
+        await page.getByRole("button", { name: "セーブから再開", exact: true }).setInputFiles({
+            name: download.suggestedFilename(), mimeType: "application/octet-stream", buffer
+        });
+        await page.getByText("1985年1月・第2週").waitFor();
+        await map.getByRole("button", { name: "鹿児島", exact: true }).waitFor();
+    } finally {
+        await page.close();
+    }
+};

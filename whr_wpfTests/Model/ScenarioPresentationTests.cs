@@ -47,6 +47,28 @@ namespace whr_wpf.Model.Tests
         }
 
         [TestMethod]
+        public void PublicJapanButtonOpensBothBundledModes()
+        {
+            OnStaThread(() =>
+            {
+                var errors = new List<Exception>();
+                var menu = CreateScenarioMenu(() => throw new AssertFailedException("同梱シナリオはフォルダー選択を使いません。"), errors);
+                var frame = NavigateToMenu(menu);
+                Click(frame, menu, "JapanStart");
+                Assert.AreEqual(0, errors.Count);
+
+                var difficulty = frame.Content as DifficultyLevelSelectPage;
+                Assert.IsNotNull(difficulty);
+                Click(frame, difficulty, "Medium");
+                var modes = frame.Content as ModeSelectPage;
+                Assert.IsNotNull(modes);
+                modes.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+                Assert.AreEqual("港と幹線の復興", ((Button)modes.FindName("mode0")).Content);
+                Assert.AreEqual("列島物流の再編", ((Button)modes.FindName("mode1")).Content);
+            });
+        }
+
+        [TestMethod]
         public void CancellingScenarioSelectionKeepsTheMenuOpen()
         {
             OnStaThread(() =>

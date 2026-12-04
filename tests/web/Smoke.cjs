@@ -5,6 +5,7 @@ const { createServer } = require("node:http");
 const path = require("node:path");
 const { chromium } = require("playwright");
 const testScenario = require("./ScenarioSmoke.cjs");
+const testPublicJapan = require("./PublicJapanSmoke.cjs");
 const testPractice = require("./PracticeSmoke.cjs");
 const testMapMenu = require("./MapMenuSmoke.cjs");
 const testFullscreen = require("./FullscreenSmoke.cjs");
@@ -317,6 +318,7 @@ async function main() {
         assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
         if (process.env.WHR_WEB_MOBILE_SCREENSHOT) await mobile.screenshot({ path: process.env.WHR_WEB_MOBILE_SCREENSHOT, fullPage: true });
         await testScenario(browser, url, tenThousandYen);
+        await testPublicJapan(browser, url);
         await testPractice(browser, url);
         await testMapMenu(browser, url);
         await testFullscreen(browser, url);
