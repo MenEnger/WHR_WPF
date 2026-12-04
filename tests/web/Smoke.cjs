@@ -187,6 +187,19 @@ async function main() {
         await layout.getByRole("button", { name: "待避線を変更" }).click();
         assert.equal(await layout.getByLabel("変更後の待避線").inputValue(), "Every100km");
         await layout.getByRole("button", { name: "取り消す" }).click();
+        await works.getByRole("button", { name: "作り直す" }).click();
+        assert.equal(await works.getByLabel("最高速度（km/h）").inputValue(), "120");
+        await works.getByLabel("軌道規格").selectOption({ label: "非電化狭軌" });
+        await works.getByLabel("線数", { exact: true }).selectOption({ label: "単線" });
+        await works.getByLabel("最高速度（km/h）").fill("50");
+        await works.getByLabel("待避線").selectOption({ label: "なし" });
+        const balanceBeforeRebuild = tenThousandYen(await balance.textContent());
+        await works.getByRole("button", { name: "見積もりを確認" }).click();
+        await works.getByText(/速度向上の回数は0回/).waitFor();
+        const rebuildCost = tenThousandYen(await cost.textContent());
+        await works.getByRole("button", { name: "工事を確定" }).click();
+        await works.getByText("路線を作り直しました。").waitFor();
+        assert.equal(tenThousandYen(await balance.textContent()), balanceBeforeRebuild - rebuildCost);
 
         const dateDisplay = desktop.locator(".stat dd[aria-live]");
         const beforeBatch = await dateDisplay.textContent();
