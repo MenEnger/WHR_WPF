@@ -1,0 +1,48 @@
+@inject IJSRuntime Js
+
+<div class="map-actions-panel" id="map-action-menu" role="region" aria-label="地図の操作" @ref="menu">
+    @if (Target is Line)
+    {
+        <button type="button" class="quiet-button" @onclick="() => Use(MapAction.RouteDetails)">この路線の情報</button>
+    }
+    @if (Target is Station)
+    {
+        <button type="button" class="quiet-button" @onclick="() => Use(MapAction.StationDetails)">この駅の都市情報</button>
+    }
+    <button type="button" class="quiet-button" disabled="@(!HasThroughServices || Locked)" @onclick="() => Use(MapAction.ThroughServices)">系統ダイヤ</button>
+    <button type="button" class="quiet-button" disabled="@Locked" @onclick="() => Use(MapAction.AdvanceWeeks)">複数週送り</button>
+    <button type="button" class="quiet-button" disabled="@Locked" @onclick="() => Use(MapAction.NextWeek)">次の週へ</button>
+    <button type="button" class="quiet-button" disabled="@Locked" @onclick="() => Use(MapAction.NextMonth)">次の月へ</button>
+    <button type="button" class="quiet-button" disabled="@(!HasRoutes)" @onclick="() => Use(MapAction.Routes)">路線コマンド</button>
+    <button type="button" class="quiet-button" @onclick="() => Use(MapAction.Technology)">技術投資</button>
+    <button type="button" class="quiet-button" @onclick="() => Use(MapAction.Vehicles)">車両開発</button>
+    <button type="button" class="quiet-button" @onclick="() => Use(MapAction.Compositions)">編成管理</button>
+    <button type="button" class="quiet-button" @onclick="() => Use(MapAction.Financials)">路線別収支</button>
+    <button type="button" class="quiet-button" @onclick="() => Use(MapAction.Overview)">全体情報</button>
+    <button type="button" class="quiet-button" disabled="@Saving" aria-pressed="@(ShowStationNames ? "true" : "false")"
+            @onclick="() => Use(MapAction.StationNames)">駅名表示</button>
+    <button type="button" class="quiet-button" disabled="@(!CanExit)" @onclick="() => Use(MapAction.Exit)">タイトルへ</button>
+    <button type="button" class="quiet-button" data-map-menu-close @onclick="Close">メニューを閉じる</button>
+    <button type="button" hidden data-map-menu-dismiss @onclick="Dismiss"></button>
+</div>
+
+@code {
+    [Parameter] public object? Target { get; set; }
+    [Parameter] public bool HasThroughServices { get; set; }
+    [Parameter] public bool HasRoutes { get; set; }
+    [Parameter] public bool Locked { get; set; }
+    [Parameter] public bool Saving { get; set; }
+    [Parameter] public bool CanExit { get; set; }
+    [Parameter] public bool ShowStationNames { get; set; }
+    [Parameter] public EventCallback<MapAction> Select { get; set; }
+    [Parameter] public EventCallback Close { get; set; }
+    [Parameter] public EventCallback Dismiss { get; set; }
+
+    private ElementReference menu;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await Js.InvokeVoidAsync("whrMapMenu.focusFirst", menu);
+    }
+
+    private Task Use(MapAction action) => Select.InvokeAsync(action);
+}

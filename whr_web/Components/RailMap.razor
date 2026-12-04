@@ -1,16 +1,21 @@
-<div class="rail-map" role="group" aria-label="鉄道路線図の地図">
+<div class="rail-map" role="group" aria-label="鉄道路線図の地図" tabindex="0"
+     @oncontextmenu="() => OpenMenu.InvokeAsync(null)" @oncontextmenu:preventDefault>
     <img src="@BackgroundUrl" class="map-image" alt="" draggable="false">
     @foreach (var line in Lines)
     {
         var name = GameText.Route(line);
         <button @key="line" type="button" class="map-line @(line.IsExist ? "built" : line.IsSuspended ? "suspended" : "") @(line == SelectedLine ? "selected" : "")"
                 style="@RoutePosition(line)" aria-label="@name" aria-pressed="@(line == SelectedLine ? "true" : "false")" title="@name"
+                data-map-route="@(line.IsExist ? "built" : "planned")" data-x1="@line.Start.X" data-y1="@line.Start.Y"
+                data-x2="@line.End.X" data-y2="@line.End.Y"
+                @oncontextmenu="() => OpenMenu.InvokeAsync(line.IsExist ? line : null)" @oncontextmenu:stopPropagation @oncontextmenu:preventDefault
                 @onclick="() => SelectLine.InvokeAsync(line)"><span></span></button>
     }
     @foreach (var station in Stations)
     {
-        <button @key="station" type="button" class="map-station @(station == SelectedStation ? "selected" : "")"
+        <button @key="station" type="button" class="map-station @(station == SelectedStation ? "selected" : "")" data-map-station
                 style="@StationPosition(station)" aria-label="@station.Name" aria-pressed="@(station == SelectedStation ? "true" : "false")"
+                @oncontextmenu="() => OpenMenu.InvokeAsync(station)" @oncontextmenu:stopPropagation @oncontextmenu:preventDefault
                 @onclick="() => SelectStation.InvokeAsync(station)">
             <span class="station-dot"></span>
             @if (ShowStationNames)
@@ -30,6 +35,7 @@
     [Parameter] public bool ShowStationNames { get; set; } = true;
     [Parameter] public EventCallback<Station> SelectStation { get; set; }
     [Parameter] public EventCallback<Line> SelectLine { get; set; }
+    [Parameter] public EventCallback<object?> OpenMenu { get; set; }
 
     private const double MapWidth = 980;
     private const double MapHeight = 684;

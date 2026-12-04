@@ -16,7 +16,7 @@
 
 段階5は [次月と複数週送り](../decisions/0060-web-week-advance.md)、[全体情報](../decisions/0078-web-game-overview.md)、[路線別収支](../decisions/0079-web-line-financial-overview.md) を扱う。
 
-段階6のシナリオ取り込み、モード、複数マップ、駅名表示は [ローカルシナリオと地図切替](../decisions/0061-web-local-scenario.md) で扱う。地図や選択に応じた文脈メニューは後続の対象。
+段階6は [ローカルシナリオと地図切替](../decisions/0061-web-local-scenario.md) と [地図メニュー](../decisions/0082-web-map-context-actions.md) を扱う。
 
 段階7は [共有セーブ形式のストリーム入出力](../decisions/0062-save-archive-streams.md)、[Webのダウンロード・再開](../decisions/0063-web-save-resume.md)、[練習モード](../decisions/0080-web-practice.md) を扱う。
 
