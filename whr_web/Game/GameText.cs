@@ -1,5 +1,6 @@
 using System.Globalization;
 using whr_wpf.Model;
+using whr_wpf.Util;
 
 namespace whr_web.Game;
 
@@ -27,6 +28,43 @@ internal static class GameText
     public static string Route(Line line) => $"{line.Name} {line.Start.Name}〜{line.End.Name}";
 
     public static string NetworkStatus(Line line) => line.IsExist ? "敷設済み" : line.IsSuspended ? "休止中" : "未敷設";
+
+    public static string Goals(Mode mode, int deadline)
+    {
+        var goals = new List<string>();
+        if (mode.goalMoney is { } funds) goals.Add($"所持金{Yen(funds)}");
+        if (mode.goalLineMake is { } construction) goals.Add($"{TargetName(construction)}の敷設");
+        if (mode.goalLineManage is { } management) goals.Add($"{TargetName(management)}の黒字化");
+        if (mode.goalLineBestSpeed.Item1 is { } routeSpeed)
+            goals.Add($"{TargetName(routeSpeed)}の評価速度 {mode.goalLineBestSpeed.Item2} km/h");
+        goals.AddRange(mode.goalTechDevelop.Select(item => item.Value > 0
+            ? $"{PowerName(item.Key)} {item.Value} km/h" : $"{PowerName(item.Key)}の開発"));
+        var deadlineText = deadline > 0 ? $"{deadline}年末までに" : "";
+        return goals.Count > 0 ? $"目標：{deadlineText}{string.Join("、", goals)}" : deadline > 0 ? $"期限：{deadline}年末" : "期限なし";
+    }
+
+    public static string ReadError(ScenarioReadException error)
+    {
+        var detail = error.Error switch
+        {
+            ScenarioReadError.FileNotFound => "ファイルが見つかりません。",
+            ScenarioReadError.MissingValue or ScenarioReadError.MissingField => "必要な値がありません。",
+            ScenarioReadError.InvalidNumber or ScenarioReadError.NumberOutOfRange => "数値が無効です。",
+            ScenarioReadError.InvalidReference => "参照先が無効です。",
+            _ => "ファイルの内容を読み取れません。"
+        };
+        var line = error.LineNumber is { } number ? $" {number}行目" : "";
+        var property = error.PropertyName is { } name ? $"（{name}）" : "";
+        return $"{Path.GetFileName(error.FilePath)}{line}{property}：{detail}";
+    }
+
+    private static string TargetName(LineGoalTargetEnum target) => target switch
+    {
+        LineGoalTargetEnum.MostImportant => "最重要幹線",
+        LineGoalTargetEnum.MostImportantAndMain => "最重要幹線と幹線",
+        LineGoalTargetEnum.All => "全路線",
+        _ => "対象路線"
+    };
 
     public static string EndMessage(GameOverFailure failure, bool freeMode) => freeMode
         ? $"フリーモードの最終年（{failure.DeadlineYear}年）が終了しました。"

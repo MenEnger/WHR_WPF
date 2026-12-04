@@ -1,6 +1,9 @@
 @using Microsoft.Extensions.Logging
+@using whr_wpf.Util
 @inject ILogger<App> Logger
 @inject Func<DifficultyLevelEnum, GameInfo> StartGame
+@inject IJSRuntime Js
+@implements IAsyncDisposable
 
 <header class="topbar">
     <div class="brand">
@@ -18,12 +21,32 @@
     {
         <section class="start-screen panel" aria-labelledby="start-heading">
             <div class="start-content">
-                <h1 id="start-heading" tabindex="-1" @ref="title">潮凪地方</h1>
-                <p>港から内陸へ。沿岸の町を結ぶ鉄道網の運営を引き継ぎます。</p>
-                <dl class="start-facts"><div><dt>開始年</dt><dd>1880年</dd></div>
-                    <div><dt>鉄道網</dt><dd>8駅・7路線</dd></div>
-                    <div><dt>目標</dt><dd>1890年末までに所持金6億円</dd></div></dl>
+                <h1 id="start-heading" tabindex="-1" @ref="title">@(imported is null ? CoastalScenario.Name : "読み込んだシナリオ")</h1>
+                @if (imported is { } local)
+                {
+                    var mode = local.Game.Modes[modeIndex];
+                    <p>@mode.Message</p>
+                    <dl class="start-facts"><div><dt>開始年</dt><dd>@mode.Year 年</dd></div>
+                        <div><dt>鉄道網</dt><dd>@local.Game.stations.Count 駅・@local.Game.lines.Count 路線</dd></div></dl>
+                }
+                else
+                {
+                    <p>港から内陸へ。沿岸の町を結ぶ鉄道網の運営を引き継ぎます。</p>
+                    <dl class="start-facts"><div><dt>開始年</dt><dd>1880年</dd></div>
+                        <div><dt>鉄道網</dt><dd>8駅・7路線</dd></div>
+                        <div><dt>目標</dt><dd>1890年末までに所持金6億円</dd></div></dl>
+                }
                 <div class="start-actions">
+                    @if (imported is { } available)
+                    {
+                        <label for="scenario-mode">モード</label>
+                        <select id="scenario-mode" @bind="modeIndex" disabled="@importing">
+                            @for (int i = 0; i < available.Game.Modes.Count; i++)
+                            {
+                                <option value="@i">@available.Game.Modes[i].Name</option>
+                            }
+                        </select>
+                    }
                     <label>難易度 <select @bind="difficulty">
                         <option value="@DifficultyLevelEnum.VeryEasy">とてもやさしい</option>
                         <option value="@DifficultyLevelEnum.Easy">やさしい</option>
@@ -31,8 +54,20 @@
                         <option value="@DifficultyLevelEnum.Hard">むずかしい</option>
                         <option value="@DifficultyLevelEnum.VeryHard">とてもむずかしい</option>
                     </select></label>
-                    <button type="button" class="primary" @onclick="Start">経営を始める <span aria-hidden="true">→</span></button>
+                    <button type="button" class="primary" @onclick="Start" disabled="@importing">経営を始める <span aria-hidden="true">→</span></button>
                 </div>
+                <section class="scenario-picker" aria-labelledby="scenario-files-title">
+                    <label id="scenario-files-title" for="scenario-files">シナリオファイルを選ぶ</label>
+                    <p id="scenario-files-help">index.mod、CSV、地図BMPを同じフォルダーからまとめて選んでください。</p>
+                    <InputFile @key="filePickerKey" id="scenario-files" OnChange="ImportScenario" multiple
+                               accept=".mod,.csv,.bmp" aria-describedby="scenario-files-help" disabled="@importing" />
+                    @if (imported is not null)
+                    {
+                        <button type="button" class="quiet-button" @onclick="ClearImport" disabled="@importing">潮凪地方に戻す</button>
+                    }
+                    @if (importing) { <p role="status">シナリオを読み込み中です。</p> }
+                    @if (scenarioError is not null) { <p class="work-message" role="alert">@scenarioError</p> }
+                </section>
             </div>
             <div class="start-illustration" aria-hidden="true"><div class="terrain"></div><div class="map-grid"></div>
                 <span class="start-track"></span><span class="start-track branch"></span></div>
@@ -42,7 +77,7 @@
     {
         <section class="dashboard-heading" aria-labelledby="game-heading">
             <div><h1 id="game-heading" tabindex="-1" @ref="title">@game.SelectedMode.Name</h1>
-                <p>@(freeMode ? "フリーモード" : $"目標：{game.MYear}年末までに所持金{GameText.Yen(game.SelectedMode.goalMoney ?? 0)}")</p>
+                <p>@(freeMode ? "フリーモード" : GameText.Goals(game.SelectedMode, game.MYear))</p>
             </div>
             <div class="time-actions" role="group" aria-label="時間を進める">
                 <button type="button" class="quiet-button" disabled="@ControlsLocked" @onclick="() => showWeeks = true">複数週</button>
@@ -102,10 +137,20 @@
                         }
                     </ul>
                 </header>
-                <RailMap Stations="game.stations" Lines="game.lines" SelectedStation="selectedStation" SelectedLine="selectedLine"
+                <div class="map-toolbar" role="group" aria-label="地図表示">
+                    <label><input type="checkbox" @bind="showStationNames">駅名表示</label>
+                    @if (game.Maps > 1)
+                    {
+                        <button type="button" class="quiet-button" @onclick="() => ChangeMap(-1)">前の地図</button>
+                        <span role="status">@mapNumber / @game.Maps</span>
+                        <button type="button" class="quiet-button" @onclick="() => ChangeMap(1)">次の地図</button>
+                    }
+                </div>
+                <RailMap Stations="visibleStations" Lines="visibleLines" SelectedStation="selectedStation" SelectedLine="selectedLine"
+                    BackgroundUrl="@CurrentMapUrl" ShowStationNames="showStationNames"
                     SelectStation="ChooseStation" SelectLine="ChooseLine" />
             </section>
-            <NetworkPanel Game="game" Stations="game.stations" Lines="game.lines" SelectedStation="selectedStation" SelectedLine="selectedLine"
+            <NetworkPanel Game="game" Stations="visibleStations" Lines="game.lines" SelectedStation="selectedStation" SelectedLine="selectedLine"
                 ShowRoutes="showRoutes" ChangeList="ChangeList" SelectStation="ChooseStation" SelectLine="ChooseLine"
                 CanOperate="@(!ControlsLocked)" Applied="StateHasChanged" />
         </div>
@@ -125,13 +170,109 @@
     private ElementReference title;
     private ElementReference batchFocus;
     private bool moveBatchFocus;
+    private ScenarioImporter? scenarioImporter;
+    private LocalScenario? imported;
+    private string? scenarioError;
+    private int modeIndex, filePickerKey, mapNumber = 1;
+    private bool importing, showStationNames = true;
+    private IReadOnlyList<Station> visibleStations = [];
+    private IReadOnlyList<Line> visibleLines = [];
+    private string? CurrentMapUrl => imported?.Maps[mapNumber - 1];
     private bool ControlsLocked => gameOver is not null || confirmExit || showWeeks || activeAdvance is not null;
 
-    private void Start()
+    private async Task Start()
     {
-        game = StartGame(difficulty);
-        ChooseStation(game.stations[0]);
+        if (importing || game is not null) return;
+        if (imported is { } prepared)
+        {
+            var mode = prepared.Game.Modes[modeIndex];
+            if (mode.peopleDenom == 0)
+            {
+                scenarioError = "人口補正（people）の分母に0は指定できません。別のモードを選べます。";
+                return;
+            }
+            if (mode.goalTechDevelop.Keys.Any(power => !Enum.IsDefined(power)))
+            {
+                scenarioError = "技術目標（mtec）の動力番号が無効です。別のモードを選べます。";
+                return;
+            }
+            try
+            {
+                prepared.Game.Difficulty = difficulty;
+                prepared.Game.StartMode(mode);
+                game = prepared.Game;
+            }
+            catch (Exception error) when (error is CannotContinueException or ArgumentException or InvalidOperationException or OverflowException)
+            {
+                Logger.LogWarning(error, "読み込んだシナリオを開始できませんでした。");
+                await ClearImport();
+                scenarioError = "このモードを開始できませんでした。設定を見直して、シナリオを選び直してください。";
+                return;
+            }
+        }
+        else game = StartGame(difficulty);
+        UpdateMapTargets();
         moveFocus = true;
+    }
+
+    private async Task ImportScenario(InputFileChangeEventArgs args)
+    {
+        if (importing || game is not null) return;
+        importing = true;
+        scenarioError = null;
+        try
+        {
+            if (args.FileCount > ScenarioImporter.MaximumSelectedFiles)
+                throw new InvalidDataException($"選べるファイルは{ScenarioImporter.MaximumSelectedFiles}件までです。");
+            scenarioImporter ??= new ScenarioImporter(Js);
+            var prepared = await scenarioImporter.LoadAsync(args.GetMultipleFiles(ScenarioImporter.MaximumSelectedFiles));
+            var previous = imported;
+            imported = prepared;
+            modeIndex = 0;
+            if (previous is not null) await scenarioImporter.ReleaseAsync(previous.Maps);
+        }
+        catch (ScenarioReadException error) { scenarioError = GameText.ReadError(error); }
+        catch (ScenarioValidationException error) { scenarioError = $"{error.PropertyName} の値が無効です。"; }
+        catch (InvalidDataException error) { scenarioError = error.Message; }
+        catch (Exception error) when (error is IOException or ArgumentException or InvalidOperationException or JSException)
+        {
+            Logger.LogWarning(error, "シナリオを読み込めませんでした。");
+            scenarioError = "シナリオを読み込めませんでした。選んだファイルを確認してください。";
+        }
+        finally
+        {
+            importing = false;
+            filePickerKey++;
+            moveFocus = true;
+        }
+    }
+
+    private async Task ClearImport()
+    {
+        var previous = imported;
+        imported = null;
+        scenarioError = null;
+        modeIndex = 0;
+        if (previous is not null && scenarioImporter is not null) await scenarioImporter.ReleaseAsync(previous.Maps);
+    }
+
+    private void ChangeMap(int offset)
+    {
+        if (game is null || game.Maps < 2) return;
+        mapNumber = (mapNumber - 1 + offset + game.Maps) % game.Maps + 1;
+        UpdateMapTargets();
+    }
+
+    private void UpdateMapTargets()
+    {
+        bool Visible(int number) => number == 0 || number == mapNumber;
+        visibleStations = game!.stations.Where(station => Visible(station.MapNumber)).ToArray();
+        visibleLines = game.lines.Where(line => line.Start.MapNumber == line.End.MapNumber && Visible(line.Start.MapNumber)).ToArray();
+        if (selectedStation is not null && visibleStations.Contains(selectedStation) ||
+            selectedLine is not null && visibleLines.Contains(selectedLine)) return;
+        selectedLine = null;
+        selectedStation = visibleStations.FirstOrDefault();
+        showRoutes = false;
     }
 
     private void ChooseStation(Station station)
@@ -212,7 +353,7 @@
         }
     }
 
-    private void ReturnToTitle()
+    private async Task ReturnToTitle()
     {
         game = null;
         selectedStation = null;
@@ -221,7 +362,19 @@
         batchSummary = null;
         events.Clear();
         hasAdvanced = freeMode = confirmExit = false;
+        mapNumber = 1;
+        showStationNames = true;
+        visibleLines = [];
+        visibleStations = [];
         moveFocus = true;
+        await ClearImport();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (scenarioImporter is null) return;
+        await ClearImport();
+        await scenarioImporter.DisposeAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

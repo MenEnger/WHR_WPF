@@ -8,5 +8,6 @@
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.15" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.15" PrivateAssets="all" />
     <ProjectReference Include="..\whr_core\whr_core.csproj" />
+    <ProjectReference Include="..\whr_scenario\whr_scenario.csproj" />
   </ItemGroup>
 </Project>
