@@ -10,9 +10,10 @@
         <span class="brand-mark" aria-hidden="true"><span></span><span></span></span>
         <div><span class="brand-name">世界鉄道網</span><span class="brand-subtitle">運行司令室</span></div>
     </div>
-    @if (game is not null)
-    {
-        <div class="game-actions">
+    <div class="game-actions">
+        <whr-fullscreen-toggle hidden></whr-fullscreen-toggle>
+        @if (game is not null)
+        {
             <button type="button" class="quiet-button" aria-controls="@(showGameOverview ? "game-overview" : null)"
                     aria-expanded="@(showGameOverview ? "true" : "false")" @onclick="() => showGameOverview = !showGameOverview">全体情報</button>
             <button type="button" class="quiet-button" aria-controls="@(showLineFinancials ? "line-financial-overview" : null)"
@@ -37,8 +38,8 @@
                     @onclick="() => showTechnology = !showTechnology">技術投資</button>
             <button type="button" class="quiet-button" disabled="@(ControlsLocked || practice is not null)" @onclick="DownloadSave">セーブ</button>
             <button type="button" class="quiet-button" disabled="@(!CanExit)" @onclick="BeginExit">タイトルへ</button>
-        </div>
-    }
+        }
+    </div>
 </header>
 
 <main id="main">
