@@ -1,0 +1,157 @@
+@inject Func<DifficultyLevelEnum, GameInfo> StartGame
+
+<header class="topbar">
+    <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span></span>
+        <div><span class="brand-name">世界鉄道網</span><span class="brand-subtitle">運行司令室</span></div>
+    </div>
+    @if (game is not null)
+    {
+        <button type="button" class="quiet-button" @onclick="() => confirmExit = true">タイトルへ</button>
+    }
+</header>
+
+<main id="main">
+    @if (game is null)
+    {
+        <section class="start-screen panel" aria-labelledby="start-heading">
+            <div class="start-content">
+                <h1 id="start-heading" tabindex="-1" @ref="title">潮凪地方</h1>
+                <p>港から内陸へ。沿岸の町を結ぶ鉄道網の運営を引き継ぎます。</p>
+                <dl class="start-facts"><div><dt>開始年</dt><dd>1880年</dd></div>
+                    <div><dt>鉄道網</dt><dd>8駅・7路線</dd></div>
+                    <div><dt>目標</dt><dd>1890年末までに所持金6億円</dd></div></dl>
+                <div class="start-actions">
+                    <label>難易度 <select @bind="difficulty">
+                        <option value="@DifficultyLevelEnum.VeryEasy">とてもやさしい</option>
+                        <option value="@DifficultyLevelEnum.Easy">やさしい</option>
+                        <option value="@DifficultyLevelEnum.Normal">標準</option>
+                        <option value="@DifficultyLevelEnum.Hard">むずかしい</option>
+                        <option value="@DifficultyLevelEnum.VeryHard">とてもむずかしい</option>
+                    </select></label>
+                    <button type="button" class="primary" @onclick="Start">経営を始める <span aria-hidden="true">→</span></button>
+                </div>
+            </div>
+            <div class="start-illustration" aria-hidden="true"><div class="terrain"></div><div class="map-grid"></div>
+                <span class="start-track"></span><span class="start-track branch"></span></div>
+        </section>
+    }
+    else
+    {
+        <section class="dashboard-heading" aria-labelledby="game-heading">
+            <div><h1 id="game-heading" tabindex="-1" @ref="title">@game.SelectedMode.Name</h1>
+                <p>@(freeMode ? "フリーモード" : $"目標：{game.MYear}年末までに所持金{GameText.Yen(game.SelectedMode.goalMoney ?? 0)}")</p>
+            </div>
+            <button type="button" class="primary advance" disabled="@(gameOver is not null || confirmExit)" @onclick="AdvanceWeek">次の週へ <span aria-hidden="true">→</span></button>
+        </section>
+        @if (confirmExit)
+        {
+            <section class="notice panel" aria-label="終了確認">
+                <p>タイトルに戻りますか？ このゲームの進行状況は失われます。</p>
+                <div><button type="button" class="quiet-button" @onclick="() => confirmExit = false">続ける</button>
+                    <button type="button" class="primary" @onclick="ReturnToTitle">タイトルに戻る</button></div>
+            </section>
+        }
+        <dl class="stats" aria-label="経営状況">
+            <div class="stat"><dt>現在の日付</dt><dd aria-live="polite">@GameText.Date(game)</dd></div>
+            <div class="stat"><dt>所持金</dt><dd>@GameText.Yen(game.Money)</dd></div>
+            <div class="stat"><dt>前週の収入</dt><dd>@(hasAdvanced ? GameText.Yen(game.income) : "—")</dd></div>
+            <div class="stat"><dt>前週の支出</dt><dd>@(hasAdvanced ? GameText.Yen(game.outlay) : "—")</dd></div>
+        </dl>
+        @if (gameOver is { } failure)
+        {
+            <p class="notice error" role="alert">@GameText.EndMessage(failure, freeMode)</p>
+        }
+        else if (events.Count > 0)
+        {
+            <ul class="notice events" aria-live="polite">
+                @foreach (var message in events)
+                {
+                    <li>@message</li>
+                }
+            </ul>
+        }
+        <div class="workspace">
+            <section class="map-panel panel" aria-labelledby="map-heading">
+                <header class="panel-head"><div><h2 id="map-heading">鉄道路線図</h2><p>駅または路線を選んで詳細を表示</p></div>
+                    <ul class="legend" aria-label="凡例"><li><span class="legend-line"></span>敷設済み</li><li><span class="legend-line dashed"></span>未敷設</li></ul>
+                </header>
+                <RailMap Stations="game.stations" Lines="game.lines" SelectedStation="selectedStation" SelectedLine="selectedLine"
+                    SelectStation="ChooseStation" SelectLine="ChooseLine" />
+            </section>
+            <NetworkPanel Stations="game.stations" Lines="game.lines" SelectedStation="selectedStation" SelectedLine="selectedLine"
+                ShowRoutes="showRoutes" ChangeList="ChangeList" SelectStation="ChooseStation" SelectLine="ChooseLine" />
+        </div>
+    }
+</main>
+
+@code {
+    private GameInfo? game;
+    private DifficultyLevelEnum difficulty = DifficultyLevelEnum.Normal;
+    private Station? selectedStation;
+    private Line? selectedLine;
+    private List<string> events = [];
+    private GameOverFailure? gameOver;
+    private bool hasAdvanced, freeMode, confirmExit, moveFocus, showRoutes;
+    private ElementReference title;
+
+    private void Start()
+    {
+        game = StartGame(difficulty);
+        ChooseStation(game.stations[0]);
+        moveFocus = true;
+    }
+
+    private void ChooseStation(Station station)
+    {
+        selectedStation = station;
+        selectedLine = null;
+        showRoutes = false;
+    }
+
+    private void ChooseLine(Line line)
+    {
+        selectedLine = line;
+        selectedStation = null;
+        showRoutes = true;
+    }
+
+    private void ChangeList(bool routes) => showRoutes = routes;
+
+    private void AdvanceWeek()
+    {
+        if (game is null || gameOver is not null || confirmExit) return;
+        events.Clear();
+        try
+        {
+            foreach (var item in game.NextWeek())
+            {
+                if (item is GoalsAchievedEvent) freeMode = true;
+                if (GameText.Event(item) is { } message) events.Add(message);
+            }
+        }
+        catch (GameOverException error)
+        {
+            gameOver = error.Failure;
+        }
+        hasAdvanced = true;
+    }
+
+    private void ReturnToTitle()
+    {
+        game = null;
+        selectedStation = null;
+        selectedLine = null;
+        gameOver = null;
+        events.Clear();
+        hasAdvanced = freeMode = confirmExit = false;
+        moveFocus = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!moveFocus) return;
+        moveFocus = false;
+        await title.FocusAsync();
+    }
+}
