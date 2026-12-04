@@ -153,7 +153,7 @@
         }
         @if (showCompositions)
         {
-            <CompositionManagement @key="(game, typeof(CompositionManagement))" Game="game" Locked="ControlsLocked" />
+            <CompositionManagement @key="(game, typeof(CompositionManagement))" Game="game" Locked="ControlsLocked" Applied="StateHasChanged" />
         }
         <div class="workspace">
             <section class="map-panel panel" aria-labelledby="map-heading">

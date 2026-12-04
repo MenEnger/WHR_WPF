@@ -115,6 +115,10 @@ a { color: var(--accent); }
 .composition-options small { display: block; color: var(--muted); }
 .composition-quantity { flex-shrink: 0; }
 .composition-quantity input { width: 4em; min-height: 40px; padding: 5px 7px; color: inherit; background: #101e29; border: 1px solid var(--border); border-radius: 6px; font: inherit; }
+.composition-entry { display: flex; flex-wrap: wrap; gap: 6px 12px; width: 100%; text-align: left; min-height: 44px; padding: 7px 9px; color: inherit; background: transparent; border: 1px solid var(--border); border-radius: 6px; }
+.composition-entry:hover, .composition-entry[aria-pressed=true] { background: #273d47; border-color: #4c7377; }
+.composition-trade { padding: 10px 12px; background: #11222e; border: 1px solid var(--border); border-radius: 9px; }
+.composition-trade h3 { margin: 0 0 8px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(235px, 290px); gap: 16px; align-items: start; }
 .map-panel { overflow: hidden; }

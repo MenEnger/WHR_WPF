@@ -1,0 +1,178 @@
+<div class="composition-trade" aria-label="@($"{Target.Name}の編成取引")" role="group" tabindex="-1" @ref="tradePanel">
+    <h3>@Target.Name</h3>
+    @if (message is not null)
+    {
+        <p class="notice @(isError ? "error" : "")" role="@(isError ? "alert" : "status")">@message</p>
+    }
+    @if (confirmed is { } review)
+    {
+        <p>@Confirmation(review)</p>
+        <div class="work-actions">
+            <button type="button" class="quiet-button" @onclick="Cancel">取り消す</button>
+            <button type="button" class="primary" disabled="@Locked" @onclick="Apply">取引を確定</button>
+        </div>
+    }
+    else
+    {
+        var buy = GetQuote(TradeAction.Buy, out string? buyError);
+        var sell = GetQuote(TradeAction.Sell, out string? sellError);
+        var deletion = Game.CheckCompositionDeletion(Target, out _);
+        <div class="vehicle-fields">
+            <div><label for="composition-trade-count">取引数量（編成）</label>
+                <input id="composition-trade-count" type="text" inputmode="numeric" @bind="quantity" @bind:event="oninput" disabled="@Locked"></div>
+        </div>
+        <dl class="vehicle-costs">
+            <div><dt>購入総額</dt><dd>@(buy is null ? buyError : GameText.Yen(buy.Amount))</dd></div>
+            <div><dt>売却総額</dt><dd>@(sell is null ? sellError : GameText.Yen(sell.Amount))</dd></div>
+        </dl>
+        <div class="work-actions">
+            <button type="button" class="primary" disabled="@(Locked || buy is null)" @onclick="() => Review(TradeAction.Buy)">購入する</button>
+            <button type="button" class="quiet-button" disabled="@(Locked || sell is null)" @onclick="() => Review(TradeAction.Sell)">売却する</button>
+            <button type="button" class="quiet-button" disabled="@(Locked || deletion != CompositionDeletionStatus.Allowed)"
+                    @onclick="() => Review(TradeAction.Delete)">編成を削除</button>
+        </div>
+        @if (deletion != CompositionDeletionStatus.Allowed)
+        {
+            <p class="vehicle-hint">@GameText.DeletionError(deletion)</p>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public GameInfo Game { get; set; } = default!;
+    [Parameter, EditorRequired] public IComposition Target { get; set; } = default!;
+    [Parameter] public bool Locked { get; set; }
+    [Parameter] public EventCallback<bool> Applied { get; set; }
+
+    private enum TradeAction { Buy, Sell, Delete }
+    private sealed record TradeQuote(TradeAction Action, int Count, long UnitPrice, long Amount);
+    private string quantity = "1";
+    private string? message;
+    private bool isError, moveFocus;
+    private TradeQuote? confirmed;
+    private ElementReference tradePanel;
+
+    private TradeQuote? GetQuote(TradeAction action, out string? reason)
+    {
+        reason = null;
+        if (action == TradeAction.Delete)
+        {
+            var status = Game.CheckCompositionDeletion(Target, out var quote);
+            if (status == CompositionDeletionStatus.Allowed)
+                return new(action, quote.Quantity, quote.Quantity > 0 ? GameText.CompositionPrice(Target) : 0, quote.Proceeds);
+            reason = GameText.DeletionError(status);
+            return null;
+        }
+
+        if (!Game.compositions.Any(item => ReferenceEquals(item, Target)))
+        {
+            reason = "編成の登録を確認できません。";
+            return null;
+        }
+        if (!int.TryParse(quantity, NumberStyles.None, CultureInfo.InvariantCulture, out int count) || count == 0)
+        {
+            reason = "1以上の整数を入力";
+            return null;
+        }
+
+        long price = GameText.CompositionPrice(Target);
+        if (price is < 0 or > int.MaxValue || Target.HeldUnits < 0 ||
+            Target is Composition custom && custom.Vehicles.Any(vehicle => vehicle.Key.money < 0 || vehicle.Value < 0))
+        {
+            reason = "取引できない価格または在庫";
+            return null;
+        }
+
+        if (action == TradeAction.Buy)
+        {
+            long charge = price * count;
+            if (Target.HeldUnits > int.MaxValue - count) reason = "在庫の上限を超えます";
+            else if (charge > Game.Money) reason = $"資金不足（{GameText.Yen(charge)}）";
+            else return new(action, count, price, charge);
+        }
+        else
+        {
+            long proceeds = Target.CalcSalePrice(count);
+            if (Target.HeldUnits < count) reason = $"余剰編成が不足しています（{GameText.Yen(proceeds)}）";
+            else if (Game.Money > long.MaxValue - proceeds) reason = "所持金の上限を超えます";
+            else return new(action, count, price, proceeds);
+        }
+        return null;
+    }
+
+    private void Review(TradeAction action)
+    {
+        if (Locked) return;
+        confirmed = GetQuote(action, out var reason);
+        message = reason;
+        isError = reason is not null;
+        moveFocus = true;
+    }
+
+    private void Cancel()
+    {
+        confirmed = null;
+        message = null;
+        moveFocus = true;
+    }
+
+    private async Task Apply()
+    {
+        if (Locked || confirmed is not { } shown) return;
+        Cancel();
+        if (GetQuote(shown.Action, out var reason) != shown)
+        {
+            Reject(reason ?? "取引条件が変わりました。もう一度確認してください。");
+            return;
+        }
+
+        try
+        {
+            switch (shown.Action)
+            {
+                case TradeAction.Buy:
+                    Game.BuyComposition(Target, shown.Count);
+                    message = $"{shown.Count}編成を購入しました。";
+                    break;
+                case TradeAction.Sell:
+                    Target.Sale(Game, shown.Count);
+                    message = $"{shown.Count}編成を売却しました。";
+                    break;
+                case TradeAction.Delete:
+                    var status = Game.SellAndDeleteComposition(Target, new(shown.Count, shown.Amount));
+                    if (status != CompositionDeletionStatus.Allowed)
+                    {
+                        Reject(GameText.DeletionError(status));
+                        return;
+                    }
+                    break;
+            }
+        }
+        catch (MoneyShortException) { Reject("購入資金が不足しています。"); return; }
+        catch (StockShortageException) { Reject("売却する余剰編成が不足しています。"); return; }
+
+        isError = false;
+        await Applied.InvokeAsync(shown.Action == TradeAction.Delete);
+    }
+
+    private void Reject(string text)
+    {
+        message = text;
+        isError = true;
+    }
+
+    private string Confirmation(TradeQuote quote) => quote.Action switch
+    {
+        TradeAction.Buy => $"{Target.Name}を{quote.Count}編成、{GameText.Yen(quote.Amount)}で購入します。",
+        TradeAction.Sell => $"{Target.Name}を{quote.Count}編成売却し、{GameText.Yen(quote.Amount)}を受け取ります。",
+        TradeAction.Delete when quote.Count > 0 => $"余剰{quote.Count}編成を{GameText.Yen(quote.Amount)}で売却し、{Target.Name}の編成定義を削除します。",
+        _ => $"{Target.Name}の編成定義を削除します。"
+    };
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!moveFocus) return;
+        moveFocus = false;
+        await tradePanel.FocusAsync();
+    }
+}
