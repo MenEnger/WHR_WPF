@@ -89,6 +89,11 @@
                         <button type="button" class="quiet-button" @onclick="StartPractice" disabled="@importing">練習を始める</button>
                     }
                 </div>
+                <whr-file-drop role="region" aria-label="シナリオとセーブのドロップ"
+                               data-file-limit="@LocalGameFiles.MaximumSelectedFiles" data-save-extension="@GameSaveArchive.Extension">
+                    <p>シナリオフォルダー、ファイル一式、またはセーブをここにドロップ</p>
+                    <p class="file-drop-message" role="status"></p>
+                </whr-file-drop>
                 <section class="scenario-picker" aria-label="シナリオの読み込み">
                     @if (supportsScenarioFolder)
                     {

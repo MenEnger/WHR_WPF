@@ -15,7 +15,7 @@ internal sealed class LocalGameFiles(IJSRuntime js) : IAsyncDisposable
     private const long MaximumFileSize = 16L * 1024 * 1024;
     private const long MaximumTotalSize = 64L * 1024 * 1024;
     private const long MaximumSaveSize = 129L * 1024 * 1024;
-    private const int MaximumSelectedFiles = 64;
+    internal const int MaximumSelectedFiles = 64;
 
     private static readonly HashSet<string> ScenarioNames = new(
         new[] { "index.mod", "town.csv", "line.csv", "longway.csv", "diagram.csv", "map.bmp" }
