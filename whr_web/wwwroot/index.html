@@ -12,6 +12,12 @@
 <body>
     <div id="app"><p class="boot" role="status">運行司令室を準備しています…</p></div>
     <div id="blazor-error-ui" role="alert">ゲームを続けられませんでした。<a href="" class="reload">ページを読み直す</a></div>
+    <script>
+        if ("serviceWorker" in navigator) {
+            navigator.serviceWorker.register("./refresh-cache.js", { scope: "./", updateViaCache: "none" })
+                .catch(error => console.warn("次回起動時のキャッシュ再確認を登録できませんでした。", error));
+        }
+    </script>
     <script src="_framework/blazor.webassembly.js"></script>
     <script type="module" src="map-menu.js"></script>
     <script type="module" src="station-labels.js"></script>
