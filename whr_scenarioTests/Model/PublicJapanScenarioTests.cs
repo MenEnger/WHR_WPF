@@ -29,8 +29,10 @@ namespace whr_wpf.Model.Tests
             AssertPlannedConnections(game, "宮崎", "大分", "鹿児島");
             AssertPlannedConnections(game, "益田", "鳥取", "小倉");
             AssertPlannedConnections(game, "新宮", "大阪", "名古屋");
-            AssertPlannedConnections(game, "網走", "旭川");
-            var branch = game.lines.Single(line => line.Name == "首都東線");
+            AssertPlannedConnections(game, "網走", "旭川", "釧路");
+            Assert.AreEqual("釧網本線", game.lines.Single(line => line.Start.Name == "釧路" && line.End.Name == "網走").Name);
+            var branch = game.lines.Single(line => line.Start.Name == "千葉" && line.End.Name == "東京");
+            Assert.AreEqual("総武本線", branch.Name);
             Assert.IsFalse(branch.IsExist);
             long budget = game.Money;
             branch.Construct(60, RailTypeEnum.Iron, false, RailGaugeEnum.Narrow, 1, TaihisenEnum.Every20km, game);
@@ -53,14 +55,17 @@ namespace whr_wpf.Model.Tests
             Assert.AreEqual(1, through.runningPerDay);
 
             var mountainLink = game.lines.Single(line => line.Start.Name == "甲府" && line.End.Name == "名古屋");
+            Assert.AreEqual("中央本線", mountainLink.Name);
             Assert.IsFalse(mountainLink.IsExist);
             Assert.AreEqual(LinePropertyType.Alpine, mountainLink.propertyType);
             mountainLink.Construct(60, RailTypeEnum.Iron, false, RailGaugeEnum.Narrow, 1, TaihisenEnum.Every20km, game);
             Assert.IsTrue(mountainLink.IsExist);
             Assert.IsTrue(game.lines.Any(line => line.Start.Name == "甲府" && line.End.Name == "長野"));
-            Assert.IsTrue(game.lines.Any(line => line.Start.Name == "長野" && line.End.Name == "名古屋"));
+            Assert.IsFalse(game.lines.Any(line => (line.Start.Name == "長野" && line.End.Name == "名古屋") ||
+                (line.Start.Name == "名古屋" && line.End.Name == "長野")));
 
             var hokurikuLink = game.lines.Single(line => line.Start.Name == "金沢" && line.End.Name == "長野");
+            Assert.AreEqual("北陸新幹線", hokurikuLink.Name);
             Assert.IsFalse(hokurikuLink.IsExist);
             Assert.AreEqual(LinePropertyType.Alpine, hokurikuLink.propertyType);
             Assert.IsTrue(game.lines.Any(line => line.Start.Name == "新潟" && line.End.Name == "金沢"));

@@ -20,14 +20,17 @@ module.exports = async function testPublicJapan(browser, url) {
         await page.getByRole("button", { name: "経営を始める" }).click();
         await page.getByText("1985年1月・第1週").waitFor();
         const map = page.getByRole("group", { name: "鉄道路線図の地図" });
-        const mountainLink = map.getByRole("button", { name: "中央山岳連絡線 甲府〜名古屋", exact: true });
+        const mountainLink = map.getByRole("button", { name: "中央本線 甲府〜名古屋", exact: true });
         await mountainLink.waitFor();
         assert.equal(await mountainLink.getAttribute("data-map-route"), "planned");
-        const hokurikuLink = map.getByRole("button", { name: "北陸山岳連絡線 金沢〜長野", exact: true });
+        const hokurikuLink = map.getByRole("button", { name: "北陸新幹線 金沢〜長野", exact: true });
         await hokurikuLink.waitFor();
         assert.equal(await hokurikuLink.getAttribute("data-map-route"), "planned");
-        await map.getByRole("button", { name: "中央高地線 甲府〜長野", exact: true }).waitFor();
-        await map.getByRole("button", { name: "中央高地線 長野〜名古屋", exact: true }).waitFor();
+        await map.getByRole("button", { name: "中央本線・篠ノ井線 甲府〜長野", exact: true }).waitFor();
+        assert.equal(await map.getByRole("button", { name: /(?:長野〜名古屋|名古屋〜長野)$/ }).count(), 0);
+        const senmoLink = map.getByRole("button", { name: "釧網本線 釧路〜網走", exact: true });
+        await senmoLink.waitFor();
+        assert.equal(await senmoLink.getAttribute("data-map-route"), "planned");
         for (const station of ["高崎", "宮崎", "益田", "新宮", "網走"]) {
             await map.getByRole("button", { name: station, exact: true }).waitFor();
         }
@@ -59,6 +62,7 @@ module.exports = async function testPublicJapan(browser, url) {
         });
         await page.getByText("1985年1月・第2週").waitFor();
         await map.getByRole("button", { name: "鹿児島", exact: true }).waitFor();
+        await senmoLink.waitFor();
     } finally {
         await page.close();
     }
