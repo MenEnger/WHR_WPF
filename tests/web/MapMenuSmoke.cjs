@@ -125,6 +125,32 @@ async function testOverlappingTracks(page, menu) {
     await page.getByRole("button", { name: "経営を始める" }).click();
     await page.getByRole("heading", { name: "Overlap", exact: true }).waitFor();
     const map = page.getByRole("group", { name: "鉄道路線図の地図" });
+    const showNames = page.getByLabel("駅名表示", { exact: true });
+    await showNames.uncheck();
+    assert.equal(await map.locator(".station-label").count(), 0);
+    assert.equal(await map.getByRole("button", { name: "A", exact: true }).getAttribute("title"), null);
+    await showNames.check();
+    await map.locator(".station-label[data-placed]").first().waitFor();
+    const placement = await map.evaluate(element => {
+        const rect = selector => Array.from(element.querySelectorAll(selector), node => node.getBoundingClientRect());
+        const names = rect(".station-label[data-placed]");
+        const dots = rect(".station-dot");
+        const frame = element.getBoundingClientRect();
+        const intersects = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        return {
+            count: names.length,
+            overlap: names.some((name, index) => dots.some(dot => intersects(name, dot)) ||
+                names.slice(index + 1).some(other => intersects(name, other))),
+            clipped: names.some(name => name.left < frame.left || name.top < frame.top ||
+                name.right > frame.right || name.bottom > frame.bottom)
+        };
+    });
+    assert.ok(placement.count >= 4);
+    assert.equal(placement.overlap, false);
+    assert.equal(placement.clipped, false);
+    assert.equal(await map.getByRole("button", { name: "A", exact: true }).getAttribute("title"), "A");
+    assert.equal(await map.getByRole("button", { name: "C", exact: true }).count(), 1);
+    assert.equal(await map.getByRole("button", { name: "E", exact: true }).count(), 1);
     const route = name => map.getByRole("button", { name, exact: true });
     const stroke = indicator => indicator.evaluate(element => {
         const border = getComputedStyle(element);
