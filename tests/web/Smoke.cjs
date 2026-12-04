@@ -25,6 +25,13 @@ function servePublishedFiles(root) {
     });
 }
 
+function tenThousandYen(text) {
+    const parts = /^(?:(\d+)億)?(?:(\d+)万)?円$/.exec(text.replaceAll(",", ""));
+    if (text === "0円") return 0;
+    if (!parts || (!parts[1] && !parts[2])) throw new Error(`金額を読めません: ${text}`);
+    return Number(parts[1] || 0) * 10_000 + Number(parts[2] || 0);
+}
+
 async function main() {
     const directory = process.argv[2];
     if (!directory) throw new Error("公開ビルドの wwwroot を指定してください。");
@@ -71,6 +78,54 @@ async function main() {
         await desktop.getByRole("button", { name: "続ける" }).click();
         await detail.getByText("未敷設").waitFor();
         if (process.env.WHR_WEB_SCREENSHOT) await desktop.screenshot({ path: process.env.WHR_WEB_SCREENSHOT });
+
+        const works = detail.getByRole("group", { name: "路線工事" });
+        const balance = desktop.locator(".stat").filter({ hasText: "所持金" }).locator("dd");
+        const balanceBeforeWorks = await balance.textContent();
+        await works.getByRole("button", { name: "建設する" }).click();
+        assert.equal(await works.evaluate(element => element === document.activeElement), true);
+        await works.getByLabel("最高速度（km/h）").fill("301");
+        assert.equal(await works.getByRole("button", { name: "見積もりを確認" }).isDisabled(), true);
+        await works.getByLabel("軌道規格").selectOption({ label: "リニア軌道" });
+        await works.getByLabel("線数", { exact: true }).selectOption({ label: "複々線" });
+        await works.getByLabel("最高速度（km/h）").fill("990");
+        await works.getByRole("button", { name: "見積もりを確認" }).click();
+        await works.getByRole("alert").getByText("工事費に対して資金が不足しています。").waitFor();
+        assert.equal(await works.getByRole("button", { name: "工事を確定" }).isDisabled(), true);
+        await works.getByRole("button", { name: "設定に戻る" }).click();
+        await works.getByRole("button", { name: "取り消す" }).click();
+        await detail.getByText("未敷設").waitFor();
+        assert.equal(await balance.textContent(), balanceBeforeWorks);
+
+        await works.getByRole("button", { name: "建設する" }).click();
+        await works.getByLabel("軌道規格").selectOption({ label: "非電化狭軌" });
+        await works.getByLabel("線数", { exact: true }).selectOption({ label: "単線" });
+        await works.getByLabel("最高速度（km/h）").fill("57");
+        await works.getByLabel("待避線").selectOption({ label: "なし" });
+        await works.getByRole("button", { name: "見積もりを確認" }).click();
+        const cost = works.locator(".work-quote div").filter({ hasText: "工事費" }).locator("dd");
+        const constructionCost = tenThousandYen(await cost.textContent());
+        await works.getByRole("button", { name: "工事を確定" }).click();
+        await works.getByText("路線を建設しました。").waitFor();
+        assert.equal(tenThousandYen(await balance.textContent()), tenThousandYen(balanceBeforeWorks) - constructionCost);
+        assert.match(await route.getAttribute("class"), /\bbuilt\b/);
+
+        await works.getByRole("button", { name: "休止する" }).click();
+        await works.getByRole("button", { name: "休止を確定" }).click();
+        await detail.getByText("休止中", { exact: true }).waitFor();
+        const balanceBeforeReconstruction = await balance.textContent();
+        await works.getByRole("button", { name: "再建する" }).click();
+        assert.equal(await works.getByLabel("最高速度（km/h）").inputValue(), "57");
+        assert.equal(await works.getByLabel("線数", { exact: true }).inputValue(), "1");
+        assert.equal(await works.getByLabel("待避線").inputValue(), "None");
+        assert.equal(await works.getByLabel("軌道規格").evaluate(select => select.selectedOptions[0].label), "非電化狭軌");
+        await works.getByRole("button", { name: "見積もりを確認" }).click();
+        const reconstructionCost = tenThousandYen(await cost.textContent());
+        await works.getByRole("button", { name: "工事を確定" }).click();
+        await works.getByText("路線を再建しました。").waitFor();
+        assert.equal(tenThousandYen(await balance.textContent()), tenThousandYen(balanceBeforeReconstruction) - reconstructionCost);
+        assert.match(await route.getAttribute("class"), /\bbuilt\b/);
+
         await desktop.getByRole("button", { name: "タイトルへ", exact: true }).click();
         await desktop.getByRole("button", { name: "タイトルに戻る" }).click();
         await desktop.getByRole("button", { name: "経営を始める" }).click();

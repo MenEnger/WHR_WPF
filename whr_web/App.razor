@@ -74,13 +74,19 @@
         <div class="workspace">
             <section class="map-panel panel" aria-labelledby="map-heading">
                 <header class="panel-head"><div><h2 id="map-heading">鉄道路線図</h2><p>駅または路線を選んで詳細を表示</p></div>
-                    <ul class="legend" aria-label="凡例"><li><span class="legend-line"></span>敷設済み</li><li><span class="legend-line dashed"></span>未敷設</li></ul>
+                    <ul class="legend" aria-label="凡例"><li><span class="legend-line"></span>敷設済み</li><li><span class="legend-line dashed"></span>未敷設</li>
+                        @if (game.lines.Any(line => line.IsSuspended))
+                        {
+                            <li><span class="legend-line suspended"></span>休止中</li>
+                        }
+                    </ul>
                 </header>
                 <RailMap Stations="game.stations" Lines="game.lines" SelectedStation="selectedStation" SelectedLine="selectedLine"
                     SelectStation="ChooseStation" SelectLine="ChooseLine" />
             </section>
-            <NetworkPanel Stations="game.stations" Lines="game.lines" SelectedStation="selectedStation" SelectedLine="selectedLine"
-                ShowRoutes="showRoutes" ChangeList="ChangeList" SelectStation="ChooseStation" SelectLine="ChooseLine" />
+            <NetworkPanel Game="game" Stations="game.stations" Lines="game.lines" SelectedStation="selectedStation" SelectedLine="selectedLine"
+                ShowRoutes="showRoutes" ChangeList="ChangeList" SelectStation="ChooseStation" SelectLine="ChooseLine"
+                CanOperate="@(gameOver is null && !confirmExit)" Applied="StateHasChanged" />
         </div>
     }
 </main>

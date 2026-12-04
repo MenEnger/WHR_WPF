@@ -1,0 +1,262 @@
+<div class="route-works" role="group" aria-label="路線工事" tabindex="-1" @ref="workPanel">
+    @if (message is not null)
+    {
+        <p class="work-message" role="@(isError ? "alert" : "status")">@message</p>
+    }
+    @if (phase == Phase.Idle)
+    {
+        @if (!Route.IsExist)
+        {
+            <button type="button" class="primary" @onclick="EditConstruction">@(Route.IsSuspended ? "再建する" : "建設する")</button>
+        }
+        else if (Route.LaneNum == 1)
+        {
+            <button type="button" class="quiet-button" @onclick="ConfirmSuspension">休止する</button>
+        }
+    }
+    else if (phase == Phase.Suspend)
+    {
+        <h4>路線を休止しますか？</h4>
+        <p>設備は保持します。運行編成は返却され、所属系統のダイヤも解除されます。再建には工事費がかかります。</p>
+        <div class="work-actions">
+            <button type="button" class="quiet-button" @onclick="Cancel">取り消す</button>
+            <button type="button" class="primary" @onclick="Suspend">休止を確定</button>
+        </div>
+    }
+    else if (confirmed is { } quote)
+    {
+        <h4>@(quote.Reconstruction ? "再建の確認" : "建設の確認")</h4>
+        <p>@quote.Track.Label・@TrackLabel(quote.Lanes)・@quote.Speed km/h・待避線 @PassingLabel(quote.Passing)</p>
+        <dl class="work-quote">
+            <div><dt>工事費</dt><dd>@GameText.Yen(quote.Cost)</dd></div>
+            <div><dt>所持金</dt><dd>@GameText.Yen(Game.Money)</dd></div>
+        </dl>
+        @if (quote.Reconstruction)
+        {
+            <p>再建後、運行するには編成とダイヤの設定が必要です。</p>
+        }
+        @if (quote.Cost > Game.Money)
+        {
+            <p class="work-message" role="alert">工事費に対して資金が不足しています。</p>
+        }
+        <div class="work-actions">
+            <button type="button" class="quiet-button" @onclick="EditAgain">設定に戻る</button>
+            <button type="button" class="primary" disabled="@(quote.Cost > Game.Money)" @onclick="Construct">工事を確定</button>
+        </div>
+    }
+    else
+    {
+        var quoteAvailable = GetQuote();
+        <h4>@(Route.IsSuspended ? "再建の設定" : "建設の設定")</h4>
+        <div class="work-fields">
+            <div><label for="route-track">軌道規格</label>
+                <select id="route-track" @bind="trackIndex">
+                    @for (int index = 0; index < tracks.Length; index++)
+                    {
+                        <option value="@index">@tracks[index].Label</option>
+                    }
+                </select>
+            </div>
+            <div><label for="route-lanes">線数</label>
+                <select id="route-lanes" @bind="lanes">
+                    @foreach (var count in new[] { 1, 2, 4, originalLanes }.Distinct().Order())
+                    {
+                        <option value="@count">@TrackLabel(count)</option>
+                    }
+                </select>
+            </div>
+            <div><label for="route-speed">最高速度（km/h）</label>
+                <input id="route-speed" type="number" inputmode="numeric" min="@Line.MinSpeedOfLine" max="@SelectedTrack.MaximumSpeed"
+                       @bind="speedInput" @bind:event="oninput" aria-describedby="route-speed-range">
+                <p id="route-speed-range">@Line.MinSpeedOfLine〜@SelectedTrack.MaximumSpeed km/h</p>
+            </div>
+            <div><label for="route-passing">待避線</label>
+                <select id="route-passing" @bind="passing">
+                    @foreach (var option in Enum.GetValues<TaihisenEnum>())
+                    {
+                        <option value="@option">@PassingLabel(option)</option>
+                    }
+                </select>
+            </div>
+        </div>
+        <dl class="work-quote">
+            <div><dt>見積もり</dt><dd>@(quoteAvailable is null ? "—" : GameText.Yen(quoteAvailable.Cost))</dd></div>
+        </dl>
+        <div class="work-actions">
+            <button type="button" class="quiet-button" @onclick="Cancel">取り消す</button>
+            <button type="button" class="primary" disabled="@(quoteAvailable is null)" @onclick="ReviewConstruction">見積もりを確認</button>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public GameInfo Game { get; set; } = default!;
+    [Parameter, EditorRequired] public Line Route { get; set; } = default!;
+    [Parameter] public EventCallback Applied { get; set; }
+
+    private enum Phase { Idle, Construction, Suspend }
+
+    private sealed record Track(string Label, RailTypeEnum Type, RailGaugeEnum? Gauge, bool Electrified, int MaximumSpeed);
+    private sealed record Quote(Track Track, int Speed, int Lanes, TaihisenEnum Passing, bool Reconstruction, long Cost);
+
+    private static readonly Track[] tracks =
+    [
+        new("非電化狭軌", RailTypeEnum.Iron, RailGaugeEnum.Narrow, false, Line.MaxSpeedNarrowGauge),
+        new("非電化標準軌", RailTypeEnum.Iron, RailGaugeEnum.Regular, false, Line.MaxSpeedRegularGauge),
+        new("電化狭軌", RailTypeEnum.Iron, RailGaugeEnum.Narrow, true, Line.MaxSpeedNarrowGauge),
+        new("電化標準軌", RailTypeEnum.Iron, RailGaugeEnum.Regular, true, Line.MaxSpeedRegularGauge),
+        new("リニア軌道", RailTypeEnum.LinearMotor, null, true, Line.MaxSpeedLinear)
+    ];
+
+    private Phase phase;
+    private int trackIndex, lanes, originalLanes;
+    private TaihisenEnum passing;
+    private string speedInput = "";
+    private Quote? confirmed;
+    private string? message;
+    private bool isError, moveFocus;
+    private ElementReference workPanel;
+    private Track SelectedTrack => tracks[trackIndex];
+
+    private void EditConstruction()
+    {
+        if (Route.IsExist) return;
+        message = null;
+        trackIndex = 2;
+        originalLanes = 2;
+        speedInput = "120";
+        passing = TaihisenEnum.Every20km;
+        if (Route.IsSuspended)
+        {
+            trackIndex = Array.FindIndex(tracks, item => item.Type == Route.Type &&
+                (item.Type == RailTypeEnum.LinearMotor || item.Gauge == Route.gauge && item.Electrified == Route.IsElectrified));
+            if (trackIndex < 0 || !Enum.IsDefined(Route.taihisen))
+            {
+                Reject("保持された設備の規格を確認できません。");
+                return;
+            }
+            speedInput = Route.bestSpeed.ToString(CultureInfo.InvariantCulture);
+            originalLanes = Route.LaneNum;
+            passing = Route.taihisen;
+        }
+        lanes = originalLanes;
+        phase = Phase.Construction;
+        moveFocus = true;
+    }
+
+    private Quote? GetQuote()
+    {
+        var track = SelectedTrack;
+        if (Route.IsExist || !int.TryParse(speedInput, NumberStyles.None, CultureInfo.InvariantCulture, out int speed) ||
+            !Route.CanConstruct(speed, track.Type, track.Electrified, track.Gauge, lanes)) return null;
+        var cost = Route.CalcConstructCost(speed, lanes, track.Type, track.Gauge, track.Electrified, passing, Game);
+        return new(track, speed, lanes, passing, Route.IsSuspended, cost);
+    }
+
+    private void ReviewConstruction()
+    {
+        confirmed = GetQuote();
+        moveFocus = confirmed is not null;
+    }
+
+    private void EditAgain()
+    {
+        confirmed = null;
+        message = null;
+        moveFocus = true;
+    }
+
+    private async Task Construct()
+    {
+        if (confirmed is not { } quote) return;
+        confirmed = null;
+        moveFocus = true;
+        if (GetQuote() != quote)
+        {
+            Reject("見積もりが変わりました。工事内容をもう一度確認してください。");
+            return;
+        }
+        try
+        {
+            Route.Construct(quote.Speed, quote.Track.Type, quote.Track.Electrified, quote.Track.Gauge, quote.Lanes, quote.Passing, Game);
+        }
+        catch (MoneyShortException)
+        {
+            Reject("工事費に対して資金が不足しています。");
+            return;
+        }
+        catch (LineConstructionRejectedException)
+        {
+            Reject("現在の条件では工事できません。設備と速度を確認してください。");
+            return;
+        }
+        phase = Phase.Idle;
+        message = quote.Reconstruction ? "路線を再建しました。" : "路線を建設しました。";
+        isError = false;
+        await Applied.InvokeAsync();
+    }
+
+    private void ConfirmSuspension()
+    {
+        if (!Route.IsExist || Route.LaneNum != 1) return;
+        message = null;
+        phase = Phase.Suspend;
+        moveFocus = true;
+    }
+
+    private async Task Suspend()
+    {
+        if (phase != Phase.Suspend) return;
+        phase = Phase.Idle;
+        moveFocus = true;
+        if (!Route.IsExist || Route.LaneNum != 1)
+        {
+            Reject("現在の設備ではこの路線を休止できません。");
+            return;
+        }
+        try { Route.ReduceOrRemoveLane(Game); }
+        catch (LineEquipmentRejectedException)
+        {
+            Reject("現在の条件では休止できません。");
+            return;
+        }
+        message = "路線を休止しました。";
+        isError = false;
+        await Applied.InvokeAsync();
+    }
+
+    private void Cancel()
+    {
+        phase = Phase.Idle;
+        message = null;
+        confirmed = null;
+        moveFocus = true;
+    }
+
+    private void Reject(string text)
+    {
+        message = text;
+        isError = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!moveFocus) return;
+        moveFocus = false;
+        await workPanel.FocusAsync();
+    }
+
+    private static string TrackLabel(int count) => count switch { 1 => "単線", 2 => "複線", 4 => "複々線", _ => $"{count}線" };
+
+    private static string PassingLabel(TaihisenEnum value) => value switch
+    {
+        TaihisenEnum.None => "なし",
+        TaihisenEnum.Every100km => "100 kmごと",
+        TaihisenEnum.Every50km => "50 kmごと",
+        TaihisenEnum.Every20km => "20 kmごと",
+        TaihisenEnum.Every10km => "10 kmごと",
+        TaihisenEnum.Every5km => "5 kmごと",
+        TaihisenEnum.Every2km => "2 kmごと",
+        _ => "不明"
+    };
+}
