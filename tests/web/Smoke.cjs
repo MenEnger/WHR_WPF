@@ -153,10 +153,13 @@ async function main() {
         await works.getByText("路線を建設しました。").waitFor();
         assert.equal(tenThousandYen(await balance.textContent()), tenThousandYen(balanceBeforeWorks) - constructionCost);
         assert.match(await route.getAttribute("class"), /\bbuilt\b/);
+        assert.equal(await route.getAttribute("aria-description"), "敷設済み、非電化狭軌、単線");
 
         await works.getByRole("button", { name: "休止する" }).click();
         await works.getByRole("button", { name: "休止を確定" }).click();
         await detail.getByText("休止中", { exact: true }).waitFor();
+        assert.equal(await route.getAttribute("aria-description"), "休止中、非電化狭軌、単線");
+        assert.equal(await route.locator("span").evaluate(element => getComputedStyle(element).borderTopStyle), "dotted");
         const balanceBeforeReconstruction = await balance.textContent();
         await works.getByRole("button", { name: "再建する" }).click();
         assert.equal(await works.getByLabel("最高速度（km/h）").inputValue(), "57");
@@ -187,6 +190,8 @@ async function main() {
         await standard.getByRole("button", { name: "設備変更を確定" }).click();
         await standard.getByText("路線設備を変更しました。").waitFor();
         await standard.getByRole("button", { name: "非電化にする" }).waitFor();
+        assert.equal(await route.getAttribute("aria-description"), "敷設済み、電化狭軌、単線");
+        assert.equal(await route.locator("span").evaluate(element => getComputedStyle(element).borderTopColor), "rgb(255, 255, 0)");
         assert.equal(tenThousandYen(await balance.textContent()), fundsBeforeElectrifying - electrifyCost);
         const layout = detail.getByRole("group", { name: "線数・待避線の変更" });
         await layout.getByRole("button", { name: "待避線を変更" }).click();

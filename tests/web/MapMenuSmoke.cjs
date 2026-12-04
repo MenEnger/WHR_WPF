@@ -114,9 +114,9 @@ async function testOverlappingTracks(page, menu) {
     bmp.writeUInt16LE(24, 28);
     bmp.writeUInt32LE(4, 34);
     const files = {
-        "index.mod": "version:3\nbasicyear:1880\nseason:3\nsteamyear:1970\nkamotu:1\nkm:10\nrpm:100\nlinemc:100\ntecc:100\ninfoh:1\nmap:1\nhojo:1880,1900,10\n#mode:Overlap\nyear:1880\nmoney:5000\nmessage:Test\nltn:0,1,1\nlbs:0,60,60\nlas:0,1,1\nmmoney:1000000\nmyear:1900\n#end\n",
-        "town.csv": "A,1,12,200,200,35,10\nB,1,12,750,200,35,10\nC,1,12,200,204,35,10\nD,1,12,750,204,35,10\nE,1,12,200,208,35,10\nF,1,12,750,208,35,10\n",
-        "line.csv": "Planned,4,5,1,10,0\nFirst,0,1,1,10,0\nSecond,2,3,1,10,0\n",
+        "index.mod": "version:3\nbasicyear:1880\nseason:3\nsteamyear:1970\nkamotu:1\nkm:10\nrpm:100\nlinemc:100\ntecc:100\ninfoh:1\nmap:1\nhojo:1880,1900,10\n#mode:Overlap\nyear:1880\nmoney:500000\nmessage:Test\nltn:0,1,1,1,1,1,1,1\nlk:0,1,3,4,1,1,1,1\nlbs:0,60,60,120,60,60,60,60\nlas:0,1,2,4,3,5,6,7\nmmoney:1000000\nmyear:1900\n#end\n",
+        "town.csv": "A,1,12,200,200,35,10\nB,1,12,750,200,35,10\nC,1,12,200,204,35,10\nD,1,12,750,204,35,10\nE,1,12,200,208,35,10\nF,1,12,750,208,35,10\nG,1,12,200,320,35,10\nH,1,12,750,320,35,10\nI,1,12,200,450,35,10\nJ,1,12,750,450,35,10\n",
+        "line.csv": "Planned,4,5,1,10,0\nFirst,0,1,1,10,0\nSecond,2,3,1,10,0\nLinear,6,7,1,10,0\nThree,8,9,1,10,0\nFive,8,9,1,10,0\nSix,8,9,1,10,0\nSeven,8,9,1,10,0\n",
         "longway.csv": "", "diagram.csv": "", "map.bmp": bmp
     };
     await page.getByRole("button", { name: "シナリオファイルを選ぶ" }).setInputFiles(
@@ -125,6 +125,29 @@ async function testOverlappingTracks(page, menu) {
     await page.getByRole("button", { name: "経営を始める" }).click();
     await page.getByRole("heading", { name: "Overlap", exact: true }).waitFor();
     const map = page.getByRole("group", { name: "鉄道路線図の地図" });
+    const route = name => map.getByRole("button", { name, exact: true });
+    const stroke = indicator => indicator.evaluate(element => {
+        const border = getComputedStyle(element);
+        return [border.borderTopColor, border.borderTopWidth];
+    });
+    const kindLegend = page.getByRole("list", { name: "路線の種類" });
+    const widthLegend = page.getByRole("list", { name: "線数" });
+    for (const [name, kind, width, description] of [
+        ["First A〜B", "非電化", "単線", "非電化標準軌"],
+        ["Second C〜D", "電化", "複線", "電化標準軌"],
+        ["Linear G〜H", "リニア", "複々線", "リニア軌道"]
+    ]) {
+        const [color, thickness] = await stroke(route(name).locator("span"));
+        assert.equal(color, (await stroke(kindLegend.getByText(kind, { exact: true }).locator("span")))[0]);
+        assert.equal(thickness, (await stroke(widthLegend.getByText(width, { exact: true }).locator("span")))[1]);
+        assert.equal(await route(name).getAttribute("aria-description"), `敷設済み、${description}、${width}`);
+    }
+    assert.deepEqual(await stroke(route("First A〜B").locator("span")), ["rgb(255, 255, 255)", "2px"]);
+    assert.deepEqual(await stroke(route("Second C〜D").locator("span")), ["rgb(255, 255, 0)", "3px"]);
+    assert.deepEqual(await stroke(route("Linear G〜H").locator("span")), ["rgb(255, 57, 57)", "5px"]);
+    for (const [name, thickness] of [["Three", "4px"], ["Five", "6px"], ["Six", "6px"], ["Seven", "8px"]]) {
+        assert.equal((await stroke(route(`${name} I〜J`).locator("span")))[1], thickness);
+    }
     await map.scrollIntoViewIfNeeded();
     const bounds = await map.boundingBox();
     const x = bounds.x + bounds.width * 470 / 980;
@@ -133,6 +156,7 @@ async function testOverlappingTracks(page, menu) {
     await page.mouse.click(x, y, { button: "right" });
     await menu.getByRole("button", { name: "この路線の情報" }).click();
     await detail.getByRole("heading", { name: /^First/ }).waitFor();
+    assert.deepEqual(await stroke(route("First A〜B").locator("span")), ["rgb(255, 255, 255)", "2px"]);
     await map.scrollIntoViewIfNeeded();
     const nextBounds = await map.boundingBox();
     await page.mouse.click(nextBounds.x + bounds.width * 470 / 980, nextBounds.y + bounds.height * 196 / 684);
@@ -172,6 +196,7 @@ async function testOverlappingTracks(page, menu) {
     await page.mouse.click(zoomed.x, zoomed.y, { button: "right" });
     await menu.getByRole("button", { name: "この路線の情報" }).click();
     await detail.getByRole("heading", { name: /^First/ }).waitFor();
+    await viewport.scrollIntoViewIfNeeded();
     const secondPoint = await routePoint(204);
     await page.mouse.click(secondPoint.x, secondPoint.y);
     await detail.getByRole("heading", { name: /^Second/ }).waitFor();
@@ -204,4 +229,12 @@ async function testOverlappingTracks(page, menu) {
     assert.equal(await scrollLeft(), 0);
     assert.equal(await page.getByLabel("地図の倍率").textContent(), "100%");
     assert.equal(await zoomIn.evaluate(element => document.activeElement === element), true);
+
+    const layout = detail.getByRole("group", { name: "線数・待避線の変更" });
+    await layout.getByRole("button", { name: "増線する" }).click();
+    await layout.getByText("単線 → 複線", { exact: true }).waitFor();
+    await layout.getByRole("button", { name: "線路工事を確定" }).click();
+    await layout.getByText("線路設備を変更しました。").waitFor();
+    assert.deepEqual(await stroke(route("First A〜B").locator("span")), ["rgb(255, 255, 255)", "3px"]);
+    assert.equal(await route("First A〜B").getAttribute("aria-description"), "敷設済み、非電化標準軌、複線");
 }
