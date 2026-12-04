@@ -69,6 +69,24 @@ const files = [
     payload("MAP1.BMP", bmp(20, 50, 90)), payload("MAP2.BMP", bmp(20, 70, 40))
 ];
 
+const dropZone = page => page.getByRole("region", { name: "シナリオとセーブのドロップ", exact: true });
+
+async function dropPaths(page, target, paths) {
+    await target.scrollIntoViewIfNeeded();
+    const bounds = await target.boundingBox();
+    const session = await page.context().newCDPSession(page);
+    try {
+        const data = { items: [], files: paths, dragOperationsMask: 1 };
+        const x = bounds.x + bounds.width / 2;
+        const y = bounds.y + bounds.height / 2;
+        for (const type of ["dragEnter", "dragOver", "drop"]) {
+            await session.send("Input.dispatchDragEvent", { type, x, y, data });
+        }
+    } finally {
+        await session.detach();
+    }
+}
+
 async function testScenarioFolder(page, mode) {
     const root = await mkdtemp(join(tmpdir(), "whr-scenario-picker-"));
     try {
@@ -90,6 +108,63 @@ async function testScenarioFolder(page, mode) {
         await folderPicker.setInputFiles(scenario);
         await page.getByRole("alert").getByText(/index.mod が直接入っている/).waitFor({ state: "hidden" });
         await mode.selectOption({ label: "沿岸事業" });
+
+        const zone = dropZone(page);
+        const dropped = zone.getByRole("status");
+        const scenarioFiles = files.map(file => join(scenario, file.name));
+        const picker = page.getByRole("button", { name: "シナリオファイルを選ぶ", exact: true });
+        const importFiles = async paths => {
+            const previous = await picker.elementHandle();
+            try {
+                await dropPaths(page, zone, paths);
+                await previous.waitForElementState("hidden");
+            } finally {
+                await previous.dispose();
+            }
+            await mode.selectOption({ label: "内陸事業" });
+        };
+        await importFiles([scenario]);
+        await dropPaths(page, zone, [scenario, scenarioFiles[0]]);
+        await dropped.getByText(/フォルダーは1つずつ/).waitFor();
+        await dropPaths(page, zone, [nested]);
+        await dropped.getByText(/64件まで/).waitFor();
+        await dropPaths(page, zone, [root]);
+        await dropped.getByText(/index.mod が直接入っている/).waitFor();
+        assert.equal(await mode.evaluate(select => select.selectedOptions[0].text), "内陸事業");
+        await importFiles(scenarioFiles);
+        assert.equal(await dropped.textContent(), "");
+
+        // 列挙を保留してからファイル選択を行い、遅れて届いたエラーを破棄する。
+        await page.evaluate(() => {
+            const item = DataTransferItem.prototype;
+            const method = typeof item.getAsEntry === "function" ? "getAsEntry" : "webkitGetAsEntry";
+            const getEntry = item[method];
+            item[method] = function () {
+                const entry = getEntry.call(this);
+                if (!entry?.isDirectory) return entry;
+                item[method] = getEntry;
+                return {
+                    isDirectory: true,
+                    createReader() {
+                        return {
+                            readEntries(_, reject) {
+                                window.rejectScenarioDrop = () => reject(new DOMException("Delayed test failure", "NotReadableError"));
+                            }
+                        };
+                    }
+                };
+            };
+        });
+        await dropPaths(page, zone, [root]);
+        await page.waitForFunction(() => typeof window.rejectScenarioDrop === "function");
+        await picker.setInputFiles(files);
+        await mode.selectOption({ label: "内陸事業" });
+        await page.evaluate(async () => {
+            window.rejectScenarioDrop();
+            delete window.rejectScenarioDrop;
+            await Promise.resolve();
+        });
+        assert.equal(await dropped.textContent(), "");
     } finally {
         assert.equal(dirname(resolve(root)), resolve(tmpdir()));
         await rm(root, { recursive: true, force: true });
@@ -296,6 +371,31 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         await page.getByRole("alert").getByText(/セーブを読み込めませんでした/).waitFor();
         assert.equal(await mode.evaluate(select => select.selectedOptions[0].text), "内陸事業");
         await resume.setInputFiles(payload(download.suggestedFilename(), saved));
+        await page.getByText("1890年1月・第2週").waitFor();
+        await page.getByRole("button", { name: "タイトルへ", exact: true }).tap();
+        await page.getByRole("button", { name: "タイトルに戻る" }).tap();
+        await picker.setInputFiles(files);
+        await mode.selectOption({ label: "内陸事業" });
+        const saveDirectory = await mkdtemp(join(tmpdir(), "whr-save-drop-"));
+        const savePath = join(saveDirectory, "recovery.WHRSAVE");
+        const brokenPath = join(saveDirectory, "broken.whrsave");
+        try {
+            await writeFile(savePath, saved);
+            await writeFile(brokenPath, "破損したセーブ");
+            await dropPaths(page, dropZone(page), [savePath, brokenPath]);
+            await dropZone(page).getByRole("status").getByText(/セーブファイルは1つずつ/).waitFor();
+            await dropPaths(page, dropZone(page), [brokenPath]);
+            await page.getByRole("alert").getByText(/セーブを読み込めませんでした/).waitFor();
+            assert.equal(await mode.evaluate(select => select.selectedOptions[0].text), "内陸事業");
+            await dropPaths(page, dropZone(page), [savePath]);
+            await page.getByRole("heading", { name: "内陸事業" }).waitFor();
+            // ゲーム画面にファイルが落ちてもブラウザーは移動しない。
+            await dropPaths(page, page.getByRole("heading", { name: "内陸事業" }), [savePath]);
+            assert.equal(page.url(), url);
+        } finally {
+            assert.equal(dirname(resolve(saveDirectory)), resolve(tmpdir()));
+            await rm(saveDirectory, { recursive: true, force: true });
+        }
         await page.getByRole("heading", { name: "内陸事業" }).waitFor();
         await page.getByText("1890年1月・第2週").waitFor();
         assert.equal(await balance.textContent(), savedBalance);
