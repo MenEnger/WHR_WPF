@@ -168,6 +168,13 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         await capacity.getByRole("button", { name: "輸送力を向上する" }).tap();
         await capacity.getByText("Inland（京都〜Hill）", { exact: true }).waitFor();
         await capacity.getByRole("button", { name: "取り消す" }).tap();
+        const throughSpeed = throughPanel.getByRole("group", { name: "系統の速度向上" });
+        await throughSpeed.getByRole("button", { name: "系統の速度を向上する" }).tap();
+        const speedWork = throughSpeed.getByRole("list", { name: "工事する区間" });
+        await speedWork.getByText("60 → 70 km/h").waitFor();
+        const sectionCost = tenThousandYen(await speedWork.locator("li > span:last-child").textContent());
+        assert.equal(tenThousandYen(await throughSpeed.locator(".work-quote dd").textContent()), sectionCost);
+        await throughSpeed.getByRole("button", { name: "取り消す" }).tap();
         await throughPanel.getByRole("list", { name: "経由路線" }).getByRole("button", { name: /Inland/ }).tap();
         await page.getByRole("region", { name: "選択した駅または路線" }).getByRole("heading", { name: /Inland/ }).waitFor();
         await through.getByLabel("使用する編成").selectOption({ label: "沿岸連絡編成（41 km/h・余剰 1）" });
