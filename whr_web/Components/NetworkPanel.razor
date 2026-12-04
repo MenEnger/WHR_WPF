@@ -1,13 +1,31 @@
+@{
+    var query = search.Trim();
+    var matchingStations = !ShowRoutes && query.Length > 0
+        ? Stations.Where(station => station.Name.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray() : Stations;
+    var matchingLines = ShowRoutes && query.Length > 0
+        ? Lines.Where(line => line.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            line.Start.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            line.End.Name.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray() : Lines;
+}
+
 <aside class="network-panel panel" aria-labelledby="network-heading">
     <h2 id="network-heading">路線網</h2>
     <div class="segments" role="group" aria-label="一覧の表示対象">
         <button type="button" aria-pressed="@(ShowRoutes ? "false" : "true")" @onclick="() => ChangeList.InvokeAsync(false)">駅 <span>@Stations.Count</span></button>
         <button type="button" aria-pressed="@(ShowRoutes ? "true" : "false")" @onclick="() => ChangeList.InvokeAsync(true)">路線 <span>@Lines.Count</span></button>
     </div>
+    <label class="network-search">
+        @(ShowRoutes ? "路線名・両端の駅名で検索" : "この地図の駅名で検索")
+        <input type="search" @bind="search" @bind:event="oninput">
+    </label>
+    @if (query.Length > 0 && (ShowRoutes ? matchingLines.Count : matchingStations.Count) == 0)
+    {
+        <p class="network-no-results" role="status">該当する@(ShowRoutes ? "路線" : "駅")はありません。</p>
+    }
     <ul class="network-list" aria-label="@(ShowRoutes ? "路線一覧" : "駅一覧")">
         @if (ShowRoutes)
         {
-            @foreach (var line in Lines)
+            @foreach (var line in matchingLines)
             {
                 <li @key="line"><button type="button" aria-pressed="@(line == SelectedLine ? "true" : "false")" @onclick="() => SelectLine.InvokeAsync(line)">
                     <span class="list-symbol @(line.IsExist ? "active-rail" : line.IsSuspended ? "suspended-rail" : "planned-rail")" aria-hidden="true"></span>
@@ -18,7 +36,7 @@
         }
         else
         {
-            @foreach (var station in Stations)
+            @foreach (var station in matchingStations)
             {
                 <li @key="station"><button type="button" aria-pressed="@(station == SelectedStation ? "true" : "false")" @onclick="() => SelectStation.InvokeAsync(station)">
                     <span class="list-symbol station-symbol" aria-hidden="true"></span>
@@ -111,6 +129,7 @@
     [Parameter] public EventCallback<Line> SelectLine { get; set; }
 
     private ElementReference selection;
+    private string search = "";
     public ValueTask FocusSelectionAsync() => selection.FocusAsync();
 
     private async Task OpenConnection(Line line)

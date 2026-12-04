@@ -1,3 +1,5 @@
+import "./map-navigation.js";
+
 const trigger = () => document.getElementById("map-menu-toggle");
 const panel = () => document.getElementById("map-action-menu");
 let previousFocus;

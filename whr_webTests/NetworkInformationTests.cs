@@ -8,6 +8,40 @@ namespace whr_web.Tests;
 public sealed class NetworkInformationTests
 {
     [TestMethod]
+    public void SearchFiltersTheListsAndKeepsSameNamedRoutesDistinct()
+    {
+        using var ui = new BunitContext();
+        var first = new Station { Name = "North" };
+        var last = new Station { Name = "South" };
+        var other = new Station { Name = "港町" };
+        var northern = new Line { Name = "本線", Start = first, End = other };
+        var southern = new Line { Name = "本線", Start = last, End = other };
+        Line? selected = null;
+        var panel = ui.Render<NetworkPanel>(parameters => parameters
+            .Add(view => view.Game, new GameInfo())
+            .Add(view => view.Stations, new[] { first, last, other })
+            .Add(view => view.Lines, new[] { northern, southern })
+            .Add(view => view.SelectedStation, first)
+            .Add(view => view.SelectLine, line => selected = line));
+        var search = panel.Find("input[type=search]");
+        search.Input(" south ");
+        var result = panel.FindAll("[aria-label='駅一覧'] button");
+        Assert.AreEqual(1, result.Count);
+        StringAssert.Contains(result[0].TextContent, "South");
+        StringAssert.Contains(panel.Find(".selected-info h3").TextContent, "North");
+        panel.Render(parameters => parameters.Add(view => view.ShowRoutes, true));
+        result = panel.FindAll("[aria-label='路線一覧'] button");
+        Assert.AreEqual(1, result.Count);
+        result[0].Click();
+        Assert.AreSame(southern, selected);
+        search.Input("本線");
+        Assert.AreEqual(2, panel.FindAll("[aria-label='路線一覧'] button").Count);
+        search.Input("該当なし");
+        Assert.AreEqual(0, panel.FindAll("[aria-label='路線一覧'] button").Count);
+        StringAssert.Contains(panel.Find(".network-no-results").TextContent, "該当する路線はありません");
+    }
+
+    [TestMethod]
     public void ThroughServiceReportsSectionStatusAndCountsCargoOnlyWhenEnabled()
     {
         using var ui = new BunitContext();

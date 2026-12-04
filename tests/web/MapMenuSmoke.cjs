@@ -75,6 +75,21 @@ module.exports = async function testMapMenu(browser, url) {
     try {
         await mobile.goto(url);
         await mobile.getByRole("button", { name: "経営を始める" }).tap();
+        await mobile.getByRole("button", { name: "地図を拡大", exact: true }).tap();
+        const viewport = mobile.locator(".map-viewport");
+        await viewport.scrollIntoViewIfNeeded();
+        const beforeSwipe = await viewport.evaluate(element => element.scrollLeft);
+        const bounds = await viewport.boundingBox();
+        const session = await mobile.context().newCDPSession(mobile);
+        const touch = (type, x) => session.send("Input.dispatchTouchEvent", {
+            type, touchPoints: x == null ? [] : [{ x, y: bounds.y + bounds.height / 2 }]
+        });
+        await touch("touchStart", bounds.x + bounds.width * .7);
+        await touch("touchMove", bounds.x + bounds.width * .55);
+        await touch("touchMove", bounds.x + bounds.width * .3);
+        await touch("touchEnd");
+        await mobile.waitForFunction(left => document.querySelector(".map-viewport").scrollLeft > left, beforeSwipe, { timeout: 5000 });
+        await session.detach();
         await mobile.getByRole("button", { name: "地図メニュー", exact: true }).tap();
         const menu = mobile.getByRole("region", { name: "地図の操作" });
         await menu.getByRole("button", { name: "次の週へ" }).tap();
@@ -135,4 +150,58 @@ async function testOverlappingTracks(page, menu) {
     const afterMenu = await map.boundingBox();
     await page.mouse.click(afterMenu.x + afterMenu.width * 470 / 980, afterMenu.y + afterMenu.height * 208 / 684);
     await detail.getByRole("heading", { name: /^Planned/ }).waitFor();
+
+    const zoomIn = page.getByRole("button", { name: "地図を拡大", exact: true });
+    await zoomIn.click();
+    await zoomIn.click();
+    const viewport = page.locator(".map-viewport");
+    const scrollLeft = () => viewport.evaluate(element => element.scrollLeft);
+    const beforeDrag = await scrollLeft();
+    const routePoint = async y => {
+        const bounds = await map.boundingBox();
+        return { x: bounds.x + bounds.width * 470 / 980, y: bounds.y + bounds.height * y / 684 };
+    };
+    const dragStart = await routePoint(200);
+    await page.mouse.move(dragStart.x, dragStart.y);
+    await page.mouse.down();
+    await page.mouse.move(dragStart.x - 72, dragStart.y, { steps: 4 });
+    await page.mouse.up();
+    assert.ok(await scrollLeft() > beforeDrag);
+    await detail.getByRole("heading", { name: /^Planned/ }).waitFor();
+    const zoomed = await routePoint(200);
+    await page.mouse.click(zoomed.x, zoomed.y, { button: "right" });
+    await menu.getByRole("button", { name: "この路線の情報" }).click();
+    await detail.getByRole("heading", { name: /^First/ }).waitFor();
+    const secondPoint = await routePoint(204);
+    await page.mouse.click(secondPoint.x, secondPoint.y);
+    await detail.getByRole("heading", { name: /^Second/ }).waitFor();
+
+    const beforeKey = await scrollLeft();
+    await map.evaluate(element => element.focus({ preventScroll: true }));
+    await page.keyboard.press("ArrowLeft");
+    assert.ok(await scrollLeft() < beforeKey);
+    const search = page.getByRole("searchbox", { name: "路線名・両端の駅名で検索" });
+    await search.fill(" First ");
+    const results = page.getByRole("list", { name: "路線一覧" });
+    assert.equal(await results.getByRole("button").count(), 1);
+    await viewport.evaluate(element => { element.scrollTop = element.scrollHeight; });
+    const isFirstInViewport = async () => {
+        const point = await routePoint(200);
+        const bounds = await viewport.boundingBox();
+        return point.x >= bounds.x && point.x <= bounds.x + bounds.width &&
+            point.y >= bounds.y && point.y <= bounds.y + bounds.height;
+    };
+    assert.equal(await isFirstInViewport(), false);
+    await results.getByRole("button", { name: /^First/ }).click();
+    await detail.getByRole("heading", { name: /^First/ }).waitFor();
+    assert.equal(await isFirstInViewport(), true);
+    const zoomOut = page.getByRole("button", { name: "地図を縮小", exact: true });
+    await zoomIn.press("Enter");
+    await zoomIn.press("Enter");
+    assert.equal(await page.getByLabel("地図の倍率").textContent(), "400%");
+    assert.equal(await zoomOut.evaluate(element => document.activeElement === element), true);
+    await page.getByRole("button", { name: "全体表示", exact: true }).press("Enter");
+    assert.equal(await scrollLeft(), 0);
+    assert.equal(await page.getByLabel("地図の倍率").textContent(), "100%");
+    assert.equal(await zoomIn.evaluate(element => document.activeElement === element), true);
 }
