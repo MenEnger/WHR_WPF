@@ -1,0 +1,66 @@
+<section class="panel vehicle-panel through-panel" id="through-services" aria-labelledby="through-heading">
+    <h2 id="through-heading">系統ダイヤ</h2>
+    <div class="work-fields">
+        <div>
+            <label for="through-selection">系統を選ぶ</label>
+            <select id="through-selection" value="@SelectedIndex" @onchange="ChooseThrough">
+                @for (int index = 0; index < Game.diagrams.Count; index++)
+                {
+                    var diagram = Game.diagrams[index];
+                    <option value="@index" selected="@ReferenceEquals(diagram, selected)">@diagram.Name（@diagram.start.Name〜@diagram.end.Name）</option>
+                }
+            </select>
+        </div>
+    </div>
+    @if (selected is { } through)
+    {
+        <h3>経由路線</h3>
+        <ol class="network-list" aria-label="経由路線">
+            @foreach (var section in through.route)
+            {
+                <li><button type="button" @onclick="() => SelectLine.InvokeAsync(section)">
+                    <span class="list-symbol @(section.IsExist ? "active-rail" : section.IsSuspended ? "suspended-rail" : "planned-rail")" aria-hidden="true"></span>
+                    <span><strong>@section.Name</strong><small>@section.Start.Name〜@section.End.Name・@GameText.NetworkStatus(section)</small></span>
+                    <span class="chevron" aria-hidden="true">›</span>
+                </button></li>
+            }
+        </ol>
+        @if (through.route.Count == 0)
+        {
+            <p>この系統に経由路線はありません。</p>
+        }
+        else if (!through.IsExist)
+        {
+            <p>未敷設または休止中の区間があるため、運行を設定できません。</p>
+        }
+        else
+        {
+            <ServiceEditor @key="(Game, through)" Game="Game" Through="through" Locked="Locked" Applied="Applied" />
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public GameInfo Game { get; set; } = default!;
+    [Parameter] public bool Locked { get; set; }
+    [Parameter] public EventCallback Applied { get; set; }
+    [Parameter] public EventCallback<Line> SelectLine { get; set; }
+
+    private KeitoDiagram? selected;
+    private string SelectedIndex => Game.diagrams.FindIndex(diagram => ReferenceEquals(diagram, selected))
+        .ToString(CultureInfo.InvariantCulture);
+
+    protected override void OnInitialized()
+    {
+        selected = Game.diagrams.FirstOrDefault(diagram => ReferenceEquals(diagram, Game.lastSeenKeito))
+            ?? Game.diagrams.FirstOrDefault();
+        Game.lastSeenKeito = selected;
+    }
+
+    private void ChooseThrough(ChangeEventArgs args)
+    {
+        if (!int.TryParse(args.Value?.ToString(), out int index) || index < 0 || index >= Game.diagrams.Count) return;
+        selected = Game.diagrams[index];
+        Game.lastSeenKeito = selected;
+    }
+}

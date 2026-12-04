@@ -63,7 +63,7 @@ const stations = Buffer.concat([
 const files = [
     payload("INDEX.MOD", modeSettings), payload("town.csv", stations),
     payload("line.csv", "Coast,1,2,1,35,0\nInland,3,4,1,42,0\nSharedLink,0,2,1,23,0\n"),
-    payload("longway.csv", ""), payload("diagram.csv", ""),
+    payload("longway.csv", ""), payload("diagram.csv", "連絡系統,1,2,1,-1\n連絡系統,3,4,2,-1\n"),
     payload("MAP1.BMP", bmp(20, 50, 90)), payload("MAP2.BMP", bmp(20, 70, 40))
 ];
 
@@ -159,6 +159,25 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         await direct.getByLabel("直接運行（本/日）").fill("0");
         await direct.getByRole("button", { name: "ダイヤを設定" }).tap();
         await direct.getByLabel("使用する編成").getByRole("option", { name: /余剰 1/ }).waitFor({ state: "attached" });
+        const openThrough = page.getByRole("button", { name: "系統ダイヤ", exact: true });
+        await openThrough.tap();
+        const throughPanel = page.getByRole("region", { name: "系統ダイヤ" });
+        await throughPanel.getByLabel("系統を選ぶ").selectOption({ label: "連絡系統（京都〜Hill）" });
+        const through = throughPanel.getByRole("group", { name: "系統の運行設定" });
+        await throughPanel.getByRole("list", { name: "経由路線" }).getByRole("button", { name: /Inland/ }).tap();
+        await page.getByRole("region", { name: "選択した駅または路線" }).getByRole("heading", { name: /Inland/ }).waitFor();
+        await through.getByLabel("使用する編成").selectOption({ label: "沿岸連絡編成（41 km/h・余剰 1）" });
+        await through.getByLabel("系統運行（本/日）").fill("1");
+        await through.getByRole("button", { name: "ダイヤを設定" }).tap();
+        await through.getByText("系統ダイヤを設定しました。").waitFor();
+        await direct.getByText("1 本/日", { exact: true }).waitFor();
+        await through.getByLabel("系統運行（本/日）").fill("0");
+        await through.getByRole("button", { name: "ダイヤを設定" }).tap();
+        await through.getByLabel("使用する編成").getByRole("option", { name: /余剰 1/ }).waitFor({ state: "attached" });
+        await openThrough.tap();
+        await openThrough.tap();
+        assert.equal(await throughPanel.getByLabel("系統を選ぶ").inputValue(), "1");
+        await openThrough.tap();
         const map = page.getByRole("group", { name: "鉄道路線図の地図" });
         await map.getByRole("button", { name: "Bay", exact: true }).waitFor();
         await map.getByRole("button", { name: "Common", exact: true }).waitFor();
@@ -208,6 +227,9 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         await page.getByRole("heading", { name: "内陸事業" }).waitFor();
         await page.getByText("1890年1月・第2週").waitFor();
         assert.equal(await balance.textContent(), savedBalance);
+        await openThrough.tap();
+        assert.equal(await throughPanel.getByLabel("系統を選ぶ").inputValue(), "1");
+        await openThrough.tap();
         assert.equal(await income.textContent(), savedIncome);
         assert.equal(await expense.textContent(), savedExpense);
         assert.equal(await page.getByLabel("駅名表示").isChecked(), false);

@@ -201,10 +201,11 @@ a { color: var(--accent); }
 .route-works .work-message { padding: 7px 9px; background: #203e3e; color: #d3edde; border-radius: 6px; }
 .route-works .work-message[role=alert] { background: #4a3530; color: #ffe3bf; }
 .direct-service > summary { cursor: pointer; font-weight: 700; }
-.direct-service > [role=group], .direct-service fieldset { display: grid; gap: 10px; }
-.direct-service > [role=group] { margin-top: 10px; }
-.direct-service fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
-.direct-service fieldset > button { justify-self: start; }
+.service-editor, .service-editor fieldset { display: grid; gap: 10px; }
+.service-editor { margin-top: 10px; }
+.service-editor fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.service-editor fieldset > button { justify-self: start; }
+.through-panel .network-list { max-height: 280px; }
 .work-fields { display: grid; gap: 8px; }
 .work-fields > div { display: grid; gap: 3px; }
 .work-fields label { color: var(--muted); font-size: .83rem; }

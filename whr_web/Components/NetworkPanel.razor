@@ -56,7 +56,10 @@
             }
             @if (routeDetails.IsExist)
             {
-                <DirectService @key="(Game, routeDetails)" Game="Game" Route="routeDetails" Locked="@(!CanOperate)" Applied="Applied" />
+                <details class="route-works direct-service">
+                    <summary>直接ダイヤ設定</summary>
+                    <ServiceEditor @key="(Game, routeDetails)" Game="Game" Route="routeDetails" Locked="@(!CanOperate)" Applied="Applied" />
+                </details>
             }
         }
     </section>
