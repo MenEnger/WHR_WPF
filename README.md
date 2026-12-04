@@ -12,11 +12,15 @@
 
 ## Web版
 
-Web版は .NET 10 SDK で起動します。組み込みシナリオの潮凪地方で、路線の建設・設備改良、車両と編成の管理、直接・系統・自動／半自動ダイヤ、週送り、収支確認を行えます。初めて遊ぶ場合は、タイトルの「練習を始める」から敷設と運行開始を体験できます。WPF版との表示や操作の差は [Web版の機能対応表](docs/design/web-feature-parity.md) を参照してください。
+[ブラウザで遊ぶ](https://menenger.github.io/WHR_WPF/)
 
-タイトルで旧形式のシナリオを使うには、「シナリオファイルを選ぶ」で `index.mod` とCSV、地図BMPを同じフォルダーからまとめて選びます。選んだファイルはブラウザ内で読み込みます。
+組み込みシナリオの潮凪地方で、路線の建設・設備改良、車両と編成の管理、直接・系統・自動／半自動ダイヤ、週送り、収支確認を行えます。初めて遊ぶ場合は、タイトルの「練習を始める」から敷設と運行開始を体験できます。WPF版との表示や操作の差は [Web版の機能対応表](docs/design/web-feature-parity.md) を参照してください。
+
+タイトルで旧形式のシナリオを使うには、「シナリオフォルダーを選ぶ」で `index.mod` が入ったフォルダーを選びます。複数ファイルを手動で選ぶこともできます。選んだファイルはブラウザ内で読み込みます。
 
 プレイ中に「セーブ」を押すと、`.whrsave` のダウンロードが始まります。タイトルの「セーブから再開」でファイルを選ぶと、日時と資金、表示していた地図と駅名設定が戻ります。
+
+ローカルでビルド・起動するには .NET 10 SDK を使います。
 
 ```sh
 dotnet run --project whr_web --urls http://localhost:5070
@@ -24,7 +28,7 @@ dotnet publish whr_web -c Release -o artifacts/web-publish
 dotnet test whr_webTests
 ```
 
-静的サーバーや GitHub Pages で配信するときは、`artifacts/web-publish/wwwroot` の中身を配信元にします。ブラウザから `index.html` を HTTP または HTTPS で開きます。既存のWindows版のビルド手順は別に記載しています。
+GitHub Pages には、`master` の更新時に Web テストを実行し、成功したビルドの静的ファイルを自動公開します。手動で静的サーバーに配信する場合は、`artifacts/web-publish/wwwroot` の中身を配信元にします。既存のWindows版のビルド手順は別に記載しています。
 
 Edge と Node.js がある Windows では、公開ファイルだけを `/WHR_WPF/` 配下に配信するブラウザ試験を実行できます。
 
