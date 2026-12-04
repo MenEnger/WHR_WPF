@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using whr_wpf.Util;
 
 namespace whr_wpf.Model
@@ -208,27 +207,30 @@ namespace whr_wpf.Model
 		/// <returns>所要分数</returns>
 		public int CalcRequieredMinutes(IComposition composition) => route.Select(line => line.CalcRequiredMinutes(composition)).Sum();
 
+		/// <summary>候補ダイヤでの系統全体の所要時間。</summary>
+		public long CalcRequiredMinutes(IComposition composition, IReadOnlyDictionary<Line, DiagramType> candidates)
+		{
+			long minutes = 0;
+			foreach (var line in route)
+			{
+				int section = line.CalcRequiredMinutes(composition, candidates[line]);
+				if (section == int.MaxValue) throw new InvalidOperationException("系統の所要時間を計算できません。");
+				minutes += section;
+			}
+			return minutes;
+		}
+
 		/// <summary>
 		/// 編成と運行本数を指定して乗車率予想
 		/// </summary>
 		/// <param name="composition"></param>
 		/// <param name="runningPerDay"></param>
 		/// <returns></returns>
-		[MethodImpl(MethodImplOptions.Synchronized)]
 		public Dictionary<Line, int> PredicateJosharitsu(IComposition composition, int runningPerDay)
-		{
-			//予測前にこの系統の設定を一時的に書き換えて予測して戻す
-			var currentComp = this.useComposition;
-			var currentRunningPerday = this.runningPerDay;
+			=> route.Distinct().ToDictionary(line => line, line => line.PredictThroughOccupancy(this, composition, runningPerDay));
 
-			useComposition = composition;
-			this.runningPerDay = runningPerDay;
-			Dictionary<Line, int> joshaDict = route.ToDictionary(line => line, line => line.Josharitsu);
-			this.useComposition = currentComp;
-			this.runningPerDay = currentRunningPerday;
-
-			return joshaDict;
-		}
+		/// <summary>系統の個別ダイヤで扱えない反復区間があるか。</summary>
+		public bool HasRepeatedSections => route.Distinct().Count() != route.Count;
 
 		/// <summary>
 		/// 運行したい本数に合わせて各路線の候補ダイヤを計算する。
@@ -238,7 +240,7 @@ namespace whr_wpf.Model
 		/// <returns>true：ダイア変更して/しなくても走れる  false:変更しても運行本数が限界</returns>
 		public (bool isAcceptableFreq, ImmutableDictionary<Line, DiagramType> lineDiagramPairs) JudgeDiagramForRunningPerDay(int runningPerDay, GameInfo gameInfo)
 		{
-			if (route.Count == 0) return (false, null);
+			if (route.Count == 0 || HasRepeatedSections) return (false, null);
 			var candidates = route.ToImmutableDictionary(line => line, line => line.diagram).ToBuilder();
 
 			// 同じ余剰本数の区間は経路順で優先する。
@@ -380,29 +382,11 @@ namespace whr_wpf.Model
 		/// <returns></returns>
 		public int CalcUseCompositionNum(IComposition newComposition, int runningPerDay, ImmutableDictionary<Line, DiagramType> lineDiagramPairs)
 		{
-			if (newComposition is null) { return 0; }
-
-			//投入編成数を徐々に増やしていき、その投入編成数で引数の運行本数が最初に超えた投入編成数を必要な編成数とする
-			for (int tempCompositionNum = 0; tempCompositionNum < int.MaxValue; tempCompositionNum++)
-			{
-				int tempRunningPerDay = CalcRunningPerDay(newComposition, tempCompositionNum, lineDiagramPairs);
-				if (tempRunningPerDay >= runningPerDay) { return tempCompositionNum; }
-			}
-			return 0;
-		}
-
-		/// <summary>
-		/// 系統運行本数算出
-		/// </summary>
-		/// <param name="newComposition">編成</param>
-		/// <param name="useCompositionNum">投入編成数</param>
-		/// <param name="lineDiagramPairs">路線と適したダイアの組</param>
-		/// <returns></returns>
-		private int CalcRunningPerDay(IComposition newComposition, int useCompositionNum, ImmutableDictionary<Line, DiagramType> lineDiagramPairs)
-		{
-			int requireMinutes = route.Select(line => line.CalcRequiredMinutes(newComposition, lineDiagramPairs[line])).Sum();
-			if (requireMinutes == 0) { return 0; }
-			return 540 * useCompositionNum / requireMinutes;
+			if (newComposition is null || runningPerDay <= 0) return 0;
+			long minutes = CalcRequiredMinutes(newComposition, lineDiagramPairs);
+			if (minutes <= 0) throw new InvalidOperationException("系統の所要時間を計算できません。");
+			// 540分×投入編成数が所要時間×本数に届く最小の編成数を求める。
+			return checked((int)((minutes * runningPerDay + 539) / 540));
 		}
 
 		/// <summary>

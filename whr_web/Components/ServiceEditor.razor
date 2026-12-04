@@ -13,6 +13,7 @@
             @if (CurrentComposition is { } current)
             {
                 <div><dt>現在の編成</dt><dd>@current.Name</dd></div>
+                <div><dt>現在の投入数</dt><dd>@(Through is { } through ? through.useCompositionNum : Route!.useCompositionNum) 編成</dd></div>
             }
         </dl>
         @if (Game.compositions.Count == 0)
@@ -40,6 +41,10 @@
                         <p>0本で@(ServiceName)を停止します。</p>
                     </div>
                 </div>
+                @if (selected is { } train && Registered(train) && pending is null)
+                {
+                    <ServiceForecast Game="Game" Train="train" Route="Route" Through="Through" Trips="DraftTrips" />
+                }
                 @if (pending is { } quote)
                 {
                     <h4>編成購入の確認</h4>
@@ -86,6 +91,7 @@
     private string ServiceName => Through is null ? "直接運行" : "系統運行";
     private int CurrentTrips => Through is { } through ? through.runningPerDay : Route!.runningPerDay;
     private IComposition? CurrentComposition => Through is { } through ? through.useComposition : Route!.useComposition;
+    private int? DraftTrips => int.TryParse(trips, NumberStyles.None, CultureInfo.InvariantCulture, out var count) ? count : null;
 
     private string SelectedIndex
     {
@@ -124,12 +130,17 @@
     private async Task Review()
     {
         if (Locked || pending is not null) return;
+        if (Through?.HasRepeatedSections == true)
+        {
+            Reject(GameText.RepeatedThroughService);
+            return;
+        }
         if (selected is null || !Registered(selected))
         {
             Reject("使用する編成を選択してください。");
             return;
         }
-        if (!int.TryParse(trips, NumberStyles.None, CultureInfo.InvariantCulture, out var count))
+        if (DraftTrips is not { } count)
         {
             Reject("運行本数を0以上の整数で入力してください。");
             return;
@@ -141,7 +152,7 @@
             quote = Through is { } through ? through.PreviewServiceSetting(selected, count, Game)
                 : Route!.PreviewServiceSetting(selected, count, Game);
         }
-        catch (InvalidOperationException error) { Reject(Failure(error)); return; }
+        catch (InvalidOperationException error) { Reject(GameText.ServiceSettingFailure(error)); return; }
         catch (OverflowException) { Reject("編成数または購入額が有効範囲を超えています。"); return; }
         if (quote.MissingUnits > 0)
         {
@@ -171,7 +182,7 @@
             if (Through is { } through) through.ApplyServiceSetting(quote, Game);
             else Route!.ApplyServiceSetting(quote, Game);
         }
-        catch (InvalidOperationException error) { Reject(Failure(error)); return; }
+        catch (InvalidOperationException error) { Reject(GameText.ServiceSettingFailure(error)); return; }
         catch (OverflowException) { Reject("編成数または購入額が有効範囲を超えています。"); return; }
         feedback = Through is null ? "直接ダイヤを設定しました。" : "系統ダイヤを設定しました。";
         failed = false;
@@ -185,25 +196,4 @@
         feedback = message;
         failed = true;
     }
-
-    private static string Failure(InvalidOperationException error) => error switch
-    {
-        MoneyShortException => "編成を購入する資金が不足しています。",
-        CompositionNotAppliedException incompatible => incompatible.Failure.Reason switch
-        {
-            CompositionCompatibilityReason.RequiresLinearVehicle => "リニア軌道にはリニア車両が必要です。",
-            CompositionCompatibilityReason.RequiresLinearTrack => "リニア車両にはリニア軌道が必要です。",
-            CompositionCompatibilityReason.GaugeMismatch => "路線と編成の軌間が一致しません。",
-            CompositionCompatibilityReason.RequiresElectrification => "この編成を運行するには路線の電化が必要です。",
-            CompositionCompatibilityReason.SteamExpired => "この年には蒸気機関を運行できません。",
-            _ => "この編成は路線で運行できません。"
-        },
-        ServiceSettingRejectedException rejected => rejected.Failure.Reason switch
-        {
-            ServiceSettingRejectionReason.FrequencyExceeded => "この区間で運行できる本数を超えています。",
-            ServiceSettingRejectionReason.Unavailable => "この区間では運行を設定できません。",
-            _ => "編成を確保できません。"
-        },
-        _ => "運行条件が変わりました。見積もりをやり直してください。"
-    };
 }

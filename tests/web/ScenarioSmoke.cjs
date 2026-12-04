@@ -161,6 +161,10 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         const direct = page.getByRole("group", { name: "直接ダイヤ設定" });
         await direct.getByLabel("使用する編成").selectOption({ label: "沿岸連絡編成（41 km/h・余剰 1）" });
         await direct.getByLabel("直接運行（本/日）").fill("1");
+        const directForecast = direct.getByRole("group", { name: "運行の予測" });
+        await directForecast.getByText("電気モーター", { exact: true }).waitFor();
+        await directForecast.getByText("1 編成", { exact: true }).waitFor();
+        await directForecast.getByText("候補ダイヤ", { exact: true }).waitFor();
         await direct.getByRole("button", { name: "ダイヤを設定" }).tap();
         await direct.getByText("直接ダイヤを設定しました。").waitFor();
         await direct.getByText("1 本/日", { exact: true }).waitFor();
@@ -187,6 +191,9 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         await page.getByRole("region", { name: "選択した駅または路線" }).getByRole("heading", { name: /Inland/ }).waitFor();
         await through.getByLabel("使用する編成").selectOption({ label: "沿岸連絡編成（41 km/h・余剰 1）" });
         await through.getByLabel("系統運行（本/日）").fill("1");
+        const throughForecast = through.getByRole("list", { name: "区間別の予想乗車率" });
+        await throughForecast.getByText("Inland（京都〜Hill）", { exact: true }).waitFor();
+        await throughForecast.getByText("0%", { exact: true }).waitFor();
         await through.getByRole("button", { name: "ダイヤを設定" }).tap();
         await through.getByText("系統ダイヤを設定しました。").waitFor();
         await direct.getByText("1 本/日", { exact: true }).waitFor();

@@ -6,6 +6,7 @@ namespace whr_web.Game;
 
 internal static class GameText
 {
+    public const string RepeatedThroughService = "同じ路線を複数回通る系統は個別にダイヤを設定できません。";
     private static readonly CultureInfo Japanese = CultureInfo.GetCultureInfo("ja-JP");
 
     public static string Date(GameInfo game) => $"{game.Year}年{game.Month}月・第{game.Week}週";
@@ -259,5 +260,26 @@ internal static class GameText
         CompositionNotAppliedException { Failure: var detail } => $"{detail.LineName}の設備と編成が適合しません。",
         OverflowException => "費用または編成数が計算できる範囲を超えています。",
         _ => "運行条件を確認し、見積もりをやり直してください。"
+    };
+
+    public static string ServiceSettingFailure(InvalidOperationException error) => error switch
+    {
+        MoneyShortException => "編成を購入する資金が不足しています。",
+        CompositionNotAppliedException incompatible => incompatible.Failure.Reason switch
+        {
+            CompositionCompatibilityReason.RequiresLinearVehicle => "リニア軌道にはリニア車両が必要です。",
+            CompositionCompatibilityReason.RequiresLinearTrack => "リニア車両にはリニア軌道が必要です。",
+            CompositionCompatibilityReason.GaugeMismatch => "路線と編成の軌間が一致しません。",
+            CompositionCompatibilityReason.RequiresElectrification => "この編成を運行するには路線の電化が必要です。",
+            CompositionCompatibilityReason.SteamExpired => "この年には蒸気機関を運行できません。",
+            _ => "この編成は路線で運行できません。"
+        },
+        ServiceSettingRejectedException rejected => rejected.Failure.Reason switch
+        {
+            ServiceSettingRejectionReason.FrequencyExceeded => "この区間で運行できる本数を超えています。",
+            ServiceSettingRejectionReason.Unavailable => "この区間では運行を設定できません。",
+            _ => "編成を確保できません。"
+        },
+        _ => "運行条件が変わりました。見積もりをやり直してください。"
     };
 }
