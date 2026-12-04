@@ -6,7 +6,7 @@
         <output aria-label="地図の倍率">100%</output>
     </div>
     <div class="map-viewport">
-        <div class="rail-map" role="group" aria-label="鉄道路線図の地図" tabindex="0"
+        <whr-rail-map class="rail-map" role="group" aria-label="鉄道路線図の地図" tabindex="0"
              @oncontextmenu="() => OpenMenu.InvokeAsync(null)" @oncontextmenu:preventDefault>
             <img src="@BackgroundUrl" class="map-image" alt="" draggable="false">
             @foreach (var line in Lines)
@@ -28,7 +28,8 @@
             @foreach (var station in Stations)
             {
                 <button @key="station" type="button" class="map-station @(station == SelectedStation ? "selected" : "")" data-map-station
-                        style="@StationPosition(station)" aria-label="@station.Name" aria-pressed="@(station == SelectedStation ? "true" : "false")"
+                        style="@StationPosition(station)" aria-label="@station.Name" title="@(ShowStationNames ? station.Name : null)"
+                        aria-pressed="@(station == SelectedStation ? "true" : "false")"
                         @oncontextmenu="() => OpenMenu.InvokeAsync(station)" @oncontextmenu:stopPropagation @oncontextmenu:preventDefault
                         @onclick="() => SelectStation.InvokeAsync(station)">
                     <span class="station-dot"></span>
@@ -38,7 +39,7 @@
                     }
                 </button>
             }
-        </div>
+        </whr-rail-map>
     </div>
 </div>
 
