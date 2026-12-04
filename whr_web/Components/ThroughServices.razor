@@ -36,6 +36,10 @@
         else
         {
             <ServiceEditor @key="(Game, through)" Game="Game" Through="through" Locked="Locked" Applied="Applied" />
+            @if (!Locked)
+            {
+                <CapacityUpgrade @key="(Game, through, typeof(CapacityUpgrade))" Game="Game" Through="through" Applied="Applied" />
+            }
         }
     }
 </section>

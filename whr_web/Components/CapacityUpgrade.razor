@@ -1,0 +1,99 @@
+@{
+    var work = pendingThrough?.Work ?? pendingLine;
+    bool available = work is not null || (Through is { } through
+        ? through.PreviewCapacityUpgrade(Game) is not null : Route!.PreviewCapacityUpgrade(Game) is not null);
+}
+@if (available || message is not null)
+{
+    <div class="route-works" role="group" aria-label="@(Through is null ? "路線の輸送力向上" : "系統の輸送力向上")">
+        @if (message is not null)
+        {
+            <p class="work-message" role="@(failed ? "alert" : "status")">@message</p>
+        }
+        @if (work is not null)
+        {
+            var before = pendingThrough?.Before ?? work.Before;
+            var after = pendingThrough?.After ?? work.After;
+            <h4>輸送力向上の確認</h4>
+            <dl class="work-quote">
+                @if (pendingThrough is { Line: var section })
+                {
+                    <div><dt>工事区間</dt><dd>@section.Name（@section.Start.Name〜@section.End.Name）</dd></div>
+                }
+                <div><dt>工事内容</dt><dd>@WorkName(work)</dd></div>
+                <div><dt>@(Through is null ? "直接運行の上限" : "系統全体の上限")</dt><dd>@before → @after 本/日</dd></div>
+                <div><dt>工事費</dt><dd>@GameText.Yen(work.Cost)</dd></div>
+            </dl>
+            @if (pendingThrough is not null && before == after)
+            {
+                <p>この区間を改良します。他の区間の上限があるため、今回の工事だけでは系統全体の本数は増えません。</p>
+            }
+            @if (Game.Money < work.Cost)
+            {
+                <p class="work-message" role="alert">工事費に対して資金が不足しています。</p>
+            }
+            <div class="work-actions">
+                <button type="button" class="quiet-button" @onclick="Cancel">取り消す</button>
+                <button type="button" class="primary" disabled="@(Game.Money < work.Cost)" @onclick="Apply">輸送力向上を確定</button>
+            </div>
+        }
+        else if (available)
+        {
+            <button type="button" class="quiet-button" @onclick="Preview">輸送力を向上する</button>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public GameInfo Game { get; set; } = default!;
+    [Parameter] public Line? Route { get; set; }
+    [Parameter] public KeitoDiagram? Through { get; set; }
+    [Parameter] public EventCallback Applied { get; set; }
+
+    private LineCapacityUpgrade? pendingLine;
+    private KeitoCapacityUpgrade? pendingThrough;
+    private string? message;
+    private bool failed;
+
+    private void Preview()
+    {
+        message = null;
+        if (Through is { } through) pendingThrough = through.PreviewCapacityUpgrade(Game);
+        else pendingLine = Route!.PreviewCapacityUpgrade(Game);
+    }
+
+    private void Cancel()
+    {
+        pendingLine = null;
+        pendingThrough = null;
+    }
+
+    private async Task Apply()
+    {
+        var line = pendingLine;
+        var through = pendingThrough;
+        if (line is null && through is null) return;
+        Cancel();
+        try
+        {
+            if (through is not null) Through!.IncreaseCapacity(Game, through);
+            else Route!.IncreaseCapacity(Game, line!);
+        }
+        catch (MoneyShortException) { Reject("工事費に対して資金が不足しています。"); return; }
+        catch (LineEquipmentRejectedException) { Reject("設備または運行が変わりました。見積もりをやり直してください。"); return; }
+
+        failed = false;
+        message = "輸送力を向上しました。";
+        await Applied.InvokeAsync();
+    }
+
+    private void Reject(string text)
+    {
+        failed = true;
+        message = text;
+    }
+
+    private static string WorkName(LineCapacityUpgrade work) => work.Kind == LineCapacityUpgradeKind.PassingLoops
+        ? $"待避線を {GameText.PassingLoops(work.PassingLoops)} に変更"
+        : $"{GameText.TrackCount(work.TrackCount)}に増線";
+}
