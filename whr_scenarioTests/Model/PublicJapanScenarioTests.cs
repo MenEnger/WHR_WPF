@@ -12,8 +12,8 @@ namespace whr_wpf.Model.Tests
         {
             var game = ScenerioLoadUtil.LoadFile(Path.Combine(AppContext.BaseDirectory, "japan"),
                 map => Assert.IsTrue(File.Exists(map)), new Random(73));
-            Assert.AreEqual(36, game.stations.Count);
-            Assert.AreEqual(44, game.lines.Count);
+            Assert.AreEqual(41, game.stations.Count);
+            Assert.AreEqual(56, game.lines.Count);
             AssertConnectedNetwork(game);
             Assert.AreEqual(2, game.Modes.Count);
             Assert.AreEqual(8, game.longwayList.Count);
@@ -25,6 +25,11 @@ namespace whr_wpf.Model.Tests
             game.StartMode(game.Modes.Single(mode => mode.Name == modeName));
             Assert.AreEqual((year, 1, 1), (game.Year, game.Month, game.Week));
             Assert.AreEqual(operatingLines, game.lines.Count(line => line.IsExist && line.runningPerDay > 0));
+            AssertPlannedConnections(game, "高崎", "東京", "新潟", "長野");
+            AssertPlannedConnections(game, "宮崎", "大分", "鹿児島");
+            AssertPlannedConnections(game, "益田", "鳥取", "小倉");
+            AssertPlannedConnections(game, "新宮", "大阪", "名古屋");
+            AssertPlannedConnections(game, "網走", "旭川");
             var branch = game.lines.Single(line => line.Name == "首都東線");
             Assert.IsFalse(branch.IsExist);
             long budget = game.Money;
@@ -46,6 +51,29 @@ namespace whr_wpf.Model.Tests
             Assert.AreEqual(2, branch.runningPerDay);
             Assert.IsTrue(branch.incomeLastWeek > 0);
             Assert.AreEqual(1, through.runningPerDay);
+
+            var mountainLink = game.lines.Single(line => line.Start.Name == "甲府" && line.End.Name == "名古屋");
+            Assert.IsFalse(mountainLink.IsExist);
+            Assert.AreEqual(LinePropertyType.Alpine, mountainLink.propertyType);
+            mountainLink.Construct(60, RailTypeEnum.Iron, false, RailGaugeEnum.Narrow, 1, TaihisenEnum.Every20km, game);
+            Assert.IsTrue(mountainLink.IsExist);
+            Assert.IsTrue(game.lines.Any(line => line.Start.Name == "甲府" && line.End.Name == "長野"));
+            Assert.IsTrue(game.lines.Any(line => line.Start.Name == "長野" && line.End.Name == "名古屋"));
+
+            var hokurikuLink = game.lines.Single(line => line.Start.Name == "金沢" && line.End.Name == "長野");
+            Assert.IsFalse(hokurikuLink.IsExist);
+            Assert.AreEqual(LinePropertyType.Alpine, hokurikuLink.propertyType);
+            Assert.IsTrue(game.lines.Any(line => line.Start.Name == "新潟" && line.End.Name == "金沢"));
+            Assert.IsTrue(game.lines.Any(line => line.Start.Name == "長野" && line.End.Name == "新潟"));
+        }
+
+        private static void AssertPlannedConnections(GameInfo game, string stationName, params string[] expected)
+        {
+            var station = game.stations.Single(item => item.Name == stationName);
+            var connections = game.lines.Where(line => line.Start == station || line.End == station).ToArray();
+            Assert.IsTrue(connections.All(line => !line.IsExist));
+            CollectionAssert.AreEquivalent(expected, connections.Select(line =>
+                (line.Start == station ? line.End : line.Start).Name).ToArray());
         }
 
         private static void AssertConnectedNetwork(GameInfo game)

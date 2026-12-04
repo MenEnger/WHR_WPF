@@ -10,7 +10,7 @@ module.exports = async function testPublicJapan(browser, url) {
         await japan.click();
         await page.getByRole("heading", { name: "列島幹線", exact: true }).waitFor();
         assert.equal(await choices.getByRole("button", { name: "日本鉄道網", exact: true }).count(), 0);
-        await page.getByText("36 駅・44 路線", { exact: true }).waitFor();
+        await page.getByText("41 駅・56 路線", { exact: true }).waitFor();
         const mode = page.getByLabel("モード");
         assert.deepEqual(await mode.locator("option").allTextContents(), ["港と幹線の復興", "列島物流の再編"]);
         await choices.getByRole("button", { name: "潮凪地方", exact: true }).click();
@@ -20,6 +20,24 @@ module.exports = async function testPublicJapan(browser, url) {
         await page.getByRole("button", { name: "経営を始める" }).click();
         await page.getByText("1985年1月・第1週").waitFor();
         const map = page.getByRole("group", { name: "鉄道路線図の地図" });
+        const mountainLink = map.getByRole("button", { name: "中央山岳連絡線 甲府〜名古屋", exact: true });
+        await mountainLink.waitFor();
+        assert.equal(await mountainLink.getAttribute("data-map-route"), "planned");
+        const hokurikuLink = map.getByRole("button", { name: "北陸山岳連絡線 金沢〜長野", exact: true });
+        await hokurikuLink.waitFor();
+        assert.equal(await hokurikuLink.getAttribute("data-map-route"), "planned");
+        await map.getByRole("button", { name: "中央高地線 甲府〜長野", exact: true }).waitFor();
+        await map.getByRole("button", { name: "中央高地線 長野〜名古屋", exact: true }).waitFor();
+        for (const station of ["高崎", "宮崎", "益田", "新宮", "網走"]) {
+            await map.getByRole("button", { name: station, exact: true }).waitFor();
+        }
+        const mapBounds = await map.boundingBox();
+        for (const station of ["稚内", "網走", "鹿児島"]) {
+            const marker = await map.getByRole("button", { name: station, exact: true }).boundingBox();
+            assert.ok(marker.x >= mapBounds.x && marker.y >= mapBounds.y &&
+                marker.x + marker.width <= mapBounds.x + mapBounds.width &&
+                marker.y + marker.height <= mapBounds.y + mapBounds.height, station);
+        }
         await map.getByRole("button", { name: "稚内", exact: true }).click();
         await page.getByRole("heading", { name: "稚内 駅" }).waitFor();
         const dimensions = await map.locator("img.map-image").evaluate(async image => {

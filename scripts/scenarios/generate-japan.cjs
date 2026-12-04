@@ -16,33 +16,45 @@ function makeMap(countries) {
     const japan = countries.features.find(feature => feature.properties.ADM0_A3 === "JPN");
     assert.equal(japan?.geometry.type, "MultiPolygon");
     // 本州・北海道・四国・九州と近隣の島を含む。南西諸島はこのシナリオの範囲外。
-    const polygons = japan.geometry.coordinates.filter(polygon => polygon[0].some(
-        ([lon, lat]) => lon >= 128 && lon <= 147 && lat >= 31 && lat <= 46
-    ));
+    const polygons = japan.geometry.coordinates.filter(([coast]) =>
+        coast.some(([lon, lat]) => lon >= 128 && lon <= 147 && lat >= 31 && lat <= 46) &&
+        !coast.every(([lon, lat]) => lon >= 138.7 && lon <= 140.1 && lat < 34.65));
+    function coastArea([coast]) {
+        return Math.abs(coast.slice(1).reduce((sum, [lon, lat], index) =>
+            sum + coast[index][0] * lat - lon * coast[index][1], 0));
+    }
+    const mainIslands = polygons.toSorted((a, b) => coastArea(b) - coastArea(a)).slice(0, 4);
+    const honshu = mainIslands[0];
+    // ゲーム内に駅がない伊豆半島の張り出しを省き、陸続きの海岸線を短絡する。
+    const [honshuCoast, ...honshuHoles] = honshu;
+    const simplifiedHonshu = [honshuCoast.filter(([lon, lat]) =>
+        !(lon >= 138.68 && lon <= 139.22 && lat >= 34.55 && lat < 35.08)), ...honshuHoles];
     const angle = radians(21);
     function rotate(lon, lat) {
         const x = (lon - 137) * Math.cos(radians(37));
         const y = 37 - lat;
         return [x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle)];
     }
-    const points = polygons.flat(2).map(([lon, lat]) => rotate(lon, lat));
+    // 遠い島で縮尺が下がらないよう、主要四島の輪郭を収める。
+    const points = [simplifiedHonshu, ...mainIslands.slice(1)].flat(2).map(([lon, lat]) => rotate(lon, lat));
     const bounds = points.reduce(([left, top, right, bottom], [x, y]) =>
         [Math.min(left, x), Math.min(top, y), Math.max(right, x), Math.max(bottom, y)],
         [Infinity, Infinity, -Infinity, -Infinity]);
     const [left, top, right, bottom] = bounds;
-    const scale = Math.min((width - 64) / (right - left), (height - 64) / (bottom - top));
+    const scale = Math.min((width - 40) / (right - left), (height - 40) / (bottom - top));
     function project(lon, lat) {
         const [x, y] = rotate(lon, lat);
         return [width / 2 + (x - (left + right) / 2) * scale, height / 2 + (y - (top + bottom) / 2) * scale];
     }
-    const paths = polygons.map(polygon => {
+    const paths = polygons.map(coast => {
+        const polygon = coast === honshu ? simplifiedHonshu : coast;
         const outline = polygon.map(ring => "M" + ring.map(([lon, lat]) =>
             project(lon, lat).map(value => value.toFixed(2)).join(" ")).join("L") + "Z").join("");
         return `    <path d="${outline}"/>`;
     }).join("\n");
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
   <title>列島幹線の背景地図</title>
-  <desc>Natural Earth 1:10m v5.1.2 Admin 0 Countries の日本の海岸線を加工。</desc>
+  <desc>Natural Earth 1:10m v5.1.2 Admin 0 Countries の日本の海岸線を加工。伊豆半島・周辺の島は表示用に簡略化。</desc>
   <defs>
     <linearGradient id="sea" x2="1" y2="1"><stop stop-color="#142d42"/><stop offset="1" stop-color="#285267"/></linearGradient>
     <linearGradient id="land" x2="1" y2="1"><stop stop-color="#4a6d60"/><stop offset="1" stop-color="#63836b"/></linearGradient>
