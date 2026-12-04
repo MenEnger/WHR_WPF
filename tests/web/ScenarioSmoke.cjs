@@ -45,6 +45,7 @@ myear:1900
 #mode:内陸事業
 year:1890
 money:10000
+elect:200
 message:内陸を開発します。
 ltn:1,1,1
 lbs:60,60,60
@@ -88,6 +89,14 @@ module.exports = async function testScenario(browser, url) {
         await page.getByRole("button", { name: "経営を始める" }).click();
         await page.getByRole("heading", { name: "内陸事業" }).waitFor();
         await page.getByText("1890年1月・第1週").waitFor();
+        const technologyButton = page.getByRole("button", { name: "技術投資", exact: true });
+        await technologyButton.tap();
+        const technology = page.getByRole("region", { name: "技術投資" });
+        const linear = technology.getByLabel("リニアモーターの週次投資額");
+        assert.equal(await linear.getByRole("option").count(), 7);
+        await linear.getByRole("option", { name: "500億円", exact: true }).waitFor({ state: "attached" });
+        assert.equal(await technology.getByRole("row").filter({ hasText: "電気モーター" }).locator("td:last-child").textContent(), "0円");
+        await technologyButton.tap();
         const map = page.getByRole("group", { name: "鉄道路線図の地図" });
         await map.getByRole("button", { name: "Bay", exact: true }).waitFor();
         await map.getByRole("button", { name: "Common", exact: true }).waitFor();

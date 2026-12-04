@@ -1,0 +1,95 @@
+<section class="panel technology-panel" id="technology-investment" aria-labelledby="technology-heading" hidden="@(!Visible)">
+    <h2 id="technology-heading">技術投資</h2>
+    <table>
+        <thead><tr><th scope="col">部門</th><th scope="col">週次投資額</th><th scope="col">累計支払額</th></tr></thead>
+        <tbody>
+            @foreach (var row in Departments())
+            {
+                <tr @key="row.Name">
+                    <th scope="row">@row.Name</th>
+                    <td>
+                        @if (row.CanInvest())
+                        {
+                            <select aria-label="@($"{row.Name}の週次投資額")" disabled="@Locked"
+                                    @bind:get="row.WeeklyAmount" @bind:set="amount => SetInvestment(row, amount)">
+                                @if (!row.Options.Contains(row.WeeklyAmount))
+                                {
+                                    <option value="@row.WeeklyAmount" disabled>@AmountLabel(row.WeeklyAmount)</option>
+                                }
+                                @foreach (int amount in row.Options)
+                                {
+                                    <option value="@amount">@AmountLabel(amount)</option>
+                                }
+                            </select>
+                        }
+                        else
+                        {
+                            <span class="inactive-investment">投資不可</span>
+                            @if (row.WeeklyAmount != 0)
+                            {
+                                <span class="pending-investment">設定中：@AmountLabel(row.WeeklyAmount)</span>
+                            }
+                        }
+                    </td>
+                    <td>@GameText.Yen(row.Paid)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (error is not null)
+    {
+        <p class="notice error" role="alert">@error</p>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public GameInfo Game { get; set; } = default!;
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public bool Locked { get; set; }
+
+    private static readonly int[] standardAmounts = Enum.GetValues<InvestmentAmountEnum>().Select(amount => (int)amount).ToArray();
+    private static readonly int[] linearAmounts = Enum.GetValues<InvestmentAmountLinearEnum>().Select(amount => (int)amount).ToArray();
+    private string? error;
+
+    private sealed record Department(string Name, int WeeklyAmount, long Paid, int[] Options, Func<bool> CanInvest, Action<int> Set);
+
+    private Department[] Departments()
+    {
+        var weekly = Game.weeklyInvestment;
+        var paid = Game.PaidTechnologyInvestment;
+        return
+        [
+            new("蒸気機関", (int)weekly.steam, paid.steam, standardAmounts, Game.CanSteamDevelop,
+                amount => Game.SetSteamInvestment((InvestmentAmountEnum)amount)),
+            new("電気モーター", (int)weekly.electricMotor, paid.electricMotor, standardAmounts, Game.CanElectricMotorDevelop,
+                amount => Game.SetElectricInvestment((InvestmentAmountEnum)amount)),
+            new("ディーゼル機関", (int)weekly.diesel, paid.diesel, standardAmounts, Game.CanDieselDevelop,
+                amount => Game.SetDieselInvestment((InvestmentAmountEnum)amount)),
+            new("リニアモーター", (int)weekly.linearMotor, paid.linearMotor, linearAmounts, Game.CanLinearMotorDevelop,
+                amount => Game.SetLinearInvestment((InvestmentAmountLinearEnum)amount)),
+            new("新企画", (int)weekly.newPlan, paid.newPlan, standardAmounts, Game.CanNewPlanDevelop,
+                amount => Game.SetNewPlanInvestment((InvestmentAmountEnum)amount))
+        ];
+    }
+
+    private void SetInvestment(Department row, int amount)
+    {
+        if (Locked) return;
+        if (!row.Options.Contains(amount) || !row.CanInvest())
+        {
+            error = $"{row.Name}には現在その額を設定できません。";
+            return;
+        }
+        try
+        {
+            row.Set(amount);
+            error = null;
+        }
+        catch (TechnologyInvestmentRejectedException)
+        {
+            error = $"{row.Name}には現在その額を設定できません。";
+        }
+    }
+
+    private static string AmountLabel(int amount) => amount == 0 ? "なし" : GameText.Yen(amount);
+}
