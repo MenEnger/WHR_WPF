@@ -449,6 +449,7 @@
 
     private void ChooseLine(Line line)
     {
+        if (game is not null) game.lastSeenLine = line;
         selectedLine = line;
         selectedStation = null;
         showRoutes = true;

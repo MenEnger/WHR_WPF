@@ -4,6 +4,8 @@
 
 段階1の最初の実装では、Edgeで通常進行、目標達成後の継続、タイトルへの復帰を確認済み。通常モード・フリーモードの期限切れと再開始は、期限直前のゲームを使ってWebコンポーネント試験で確認する。
 
+[駅・路線・系統の詳細](../decisions/0081-web-network-information.md) は設備、旅客・貨物、収支を扱い、駅や系統から接続・経由路線の詳細へ移動できる。
+
 段階2では [建設・単線休止・再建](../decisions/0059-web-route-works.md) と [営業中の路線の作り直し](../decisions/0075-web-operating-route-rebuild.md) を扱う。
 
 設備改良は [直接路線の速度向上](../decisions/0072-web-direct-speed-upgrade.md)、[電化・非電化・改軌](../decisions/0073-web-track-standard-upgrades.md)、[増減線・待避線](../decisions/0074-web-track-layout-upgrades.md)、[直接・系統の輸送力向上](../decisions/0076-web-service-capacity.md)、[系統の速度向上](../decisions/0077-web-through-speed-upgrade.md) を扱う。

@@ -216,6 +216,11 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         assert.equal(await map.locator(".station-label").count(), 0);
         await map.getByRole("button", { name: "京都", exact: true }).tap();
         await page.getByRole("heading", { name: "京都 駅" }).waitFor();
+        const connections = page.getByRole("list", { name: "接続路線" }).getByRole("button", { name: /Inland/ });
+        await connections.tap();
+        await selectedDetails.getByText("電化標準軌", { exact: true }).waitFor();
+        await map.getByRole("button", { name: "京都", exact: true }).tap();
+        await selectedDetails.getByText("1,800 万人", { exact: true }).waitFor();
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
         await page.getByRole("button", { name: "次の週へ" }).tap();

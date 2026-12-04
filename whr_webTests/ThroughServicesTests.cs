@@ -24,6 +24,7 @@ public sealed class ThroughServicesTests
             Type = RailTypeEnum.Iron, Gauge = CarGaugeEnum.Narrow, seat = SeatEnum.Semi
         });
         var panel = ui.Render<ThroughServices>(parameters => parameters.Add(view => view.Game, game));
+        StringAssert.Contains(panel.Markup, "電化状態未設定の区間あり");
 
         Review();
         Assert.IsTrue(panel.FindAll("button").Any(button => button.TextContent == "購入して適用"));

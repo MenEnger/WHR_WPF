@@ -206,6 +206,8 @@ a { color: var(--accent); }
 .selected-info dl { margin-top: 9px; }
 .selected-info dl div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; font-size: .83rem; }
 .selected-info dt { color: var(--muted); }
+.station-connections { margin-top: 10px; }
+.selected-info dd { text-align: end; overflow-wrap: anywhere; }
 .route-works { display: grid; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
 .route-works h4 { margin: 0; font-size: .9rem; }
 .route-works p { line-height: 1.55; }
