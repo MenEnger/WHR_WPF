@@ -226,12 +226,23 @@
         <div class="workspace">
             <section class="map-panel panel" aria-labelledby="map-heading">
                 <header class="panel-head"><div><h2 id="map-heading">鉄道路線図</h2><p>駅または路線を選んで詳細を表示</p></div>
-                    <ul class="legend" aria-label="凡例"><li><span class="legend-line"></span>敷設済み</li><li><span class="legend-line dashed"></span>未敷設</li>
-                        @if (game.lines.Any(line => line.IsSuspended))
-                        {
-                            <li><span class="legend-line suspended"></span>休止中</li>
-                        }
-                    </ul>
+                    <div class="map-legends">
+                        <ul class="legend" aria-label="路線の種類">
+                            <li><span class="legend-line" data-track-kind="non-electrified" aria-hidden="true"></span>非電化</li>
+                            <li><span class="legend-line" data-track-kind="electrified" aria-hidden="true"></span>電化</li>
+                            <li><span class="legend-line" data-track-kind="linear" aria-hidden="true"></span>リニア</li>
+                            <li><span class="legend-line dashed" aria-hidden="true"></span>未敷設</li>
+                            @if (game.lines.Any(line => line.IsSuspended))
+                            {
+                                <li><span class="legend-line suspended" aria-hidden="true"></span>休止中</li>
+                            }
+                        </ul>
+                        <ul class="legend" aria-label="線数">
+                            <li><span class="legend-line" data-track-lanes="1" aria-hidden="true"></span>単線</li>
+                            <li><span class="legend-line" data-track-lanes="2" aria-hidden="true"></span>複線</li>
+                            <li><span class="legend-line" data-track-lanes="4" aria-hidden="true"></span>複々線</li>
+                        </ul>
+                    </div>
                 </header>
                 <div class="map-toolbar" role="group" aria-label="地図表示">
                     <button type="button" class="quiet-button" id="map-menu-toggle"
