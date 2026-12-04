@@ -8,6 +8,7 @@ const testScenario = require("./ScenarioSmoke.cjs");
 const testPractice = require("./PracticeSmoke.cjs");
 const testMapMenu = require("./MapMenuSmoke.cjs");
 const testFullscreen = require("./FullscreenSmoke.cjs");
+const testCacheRefresh = require("./CacheRefreshSmoke.cjs");
 
 const prefix = "/WHR_WPF/";
 const contentTypes = {
@@ -15,7 +16,7 @@ const contentTypes = {
     ".mjs": "text/javascript", ".wasm": "application/wasm", ".json": "application/json", ".png": "image/png"
 };
 
-function servePublishedFiles(root) {
+function servePublishedFiles(root, writeOverride) {
     return createServer(async (request, response) => {
         const pathname = new URL(request.url, "http://localhost").pathname;
         const file = path.resolve(root, pathname.slice(prefix.length) || "index.html");
@@ -25,6 +26,7 @@ function servePublishedFiles(root) {
             return;
         }
         response.setHeader("Content-Type", contentTypes[path.extname(file)] || "application/octet-stream");
+        if (writeOverride?.(path.relative(root, file).split(path.sep).join("/"), request, response)) return;
         createReadStream(file).pipe(response);
     });
 }
@@ -310,6 +312,7 @@ async function main() {
         await testPractice(browser, url);
         await testMapMenu(browser, url);
         await testFullscreen(browser, url);
+        await testCacheRefresh(browser, path.resolve(directory), prefix, servePublishedFiles);
         console.log("Web版の静的配信、選択、週送り、再開始、スマートフォン幅を確認しました。");
     } catch (error) {
         for (const message of errors) console.error(message);
