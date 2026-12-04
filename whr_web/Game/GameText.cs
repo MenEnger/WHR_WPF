@@ -148,6 +148,25 @@ internal static class GameText
         _ => "選んだ車両の仕様では開発できません。"
     };
 
+    public static long CompositionPrice(IComposition composition) => composition is Composition custom
+        ? custom.Vehicles.Sum(vehicle => (long)vehicle.Key.money * vehicle.Value)
+        : composition.Price;
+
+    public static string CompositionError(CompositionCreationCheck check) => check.Reason switch
+    {
+        CompositionCreationReason.MissingName => "編成名を入力してください。",
+        CompositionCreationReason.NoVehicles => "編成に使う車両を1両以上指定してください。",
+        CompositionCreationReason.NegativeQuantity => $"{check.CarName}の両数は0以上にしてください。",
+        CompositionCreationReason.QuantityExceeded => $"{check.CarName}は1車種{check.QuantityLimit}両までです。",
+        CompositionCreationReason.SpeedTooLow => $"編成の最高速度は{check.MinimumSpeed} km/h以上にしてください。",
+        CompositionCreationReason.GaugeMismatch => "軌間の合わない車両は組み合わせられません。",
+        CompositionCreationReason.TrackTypeMismatch => "鉄道車両とリニア車両は組み合わせられません。",
+        CompositionCreationReason.PowerMismatch => "動力の異なる車両は組み合わせられません。",
+        CompositionCreationReason.TiltMismatch => "傾斜装置の異なる車両は組み合わせられません。",
+        CompositionCreationReason.UnregisteredVehicle => $"{check.CarName}は登録済みの車両ではありません。",
+        _ => "選んだ車両の仕様で編成を作成できません。"
+    };
+
     private static string TechnologyName(SpecialTechnology technology) => technology switch
     {
         SpecialTechnology.BlockingSignal => "閉塞信号",

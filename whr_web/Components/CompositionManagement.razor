@@ -1,0 +1,126 @@
+<section class="panel vehicle-panel" id="composition-management" aria-labelledby="composition-heading">
+    <h2 id="composition-heading">編成管理</h2>
+    @if (message is not null)
+    {
+        <p class="notice @(hasError ? "error" : "")" role="@(hasError ? "alert" : "status")">@message</p>
+    }
+    @if (Game.vehicles.Count == 0)
+    {
+        <p class="vehicle-hint">編成を作るには、先に車両開発で車両を登録してください。</p>
+    }
+    else
+    {
+        var quote = CheckInput(out string? reason);
+        <h3>編成を作る</h3>
+        <p class="vehicle-hint">編成の作成に費用はかかりません。実際の編成は別に購入します。</p>
+        <div class="vehicle-fields">
+            <div><label for="composition-name">編成名</label>
+                <input id="composition-name" type="text" @bind="name" @bind:event="oninput" disabled="@Locked"></div>
+        </div>
+        <ul class="composition-options" aria-label="編成に使う車両">
+            @for (int index = 0; index < Game.vehicles.Count; index++)
+            {
+                var car = Game.vehicles[index];
+                string id = $"composition-vehicle-{index}";
+                <li @key="car">
+                    <div><strong>@car.Name</strong>
+                        <small>@car.bestSpeed km/h・@GameText.PowerName(car.power)・@GameText.VehicleGauge(car.gauge)・@GameText.VehicleTilt(car.carTilt)・@GameText.Yen(car.money)</small></div>
+                    <div class="composition-quantity">
+                        <label for="@id" class="visually-hidden">@car.Name の両数</label>
+                        <input id="@id" type="text" inputmode="numeric" value="@Quantity(car)" disabled="@Locked"
+                               @oninput="args => counts[car] = args.Value?.ToString() ?? string.Empty"> 両
+                    </div>
+                </li>
+            }
+        </ul>
+        @if (reason is not null)
+        {
+            <p class="vehicle-hint">@reason</p>
+        }
+        else if (quote is not null)
+        {
+            <dl class="vehicle-costs">
+                <div><dt>編成の最高速度</dt><dd>@quote.Speed km/h</dd></div>
+                <div><dt>編成購入価格</dt><dd>@GameText.Yen(quote.Price)</dd></div>
+            </dl>
+        }
+        <button type="button" class="primary" disabled="@(Locked || quote is null)" @onclick="Create">編成を作成</button>
+    }
+
+    @if (Game.compositions.Count > 0)
+    {
+        <h3>登録済み編成</h3>
+        <ul class="developed-vehicles" aria-label="登録済み編成">
+            @foreach (var composition in Game.compositions)
+            {
+                <li @key="composition">
+                    <strong>@composition.Name</strong>
+                    <span>@composition.CarCount 両・@composition.BestSpeed km/h・@GameText.PowerName(composition.Power)</span>
+                    <span>余剰 @composition.HeldUnits 編成</span>
+                    <span>@GameText.Yen(GameText.CompositionPrice(composition))</span>
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public GameInfo Game { get; set; } = default!;
+    [Parameter] public bool Locked { get; set; }
+
+    private sealed record Draft(string Name, IReadOnlyList<KeyValuePair<Car, int>> Cars, int Speed, long Price);
+    private readonly Dictionary<Car, string> counts = new(ReferenceEqualityComparer.Instance);
+    private string name = "";
+    private string? message;
+    private bool hasError;
+
+    private string Quantity(Car car) => counts.GetValueOrDefault(car) ?? "0";
+
+    private Draft? CheckInput(out string? reason)
+    {
+        var cars = new List<KeyValuePair<Car, int>>();
+        foreach (var car in Game.vehicles)
+        {
+            string value = Quantity(car);
+            if (value.Length == 0) continue;
+            if (!int.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int quantity))
+            {
+                reason = $"{car.Name}の両数は整数で入力してください。";
+                return null;
+            }
+            if (quantity != 0) cars.Add(new(car, quantity));
+        }
+
+        var check = Game.CheckCreateComposition(name, cars);
+        if (!check.CanCompositionMake)
+        {
+            reason = GameText.CompositionError(check);
+            return null;
+        }
+        reason = null;
+        return new Draft(name, cars, check.ActualSpeed!.Value, cars.Sum(row => (long)row.Key.money * row.Value));
+    }
+
+    private void Create()
+    {
+        if (Locked) return;
+        var draft = CheckInput(out var reason);
+        if (draft is null)
+        {
+            message = reason;
+            hasError = true;
+            return;
+        }
+        try { Game.CreateComposition(draft.Name, draft.Cars); }
+        catch (CompositionCreationRejectedException error)
+        {
+            message = GameText.CompositionError(error.Check);
+            hasError = true;
+            return;
+        }
+        message = $"{draft.Name}を作成しました。";
+        hasError = false;
+        name = "";
+        counts.Clear();
+    }
+}

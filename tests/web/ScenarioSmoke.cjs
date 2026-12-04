@@ -98,6 +98,26 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         assert.equal(await technology.getByRole("row").filter({ hasText: "電気モーター" }).locator("td:last-child").textContent(), "0円");
         await technologyButton.tap();
         await testVehicleDevelopment(page, tenThousandYen);
+        const manage = page.getByRole("button", { name: "編成管理", exact: true });
+        await manage.tap();
+        const compositions = page.getByRole("region", { name: "編成管理" });
+        const composeBalance = page.locator(".stat").filter({ hasText: "所持金" }).locator("dd");
+        const cashBeforeComposition = await composeBalance.textContent();
+        const count = compositions.getByLabel("沿岸41形 の両数", { exact: true });
+        await compositions.getByLabel("編成名", { exact: true }).fill("沿岸連絡編成");
+        await count.fill("");
+        await compositions.getByText(/1両以上/).waitFor();
+        await count.fill("17");
+        await compositions.getByText(/1車種16両まで/).waitFor();
+        assert.equal(await compositions.getByRole("button", { name: "編成を作成" }).isDisabled(), true);
+        await count.fill("1");
+        await compositions.getByRole("button", { name: "編成を作成" }).tap();
+        const composition = compositions.getByRole("list", { name: "登録済み編成" }).getByRole("listitem");
+        await composition.getByText("沿岸連絡編成").waitFor();
+        assert.equal(await composition.count(), 1);
+        await composition.getByText("余剰 0 編成").waitFor();
+        assert.equal(await composeBalance.textContent(), cashBeforeComposition);
+        await manage.tap();
         const map = page.getByRole("group", { name: "鉄道路線図の地図" });
         await map.getByRole("button", { name: "Bay", exact: true }).waitFor();
         await map.getByRole("button", { name: "Common", exact: true }).waitFor();
@@ -155,6 +175,9 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         await page.getByRole("button", { name: "車両開発", exact: true }).tap();
         await page.getByRole("list", { name: "開発済み車両" }).getByText("沿岸41形").waitFor();
         await page.getByRole("button", { name: "車両開発", exact: true }).tap();
+        await manage.tap();
+        await page.getByRole("list", { name: "登録済み編成" }).getByText("沿岸連絡編成").waitFor();
+        await manage.tap();
         await page.getByRole("button", { name: "次の週へ" }).tap();
         await page.getByText("1890年1月・第3週").waitFor();
 
