@@ -15,6 +15,8 @@
         <div class="game-actions">
             <button type="button" class="quiet-button" aria-controls="@(showGameOverview ? "game-overview" : null)"
                     aria-expanded="@(showGameOverview ? "true" : "false")" @onclick="() => showGameOverview = !showGameOverview">全体情報</button>
+            <button type="button" class="quiet-button" aria-controls="@(showLineFinancials ? "line-financial-overview" : null)"
+                    aria-expanded="@(showLineFinancials ? "true" : "false")" @onclick="ToggleLineFinancials">路線別収支</button>
             @if (game.diagrams.Count > 0)
             {
                 <button type="button" class="quiet-button" disabled="@ControlsLocked"
@@ -191,6 +193,10 @@
             <SemiautomaticServicePlan @key="(game, typeof(SemiautomaticServicePlan))" Game="game" Locked="ExternalControlsLocked"
                 Close="ToggleSemiautomaticService" Applied="CompleteSemiautomaticService" />
         }
+        @if (openedLineFinancials)
+        {
+            <LineFinancialOverview Game="game" Visible="showLineFinancials" SelectedLine="selectedLine" SelectLine="ChooseFinancialLine" />
+        }
         <div class="workspace">
             <section class="map-panel panel" aria-labelledby="map-heading">
                 <header class="panel-head"><div><h2 id="map-heading">鉄道路線図</h2><p>駅または路線を選んで詳細を表示</p></div>
@@ -214,7 +220,7 @@
                     BackgroundUrl="@CurrentMapUrl" ShowStationNames="showStationNames"
                     SelectStation="ChooseStation" SelectLine="ChooseLine" />
             </section>
-            <NetworkPanel Game="game" Stations="visibleStations" Lines="game.lines" SelectedStation="selectedStation" SelectedLine="selectedLine"
+            <NetworkPanel @ref="networkPanel" Game="game" Stations="visibleStations" Lines="game.lines" SelectedStation="selectedStation" SelectedLine="selectedLine"
                 ShowRoutes="showRoutes" ChangeList="ChangeList" SelectStation="ChooseStation" SelectLine="ChooseLine"
                 CanOperate="@(!ControlsLocked)" Applied="StateHasChanged" />
         </div>
@@ -231,6 +237,9 @@
     private bool hasAdvanced, freeMode, confirmExit, moveFocus, showRoutes, showWeeks, showTechnology, showVehicles, showCompositions, showThroughServices;
     private bool showAutomaticService, showSemiautomaticService;
     private bool showGameOverview;
+    private bool showLineFinancials, openedLineFinancials;
+    private bool focusFinancialLine;
+    private NetworkPanel? networkPanel;
     private string? servicePlanNotice;
     private ElementReference automaticServiceButton, semiautomaticServiceButton;
     private MultiWeekAdvance? activeAdvance;
@@ -422,6 +431,19 @@
 
     private void ChangeList(bool routes) => showRoutes = routes;
 
+    private void ToggleLineFinancials()
+    {
+        openedLineFinancials = true;
+        showLineFinancials = !showLineFinancials;
+    }
+
+    private void ChooseFinancialLine(Line line)
+    {
+        showLineFinancials = false;
+        ChooseLine(line);
+        focusFinancialLine = true;
+    }
+
     private async Task ToggleAutomaticService()
     {
         servicePlanNotice = null;
@@ -533,6 +555,8 @@
         showCompositions = false;
         showThroughServices = false;
         showGameOverview = false;
+        showLineFinancials = false;
+        openedLineFinancials = false;
         showAutomaticService = false;
         showSemiautomaticService = false;
         servicePlanNotice = null;
@@ -560,6 +584,11 @@
         {
             moveBatchFocus = false;
             await batchFocus.FocusAsync();
+        }
+        if (focusFinancialLine && networkPanel is not null)
+        {
+            focusFinancialLine = false;
+            await networkPanel.FocusSelectionAsync();
         }
         if (!moveFocus) return;
         moveFocus = false;

@@ -29,7 +29,7 @@
         }
     </ul>
 
-    <section class="selected-info" aria-label="選択した駅または路線" aria-live="polite">
+    <section class="selected-info" aria-label="選択した駅または路線" aria-live="polite" tabindex="-1" @ref="selection">
         @if (SelectedStation is { } stationDetails)
         {
             <h3>@stationDetails.Name <small>駅</small></h3>
@@ -84,4 +84,7 @@
     [Parameter] public EventCallback<bool> ChangeList { get; set; }
     [Parameter] public EventCallback<Station> SelectStation { get; set; }
     [Parameter] public EventCallback<Line> SelectLine { get; set; }
+
+    private ElementReference selection;
+    public ValueTask FocusSelectionAsync() => selection.FocusAsync();
 }
