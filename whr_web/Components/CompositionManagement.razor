@@ -112,7 +112,7 @@
         return new Draft(name, cars, check.ActualSpeed!.Value, cars.Sum(row => (long)row.Key.money * row.Value));
     }
 
-    private void Create()
+    private async Task Create()
     {
         if (Locked) return;
         var draft = CheckInput(out var reason);
@@ -133,6 +133,7 @@
         hasError = false;
         name = "";
         counts.Clear();
+        await Applied.InvokeAsync();
     }
 
     private void SelectComposition(IComposition composition)

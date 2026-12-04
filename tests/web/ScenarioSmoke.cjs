@@ -99,6 +99,12 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         assert.equal(await technology.getByRole("row").filter({ hasText: "電気モーター" }).locator("td:last-child").textContent(), "0円");
         await technologyButton.tap();
         await testVehicleDevelopment(page, tenThousandYen);
+        await page.getByRole("group", { name: "一覧の表示対象" }).getByRole("button", { name: /^路線/ }).tap();
+        await page.getByRole("list", { name: "路線一覧" }).getByRole("button", { name: /Inland/ }).tap();
+        const directHeading = page.getByText("直接ダイヤ設定", { exact: true });
+        await directHeading.tap();
+        const directBeforeCreation = page.getByRole("group", { name: "直接ダイヤ設定" });
+        await directBeforeCreation.getByText(/編成管理で編成を作成/).waitFor();
         const manage = page.getByRole("button", { name: "編成管理", exact: true });
         await manage.tap();
         const compositions = page.getByRole("region", { name: "編成管理" });
@@ -113,6 +119,8 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         assert.equal(await compositions.getByRole("button", { name: "編成を作成" }).isDisabled(), true);
         await count.fill("1");
         await compositions.getByRole("button", { name: "編成を作成" }).tap();
+        await directBeforeCreation.getByLabel("使用する編成").getByRole("option", { name: /沿岸連絡編成/ }).waitFor({ state: "attached" });
+        await directHeading.tap();
         const composition = compositions.getByRole("list", { name: "登録済み編成" }).getByRole("listitem");
         await composition.getByText("沿岸連絡編成").waitFor();
         assert.equal(await composition.count(), 1);
