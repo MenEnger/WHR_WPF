@@ -23,6 +23,7 @@ h1 { font-size: clamp(1.7rem, 4vw, 2.5rem); letter-spacing: .06em; }
 h2 { font-size: 1rem; letter-spacing: .05em; }
 a { color: var(--accent); }
 #main { max-width: 1440px; margin-inline: auto; padding: 26px clamp(14px, 4vw, 54px) 44px; }
+:root:fullscreen #main { max-width: none; }
 .topbar {
     min-height: 69px; padding: 10px clamp(14px, 4vw, 54px);
     display: flex; align-items: center; justify-content: space-between; gap: 16px;
@@ -47,6 +48,9 @@ a { color: var(--accent); }
 .quiet-button { background: transparent; color: #d2e2e2; border: 1px solid var(--border); }
 .quiet-button:hover { background: #253947; }
 .game-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+whr-fullscreen-toggle { display: grid; min-width: 0; gap: 4px; justify-items: end; }
+whr-fullscreen-toggle[hidden] { display: none; }
+.fullscreen-message { max-width: 24ch; color: var(--amber); font-size: .8rem; }
 .start-screen { min-height: 490px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); overflow: hidden; }
 .start-content { align-self: center; padding: clamp(24px, 5vw, 65px); }
 .start-content h1 { font-size: clamp(2rem, 5vw, 4.3rem); }
