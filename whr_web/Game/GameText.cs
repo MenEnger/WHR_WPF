@@ -189,4 +189,18 @@ internal static class GameText
         SpecialTechnology.DynamicSignal => "移動閉塞信号",
         _ => throw new ArgumentOutOfRangeException(nameof(technology))
     };
+
+    public static string ServicePlanFailure(Exception failure) => failure switch
+    {
+        MoneyShortException => "追加編成を購入する資金が不足しています。",
+        ServiceSettingRejectedException { Failure: var detail } => detail.Reason switch
+        {
+            ServiceSettingRejectionReason.NoCompatibleComposition => $"{detail.TargetName}で運行できる編成がありません。",
+            ServiceSettingRejectionReason.FrequencyExceeded => $"{detail.TargetName}で運行できる本数を超えています。",
+            _ => $"{detail.TargetName}の運行を設定できません。"
+        },
+        CompositionNotAppliedException { Failure: var detail } => $"{detail.LineName}の設備と編成が適合しません。",
+        OverflowException => "費用または編成数が計算できる範囲を超えています。",
+        _ => "運行条件を確認し、見積もりをやり直してください。"
+    };
 }

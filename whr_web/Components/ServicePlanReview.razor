@@ -1,0 +1,65 @@
+@if (Quote is { } proposal)
+    {
+        <dl class="vehicle-costs">
+            <div><dt>追加購入費</dt><dd>@GameText.Yen(proposal.Cost)</dd></div>
+            <div><dt>所持金</dt><dd>@GameText.Yen(AvailableMoney)</dd></div>
+        </dl>
+        @if (proposal.Assignments.Length == 0)
+        {
+            <p>切り替える運行はありません。</p>
+        }
+        @if (proposal.Assignments.Any(assignment => assignment.Change.Composition is null))
+        {
+            <aside class="notice error" aria-labelledby="planned-suspensions">
+                <h3 id="planned-suspensions">運休になる運行</h3>
+                <ul class="developed-vehicles" aria-label="運休になる運行">
+                    @foreach (var assignment in proposal.Assignments.Where(assignment => assignment.Change.Composition is null))
+                    {
+                        <li>
+                            <strong>@(assignment.Change.Line is null ? "系統" : "直接")・@assignment.Name</strong>
+                            <span>@Endpoints(assignment.Change)</span>
+                            <span>@assignment.PreviousTrips → 0 本/日</span>
+                        </li>
+                    }
+                </ul>
+            </aside>
+        }
+        @if (proposal.Assignments.Any(assignment => assignment.Change.Composition is not null))
+        {
+            <h3>切り替える運行</h3>
+            <ul class="developed-vehicles" aria-label="切り替える運行">
+                @foreach (var assignment in proposal.Assignments.Where(assignment => assignment.Change.Composition is not null))
+                {
+                    var change = assignment.Change;
+                    <li>
+                        <strong>@(change.Line is null ? "系統" : "直接")・@assignment.Name</strong>
+                        <span>@Endpoints(change)</span>
+                        <span>@assignment.PreviousTrips → @change.RunningPerDay 本/日</span>
+                        <span>@change.Composition.Name・投入 @assignment.RequiredUnits 編成</span>
+                    </li>
+                }
+            </ul>
+        }
+        @if (proposal.Purchases.Length > 0)
+        {
+            <h3>追加購入する編成</h3>
+            <ul class="developed-vehicles" aria-label="追加購入する編成">
+                @foreach (var purchase in proposal.Purchases)
+                {
+                    <li>
+                        <strong>@purchase.Composition.Name</strong>
+                        <span>@purchase.Quantity 編成 × @GameText.Yen(purchase.Cost / purchase.Quantity)</span>
+                        <span>小計 @GameText.Yen(purchase.Cost)</span>
+                    </li>
+                }
+            </ul>
+        }
+    }
+
+@code {
+    [Parameter, EditorRequired] public ServicePlanQuote? Quote { get; set; }
+    [Parameter] public long AvailableMoney { get; set; }
+
+    private static string Endpoints(ServicePlanChange change) => change.Line is { } line
+        ? $"{line.Start.Name}〜{line.End.Name}" : $"{change.Through.start.Name}〜{change.Through.end.Name}";
+}

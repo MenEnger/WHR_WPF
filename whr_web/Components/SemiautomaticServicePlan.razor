@@ -1,0 +1,242 @@
+<section class="panel vehicle-panel service-plan" id="semiautomatic-service-plan" aria-labelledby="semiautomatic-service-heading">
+    <h2 id="semiautomatic-service-heading" tabindex="-1" @ref="heading">半自動ダイヤ設定</h2>
+    @if (!reviewing && Selected is { } target)
+    {
+        <fieldset class="plan-editor" disabled="@Locked">
+            <div class="vehicle-fields">
+                <div>
+                    <label for="plan-target">変更する運行</label>
+                    <select id="plan-target" value="@targetIndex" @onchange="ChooseTarget">
+                        @for (int index = 0; index < targets.Count; index++)
+                        {
+                            var item = targets[index];
+                            <option value="@index" selected="@(index == targetIndex)">@item.Title@DraftLabel(item.Draft)</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label for="plan-composition">使用する編成</label>
+                    <select id="plan-composition" value="@CompositionIndex" @onchange="ChooseComposition">
+                        <option value="">編成を選ぶ</option>
+                        @for (int index = 0; index < Game.compositions.Count; index++)
+                        {
+                            var item = Game.compositions[index];
+                            <option value="@index" selected="@ReferenceEquals(item, composition)">@item.Name（@item.BestSpeed km/h・余剰 @item.HeldUnits）</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label for="plan-frequency">運行本数（本/日）</label>
+                    <input id="plan-frequency" type="text" inputmode="numeric" @bind="frequency" @bind:event="oninput">
+                </div>
+            </div>
+            <p>現在 @target.CurrentTrips 本/日</p>
+            <div class="work-actions">
+                <button type="button" class="quiet-button" @onclick="Recommend">本数を提案</button>
+                <button type="button" class="quiet-button" @onclick="Suspend">運休を下書き</button>
+                <button type="button" class="quiet-button" disabled="@(target.Draft is null)" @onclick="Keep">変更を取り消す</button>
+                <button type="button" class="primary" @onclick="SetService">変更を下書き</button>
+            </div>
+            @if (HasDrafts)
+            {
+                <h3>変更の下書き</h3>
+                <ul class="developed-vehicles" aria-label="変更の下書き">
+                    @foreach (var item in targets.Where(item => item.Draft is not null))
+                    {
+                        <li><strong>@item.Title</strong><span>@DraftLabel(item.Draft)</span></li>
+                    }
+                </ul>
+            }
+        </fieldset>
+    }
+    else if (reviewing)
+    {
+        <ServicePlanReview Quote="quote" AvailableMoney="Game.Money" />
+    }
+    @if (NeedsFunds || feedback is not null)
+    {
+        <p class="notice @((NeedsFunds || rejected) ? "error" : "")" role="@((NeedsFunds || rejected) ? "alert" : "status")">
+            @(feedback ?? "追加編成を購入する資金が不足しています。")
+        </p>
+    }
+    <div class="work-actions">
+        <button type="button" class="quiet-button" @onclick="Close">閉じる</button>
+        @if (reviewing)
+        {
+            <button type="button" class="quiet-button" @onclick="Edit">下書きに戻る</button>
+            <button type="button" class="primary" disabled="@(!CanApply)" @onclick="Apply">ダイヤを一括設定</button>
+        }
+        else
+        {
+            <button type="button" class="primary" disabled="@(Locked || !HasDrafts)" @onclick="Preview">一括見積もりを確認</button>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public GameInfo Game { get; set; } = default!;
+    [Parameter] public bool Locked { get; set; }
+    [Parameter] public EventCallback Close { get; set; }
+    [Parameter] public EventCallback Applied { get; set; }
+
+    private ElementReference heading;
+    private List<Target> targets = [];
+    private int targetIndex;
+    private IComposition? composition;
+    private string frequency = "";
+    private ServicePlanQuote? quote;
+    private bool reviewing, rejected;
+    private string? feedback;
+
+    private Target? Selected => targetIndex < targets.Count ? targets[targetIndex] : null;
+    private bool HasDrafts => targets.Any(target => target.Draft is not null);
+    private ServicePlanChange[] Drafts => targets.Select(target => target.Draft).OfType<ServicePlanChange>().ToArray();
+    private bool NeedsFunds => quote is { Cost: > 0 } proposal && proposal.Cost > Game.Money;
+    private bool CanApply => !Locked && reviewing && !rejected && !NeedsFunds && quote is { Assignments.Length: > 0 };
+    private string CompositionIndex
+    {
+        get
+        {
+            int index = Game.compositions.FindIndex(item => ReferenceEquals(item, composition));
+            return index >= 0 ? index.ToString(CultureInfo.InvariantCulture) : "";
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        targets = Game.diagrams.Where(through => through.route is { Count: > 0 } && through.IsExist)
+            .Select(through => new Target(null, through)).Concat(Game.lines.Where(line => line.IsExist)
+                .Select(line => new Target(line, null))).ToList();
+        LoadDraft();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await heading.FocusAsync();
+    }
+
+    private void ChooseTarget(ChangeEventArgs args)
+    {
+        if (Locked || !TryIndex(args, targets.Count, out var index)) return;
+        targetIndex = index;
+        LoadDraft();
+    }
+
+    private void ChooseComposition(ChangeEventArgs args)
+    {
+        if (!Locked) composition = TryIndex(args, Game.compositions.Count, out var index) ? Game.compositions[index] : null;
+    }
+
+    private static bool TryIndex(ChangeEventArgs args, int length, out int index)
+        => int.TryParse(args.Value?.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out index) && index < length;
+
+    private void LoadDraft()
+    {
+        if (Selected is not { } target) return;
+        composition = target.Draft?.Composition ?? target.CurrentComposition ?? Game.compositions.FirstOrDefault();
+        frequency = (target.Draft?.RunningPerDay ?? target.CurrentTrips).ToString(CultureInfo.InvariantCulture);
+        feedback = null;
+        rejected = false;
+    }
+
+    private void Recommend()
+    {
+        if (Locked || Selected is not { } target || !HasComposition()) return;
+        WithFeedback(() =>
+        {
+            int? result = target.Line is { } line ? Game.RecommendServiceFrequency(line, composition!, Drafts)
+                : Game.RecommendServiceFrequency(target.Through!, composition!, Drafts);
+            if (result is int recommended) frequency = recommended.ToString(CultureInfo.InvariantCulture);
+            else feedback = "この運行を増やさなくても予想需要を満たせます。";
+        });
+    }
+
+    private bool HasComposition()
+    {
+        if (composition is not null && Game.compositions.Any(item => ReferenceEquals(item, composition))) return true;
+        Reject("使用する編成を選択してください。");
+        return false;
+    }
+
+    private void SetService()
+    {
+        if (Locked || Selected is not { } target || !HasComposition()) return;
+        if (!int.TryParse(frequency, NumberStyles.None, CultureInfo.InvariantCulture, out int count) || count == 0)
+        {
+            Reject("運行本数を1以上の整数で入力してください。");
+            return;
+        }
+        SetDraft(target.Line is { } line ? new(line, composition!, count) : new(target.Through!, composition!, count));
+    }
+
+    private void Suspend()
+    {
+        if (Selected is { } target)
+            SetDraft(target.Line is { } line ? ServicePlanChange.Suspend(line) : ServicePlanChange.Suspend(target.Through!));
+    }
+
+    private void Keep() => SetDraft(null);
+
+    private void SetDraft(ServicePlanChange? draft)
+    {
+        if (Locked || Selected is not { } target) return;
+        target.Draft = draft;
+        LoadDraft();
+    }
+
+    private void Preview()
+    {
+        if (Locked || Drafts is not { Length: > 0 } changes) return;
+        quote = null;
+        WithFeedback(() =>
+        {
+            quote = Game.PreviewServicePlan(changes);
+            reviewing = true;
+        });
+    }
+
+    private void Edit()
+    {
+        quote = null;
+        reviewing = false;
+        LoadDraft();
+    }
+
+    private async Task Apply()
+    {
+        if (!CanApply || quote is not { } approval) return;
+        WithFeedback(() => Game.ApplyServicePlan(approval));
+        if (rejected) return;
+        quote = null;
+        await Applied.InvokeAsync();
+    }
+
+    private void WithFeedback(Action action)
+    {
+        feedback = null;
+        rejected = false;
+        try { action(); }
+        catch (Exception failure) when (failure is InvalidOperationException or ArgumentException or OverflowException)
+        {
+            Reject(GameText.ServicePlanFailure(failure));
+        }
+    }
+
+    private void Reject(string message)
+    {
+        feedback = message;
+        rejected = true;
+    }
+
+    private static string DraftLabel(ServicePlanChange? draft) => draft is null ? ""
+        : draft.Composition is null ? "・運休予定" : $"・{draft.RunningPerDay}本/日に変更";
+
+    private sealed record Target(Line? Line, KeitoDiagram? Through)
+    {
+        public ServicePlanChange? Draft { get; set; }
+        public int CurrentTrips => Line is { } line ? line.runningPerDay : Through!.runningPerDay;
+        public IComposition? CurrentComposition => Line is { } line ? line.useComposition : Through!.useComposition;
+        public string Title => Line is { } line ? $"直接・{line.Name}（{line.Start.Name}〜{line.End.Name}）"
+            : $"系統・{Through!.Name}（{Through.start.Name}〜{Through.end.Name}）";
+    }
+}
