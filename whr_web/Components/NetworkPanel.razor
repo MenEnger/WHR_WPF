@@ -33,8 +33,21 @@
         @if (SelectedStation is { } stationDetails)
         {
             <h3>@stationDetails.Name <small>駅</small></h3>
-            <dl><div><dt>人口</dt><dd>@stationDetails.Population.ToString("N0") 人</dd></div>
+            <dl><div><dt>人口</dt><dd>@stationDetails.Population.ToString("N0") 万人</dd></div>
                 <div><dt>接続路線</dt><dd>@stationDetails.BelongingLines.Count 本</dd></div></dl>
+            @if (stationDetails.BelongingLines.Count > 0)
+            {
+                <ul class="network-list station-connections" aria-label="接続路線">
+                    @foreach (var connected in stationDetails.BelongingLines)
+                    {
+                        <li><button type="button" @onclick="() => OpenConnection(connected)">
+                            <span class="list-symbol @(connected.IsExist ? "active-rail" : connected.IsSuspended ? "suspended-rail" : "planned-rail")" aria-hidden="true"></span>
+                            <span><strong>@connected.Name</strong><small>@connected.Start.Name〜@connected.End.Name</small></span>
+                            <span class="chevron" aria-hidden="true">›</span>
+                        </button></li>
+                    }
+                </ul>
+            }
         }
         else if (SelectedLine is { } routeDetails)
         {
@@ -45,10 +58,21 @@
                 <p>地図間の路線</p>
             }
             <dl><div><dt>距離</dt><dd>@routeDetails.Distance km</dd></div>
-                @if (routeDetails.IsExist)
+                <div><dt>種別</dt><dd>@GameText.LineGradeName(routeDetails.grade)・@GameText.LinePropertyName(routeDetails.propertyType)</dd></div>
+                @if (routeDetails.IsExist || routeDetails.IsSuspended)
                 {
+                    <div><dt>軌道規格</dt><dd>@GameText.TrackStandard(routeDetails)</dd></div>
                     <div><dt>最高速度</dt><dd>@routeDetails.bestSpeed km/h</dd></div>
+                    <div><dt>線数</dt><dd>@GameText.TrackCount(routeDetails.LaneNum)</dd></div>
+                    <div><dt>待避線</dt><dd>@GameText.PassingLoops(routeDetails.taihisen)</dd></div>
+                    <div><dt>ダイヤ</dt><dd>@GameText.DiagramName(routeDetails.diagram)</dd></div>
+                    <div><dt>旅客列車</dt><dd>@routeDetails.TotalNumberTrips(false) 本/日</dd></div>
+                    <div><dt>貨物列車</dt><dd>@routeDetails.kamotsuNumLastWeek 本/日</dd></div>
+                    <div><dt>限界本数</dt><dd>@routeDetails.GenkaiHonsuuUnderCurrent(Game.genkaikyoyo) 本/日</dd></div>
                     <div><dt>前週の乗車数</dt><dd>@((routeDetails.passengersLastWeek * 100L).ToString("N0")) 人</dd></div>
+                    <div><dt>乗車率</dt><dd>@routeDetails.Josharitsu %</dd></div>
+                    <div><dt>前週収支</dt><dd>@GameText.Yen((decimal)routeDetails.incomeLastWeek - routeDetails.outlayLastWeek)</dd></div>
+                    <div><dt>累計収支</dt><dd>@GameText.Yen(routeDetails.totalBalance)</dd></div>
                 }
             </dl>
             @if (CanOperate)
@@ -88,4 +112,10 @@
 
     private ElementReference selection;
     public ValueTask FocusSelectionAsync() => selection.FocusAsync();
+
+    private async Task OpenConnection(Line line)
+    {
+        await SelectLine.InvokeAsync(line);
+        await FocusSelectionAsync();
+    }
 }

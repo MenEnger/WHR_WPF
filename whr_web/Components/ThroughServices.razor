@@ -14,13 +14,23 @@
     </div>
     @if (selected is { } through)
     {
+        <p class="vehicle-hint">@Equipment(through)</p>
         <h3>経由路線</h3>
         <ol class="network-list" aria-label="経由路線">
             @foreach (var section in through.route)
             {
                 <li><button type="button" @onclick="() => SelectLine.InvokeAsync(section)">
                     <span class="list-symbol @(section.IsExist ? "active-rail" : section.IsSuspended ? "suspended-rail" : "planned-rail")" aria-hidden="true"></span>
-                    <span><strong>@section.Name</strong><small>@section.Start.Name〜@section.End.Name・@GameText.NetworkStatus(section)</small></span>
+                    <span>
+                        <strong>@section.Name</strong>
+                        <small>@section.Start.Name〜@section.End.Name・@GameText.NetworkStatus(section)</small>
+                        @if (section.IsExist)
+                        {
+                            <small>乗車率 @section.Josharitsu%・余剰 @section.CalcExcessCapacity(HasCargo, Game.genkaikyoyo) 本/日
+                                @if (HasCargo) { <text>・貨物 @section.kamotsuNumLastWeek 本/日</text> }
+                            </small>
+                        }
+                    </span>
                     <span class="chevron" aria-hidden="true">›</span>
                 </button></li>
             }
@@ -52,6 +62,7 @@
     [Parameter] public EventCallback<Line> SelectLine { get; set; }
 
     private KeitoDiagram? selected;
+    private bool HasCargo => Game.Kamotu != KamotsuEnum.Nothing;
     private string SelectedIndex => Game.diagrams.FindIndex(diagram => ReferenceEquals(diagram, selected))
         .ToString(CultureInfo.InvariantCulture);
 
@@ -67,5 +78,27 @@
         if (!int.TryParse(args.Value?.ToString(), out int index) || index < 0 || index >= Game.diagrams.Count) return;
         selected = Game.diagrams[index];
         Game.lastSeenKeito = selected;
+    }
+
+    private static string Equipment(KeitoDiagram through)
+    {
+        if (through.route.Count == 0) return "";
+        if (!through.IsExist)
+        {
+            bool suspended = through.route.Any(line => line.IsSuspended);
+            bool unbuilt = through.route.Any(line => !line.IsExist && !line.IsSuspended);
+            return suspended && unbuilt ? "休止・未敷設区間あり" : suspended ? "休止区間あり" : "未敷設区間あり";
+        }
+        if (through.IsMixedLinear()) return "リニア軌道と鉄軌道が混在";
+        if (through.IsAllLinear()) return "全区間リニア軌道";
+        var electrification = through.route.Any(line => line.Type == RailTypeEnum.Iron && line.IsElectrified is null)
+            ? "電化状態未設定の区間あり" : through.IsAllElectrified() ? "全区間電化済み" : "非電化区間あり";
+        var gauge = through.JudgeDiagramGauge() switch
+        {
+            RailGaugeEnum.Narrow => "狭軌で統一",
+            RailGaugeEnum.Regular => "標準軌で統一",
+            _ => "狭軌と標準軌が混在"
+        };
+        return $"{electrification}・{gauge}";
     }
 }

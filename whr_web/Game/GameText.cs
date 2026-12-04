@@ -10,9 +10,11 @@ internal static class GameText
 
     public static string Date(GameInfo game) => $"{game.Year}年{game.Month}月・第{game.Week}週";
 
-    public static string Yen(long units)
+    public static string Yen(long units) => Yen((decimal)units);
+
+    public static string Yen(decimal units)
     {
-        var man = Math.Abs((decimal)units) * 10;
+        var man = Math.Abs(units) * 10;
         var oku = Math.Truncate(man / 10_000);
         var remainder = man % 10_000;
         var sign = units < 0 ? "−" : "";
@@ -51,6 +53,37 @@ internal static class GameText
         TaihisenEnum.Every5km => "5 kmごと",
         TaihisenEnum.Every2km => "2 kmごと",
         _ => "不明"
+    };
+
+    public static string TrackStandard(Line line) => line.Type == RailTypeEnum.LinearMotor ? "リニア軌道"
+        : $"{(line.IsElectrified switch { true => "電化", false => "非電化", null => "電化状態未設定・" })}{(line.gauge == RailGaugeEnum.Regular ? "標準軌" : "狭軌")}";
+
+    public static string LineGradeName(LineGrade grade) => grade switch
+    {
+        LineGrade.MostImportant => "最重要幹線", LineGrade.Main => "幹線", LineGrade.Local => "地方線", _ => "不明"
+    };
+
+    public static string LinePropertyName(LinePropertyType property) => property switch
+    {
+        LinePropertyType.JapaneseInterCity => "日本都市間線",
+        LinePropertyType.Surburb => "郊外線",
+        LinePropertyType.Outskirts => "近郊線",
+        LinePropertyType.Plain => "平野線",
+        LinePropertyType.Mountain => "山地線",
+        LinePropertyType.Alpine => "山脈線",
+        LinePropertyType.Sea => "海線",
+        LinePropertyType.RussianPlain => "ロシア平野線",
+        LinePropertyType.Underground => "地下線",
+        _ => "不明"
+    };
+
+    public static string DiagramName(DiagramType diagram) => diagram switch
+    {
+        DiagramType.Regular => "普通ダイヤ",
+        DiagramType.LimittedExpressPrior => "特急優先ダイヤ",
+        DiagramType.OverCrowded => "過密ダイヤ",
+        DiagramType.Parallel => "並行ダイヤ",
+        _ => "設定なし"
     };
 
     public static string Goals(Mode mode, int deadline)
