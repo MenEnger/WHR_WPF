@@ -32,16 +32,51 @@ internal static class GameText
         ? $"フリーモードの最終年（{failure.DeadlineYear}年）が終了しました。"
         : $"{failure.DeadlineYear}年末までに目標を達成できなかったため、ゲームを終了しました。";
 
-    public static string? Event(GameEvent gameEvent) => gameEvent switch
+    public static string Event(GameEvent gameEvent) => gameEvent switch
     {
         GoalsAchievedEvent => "目標達成。フリーモードで経営を続けられます。",
-        SteamAvailabilityEndedEvent item => $"{item.Year}年に蒸気機関の利用制限が始まりました。",
-        WarStartedEvent item => $"{item.StartYear}年に戦時体制へ移行しました。",
-        WarEndedEvent => "戦時体制が終了しました。",
-        EngineDevelopedEvent { Kind: EngineDevelopmentKind.Available } => "新しい動力技術が利用可能になりました。",
-        EngineDevelopedEvent { Kind: EngineDevelopmentKind.SpeedImproved } item => $"動力技術が進み、速度上限が {item.CurrentLevel} km/h になりました。",
-        EngineDevelopedEvent { Kind: EngineDevelopmentKind.CostReduced } => "動力技術が進み、車両の開発費が下がりました。",
-        SpecialTechnologyDevelopedEvent => "新企画の技術開発が完了しました。",
-        _ => null
+        SteamAvailabilityEndedEvent item => $"{item.Year}年から蒸気機関車を新たに運行設定できなくなりました。設定済みの運行は継続できます。",
+        WarStartedEvent item => $"{item.StartYear}年から戦時体制に入り、貨物取扱指数が{item.FreightIndex}になりました。貨物輸送を削減できません。",
+        WarEndedEvent item => $"{item.EndYear}年に戦時体制が終了しました。",
+        EngineDevelopedEvent { Kind: EngineDevelopmentKind.Available } item => $"{PowerName(item.Power)}が完成しました。対応する車両を作成できます。",
+        EngineDevelopedEvent { Kind: EngineDevelopmentKind.SpeedImproved } item => $"{PowerName(item.Power)}の開発可能速度が {item.CurrentLevel} km/h になりました。",
+        EngineDevelopedEvent { Kind: EngineDevelopmentKind.CostReduced } item => $"{PowerName(item.Power)}の車両作成費用が下がりました。",
+        SpecialTechnologyDevelopedEvent item => $"{TechnologyName(item.Technology)}が完成しました。",
+        _ => "ゲームの状態に変化がありました。"
+    };
+
+    public static string StopMessage(WeekAdvanceStopReason reason) => reason switch
+    {
+        WeekAdvanceStopReason.TargetFunds => "目標資金に達しました。",
+        WeekAdvanceStopReason.WeekLimit => "指定週数に達しました。",
+        WeekAdvanceStopReason.NewYear => "年を越しました。",
+        WeekAdvanceStopReason.TechnologyDevelopment => "技術開発・改良が完了しました。",
+        WeekAdvanceStopReason.Cancelled => "週送りを中断しました。",
+        WeekAdvanceStopReason.GameOver => "ゲームの終了条件に達しました。",
+        _ => throw new ArgumentOutOfRangeException(nameof(reason))
+    };
+
+    private static string PowerName(PowerEnum power) => power switch
+    {
+        PowerEnum.Steam => "蒸気機関",
+        PowerEnum.Electricity => "電気モーター",
+        PowerEnum.Diesel => "ディーゼル機関",
+        PowerEnum.LinearMotor => "リニアモーター",
+        _ => throw new ArgumentOutOfRangeException(nameof(power))
+    };
+
+    private static string TechnologyName(SpecialTechnology technology) => technology switch
+    {
+        SpecialTechnology.BlockingSignal => "閉塞信号",
+        SpecialTechnology.ConvertibleCross => "転換クロスシート",
+        SpecialTechnology.AutoGate => "自動改札機",
+        SpecialTechnology.CarTiltPendulum => "振り子式車体傾斜装置",
+        SpecialTechnology.RichCross => "豪華クロスシート",
+        SpecialTechnology.RetructableLong => "収納式ロングシート",
+        SpecialTechnology.DualSeat => "デュアルシート",
+        SpecialTechnology.MachineTilt => "機械式車体傾斜装置",
+        SpecialTechnology.FreeGauge => "フリーゲージトレイン",
+        SpecialTechnology.DynamicSignal => "移動閉塞信号",
+        _ => throw new ArgumentOutOfRangeException(nameof(technology))
     };
 }
