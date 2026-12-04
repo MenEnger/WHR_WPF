@@ -1,0 +1,242 @@
+<section class="panel vehicle-panel" id="vehicle-development" aria-labelledby="vehicle-heading">
+    <h2 id="vehicle-heading">車両開発</h2>
+    @if (message is not null)
+    {
+        <p class="notice @(hasError ? "error" : "")" role="@(hasError ? "alert" : "status")">@message</p>
+    }
+    @if (confirmed is { } review)
+    {
+        <div class="vehicle-review" tabindex="-1" @ref="step">
+            <h3>開発内容の確認</h3>
+            <p>@review.Name・@GameText.PowerName(review.Power)・@review.Speed km/h・@GameText.VehicleGauge(review.Gauge)・@GameText.VehicleSeat(review.Seat)・@GameText.VehicleTilt(review.Tilt)</p>
+            <dl class="vehicle-costs">
+                <div><dt>車両価格</dt><dd>@GameText.Yen(review.Price)</dd></div>
+                <div><dt>開発費</dt><dd>@GameText.Yen(review.Cost)</dd></div>
+                <div><dt>所持金</dt><dd>@GameText.Yen(Game.Money)</dd></div>
+            </dl>
+            @if (review.Cost > Game.Money)
+            {
+                <p class="notice error" role="alert">開発費に対して資金が不足しています。</p>
+            }
+            <div class="work-actions">
+                <button type="button" class="quiet-button" @onclick="CancelReview">設定に戻る</button>
+                <button type="button" class="primary" disabled="@(Locked || review.Cost > Game.Money)" @onclick="Apply">開発を確定</button>
+            </div>
+        </div>
+    }
+    else
+    {
+        var quote = Quote(out string? reason);
+        <div class="vehicle-form" tabindex="-1" @ref="step">
+            <div class="vehicle-fields">
+                <div><label for="new-vehicle-name">車両名</label>
+                    <input id="new-vehicle-name" type="text" @bind="name" @bind:event="oninput" disabled="@Locked"></div>
+                <div><label for="new-vehicle-speed">最高速度（km/h）</label>
+                    <input id="new-vehicle-speed" type="text" inputmode="numeric" @bind="speed" @bind:event="oninput" disabled="@Locked"></div>
+                <div><label for="new-vehicle-power">動力</label>
+                    <select id="new-vehicle-power" @bind="power" disabled="@Locked">
+                        @foreach (var option in Enum.GetValues<PowerEnum>())
+                        {
+                            <option value="@option">@GameText.PowerName(option)</option>
+                        }
+                    </select>
+                </div>
+                <div><label for="new-vehicle-gauge">軌間</label>
+                    <select id="new-vehicle-gauge" @bind="gauge" disabled="@Locked">
+                        @foreach (var option in Enum.GetValues<CarGaugeEnum>())
+                        {
+                            <option value="@option">@GameText.VehicleGauge(option)</option>
+                        }
+                    </select>
+                </div>
+                <div><label for="new-vehicle-seat">座席</label>
+                    <select id="new-vehicle-seat" @bind="seat" @bind:after="RefreshDoubleDecker" disabled="@Locked">
+                        @foreach (var option in SeatOptions)
+                        {
+                            <option value="@option">@GameText.VehicleSeat(option)</option>
+                        }
+                    </select>
+                </div>
+                <div><label for="new-vehicle-tilt">車体傾斜装置</label>
+                    <select id="new-vehicle-tilt" @bind="tilt" disabled="@Locked">
+                        @foreach (var option in TiltOptions())
+                        {
+                            <option value="@option">@GameText.VehicleTilt(option)</option>
+                        }
+                    </select>
+                </div>
+                <label class="double-decker"><input type="checkbox" @bind="doubleDecker" disabled="@(Locked || !CanDoubleDeck)">二階建て</label>
+            </div>
+            @if (reason is not null)
+            {
+                <p class="vehicle-hint">@reason</p>
+            }
+            else if (quote is not null)
+            {
+                <dl class="vehicle-costs">
+                    <div><dt>車両価格</dt><dd>@GameText.Yen(quote.Price)</dd></div>
+                    <div><dt>開発費</dt><dd>@GameText.Yen(quote.Cost)</dd></div>
+                </dl>
+            }
+            <button type="button" class="primary" disabled="@(Locked || quote is null)" @onclick="Review">開発内容を確認</button>
+        </div>
+    }
+
+    @if (Game.vehicles.Count > 0)
+    {
+        <h3>開発済み車両</h3>
+        <ul class="developed-vehicles" aria-label="開発済み車両">
+            @foreach (var car in Game.vehicles)
+            {
+                <li @key="car"><strong>@car.Name</strong>
+                    <span>@GameText.PowerName(car.power)・@car.bestSpeed km/h・@GameText.VehicleGauge(car.gauge)・@GameText.VehicleSeat(car.seat)</span>
+                    <span>@GameText.Yen(car.money)</span>
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public GameInfo Game { get; set; } = default!;
+    [Parameter] public bool Locked { get; set; }
+    [Parameter] public EventCallback Applied { get; set; }
+
+    private static readonly SeatEnum[] SeatOptions = Enum.GetValues<SeatEnum>()
+        .Where(item => item is not SeatEnum.DoubleDeckerRich and not SeatEnum.DoubleDeckerRotatable).ToArray();
+    private sealed record VehicleQuote(string Name, int Speed, PowerEnum Power, CarGaugeEnum Gauge,
+        SeatEnum Seat, CarTiltEnum Tilt, int Price, int Cost);
+
+    private string name = "", speed = "120";
+    private PowerEnum power = PowerEnum.Steam;
+    private CarGaugeEnum gauge = CarGaugeEnum.Narrow;
+    private SeatEnum seat = SeatEnum.None;
+    private CarTiltEnum tilt = CarTiltEnum.None;
+    private bool doubleDecker, hasError, moveFocus;
+    private string? message;
+    private VehicleQuote? confirmed;
+    private ElementReference step;
+    private bool CanDoubleDeck => seat is SeatEnum.Rotatable or SeatEnum.Rich;
+    private SeatEnum EffectiveSeat => (seat, doubleDecker) switch
+    {
+        (SeatEnum.Rotatable, true) => SeatEnum.DoubleDeckerRotatable,
+        (SeatEnum.Rich, true) => SeatEnum.DoubleDeckerRich,
+        _ => seat
+    };
+
+    protected override void OnInitialized() => name = SuggestedName();
+
+    protected override void OnParametersSet()
+    {
+        if (!TiltOptions().Contains(tilt)) tilt = CarTiltEnum.None;
+    }
+
+    private string SuggestedName() => $"{Game.vehicles.Count + 101}系";
+
+    private IEnumerable<CarTiltEnum> TiltOptions()
+    {
+        yield return CarTiltEnum.None;
+        if (Game.CanUsePendulum()) yield return CarTiltEnum.Pendulum;
+        if (Game.isDevelopedMachineTilt)
+        {
+            yield return CarTiltEnum.SimpleMecha;
+            yield return CarTiltEnum.HighMecha;
+        }
+    }
+
+    private void RefreshDoubleDecker()
+    {
+        if (!CanDoubleDeck) doubleDecker = false;
+    }
+
+    private VehicleQuote? Quote(out string? reason)
+    {
+        if (!int.TryParse(speed, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int value))
+        {
+            reason = "最高速度を整数で入力してください。";
+            return null;
+        }
+
+        var check = Game.CheckCreateVehicle(name, value, power, gauge, EffectiveSeat, tilt);
+        if (!check.CanCreateVehicle)
+        {
+            reason = GameText.VehicleError(check);
+            return null;
+        }
+
+        if ((power == PowerEnum.Steam && Game.genkaiJoki == 0) || !TiltOptions().Contains(tilt))
+        {
+            reason = "現在の技術ではこの車両の費用を見積もれません。";
+            return null;
+        }
+
+        int price = Game.CalcPurchaseVehicleCost(value, power, gauge, EffectiveSeat, tilt);
+        int cost = Game.CalcDevelopVehicleCost(value, power, gauge, EffectiveSeat, tilt);
+        if (price < 0 || cost < 0)
+        {
+            reason = "車両の費用が算出範囲を超えています。";
+            return null;
+        }
+
+        reason = null;
+        return new VehicleQuote(name, value, power, gauge, EffectiveSeat, tilt, price, cost);
+    }
+
+    private void Review()
+    {
+        if (Locked) return;
+        confirmed = Quote(out _);
+        message = null;
+        moveFocus = confirmed is not null;
+    }
+
+    private void CancelReview()
+    {
+        confirmed = null;
+        message = null;
+        moveFocus = true;
+    }
+
+    private async Task Apply()
+    {
+        if (Locked || confirmed is not { } shown) return;
+        CancelReview();
+        if (Quote(out var reason) != shown)
+        {
+            Reject(reason ?? "開発費が変わりました。もう一度確認してください。");
+            return;
+        }
+        try
+        {
+            Game.DevelopVehicle(shown.Name, shown.Speed, shown.Power, shown.Gauge, shown.Seat, shown.Tilt);
+        }
+        catch (VehicleDevelopmentRejectedException error)
+        {
+            Reject(GameText.VehicleError(error.Check));
+            return;
+        }
+        catch (MoneyShortException)
+        {
+            Reject("開発費に対して資金が不足しています。");
+            return;
+        }
+
+        name = SuggestedName();
+        message = $"{shown.Name}を開発しました。";
+        hasError = false;
+        await Applied.InvokeAsync();
+    }
+
+    private void Reject(string reason)
+    {
+        message = reason;
+        hasError = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!moveFocus) return;
+        moveFocus = false;
+        await step.FocusAsync();
+    }
+}

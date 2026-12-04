@@ -94,13 +94,58 @@ internal static class GameText
         _ => throw new ArgumentOutOfRangeException(nameof(reason))
     };
 
-    private static string PowerName(PowerEnum power) => power switch
+    public static string PowerName(PowerEnum power) => power switch
     {
         PowerEnum.Steam => "蒸気機関",
         PowerEnum.Electricity => "電気モーター",
         PowerEnum.Diesel => "ディーゼル機関",
         PowerEnum.LinearMotor => "リニアモーター",
         _ => $"未定義の動力（{(int)power}）"
+    };
+
+    public static string VehicleGauge(CarGaugeEnum gauge) => gauge switch
+    {
+        CarGaugeEnum.Narrow => "狭軌",
+        CarGaugeEnum.Regular => "標準軌",
+        CarGaugeEnum.FreeGauge => "可変軌間",
+        _ => "不明な軌間"
+    };
+
+    public static string VehicleSeat(SeatEnum seat) => seat switch
+    {
+        SeatEnum.None => "座席なし",
+        SeatEnum.RetructableLong => "収納式ロングシート",
+        SeatEnum.Long => "ロングシート",
+        SeatEnum.Dual => "デュアルシート",
+        SeatEnum.Semi => "セミクロスシート",
+        SeatEnum.Convertible => "転換クロスシート",
+        SeatEnum.Rotatable => "回転クロスシート",
+        SeatEnum.Rich => "豪華クロスシート",
+        SeatEnum.DoubleDeckerRotatable => "二階建て回転クロス",
+        SeatEnum.DoubleDeckerRich => "二階建て豪華クロス",
+        _ => "不明な座席"
+    };
+
+    public static string VehicleTilt(CarTiltEnum tilt) => tilt switch
+    {
+        CarTiltEnum.None => "傾斜装置なし",
+        CarTiltEnum.Pendulum => "振り子式",
+        CarTiltEnum.SimpleMecha => "簡易機械式",
+        CarTiltEnum.HighMecha => "高性能機械式",
+        _ => "不明な傾斜装置"
+    };
+
+    public static string VehicleError(VehicleCreationCheck check) => check.Reason switch
+    {
+        VehicleCreationReason.MissingName => "車両名を入力してください。",
+        VehicleCreationReason.NegativeSpeed => "最高速度は0以上で入力してください。",
+        VehicleCreationReason.EngineUnavailable => $"{PowerName(check.Power)}は未開発です。",
+        VehicleCreationReason.SpeedExceeded => $"{PowerName(check.Power)}の最高速度は{check.SpeedLimit} km/hまでです。",
+        VehicleCreationReason.SteamExpired => $"{check.SteamEndYear}年以降は蒸気機関車を開発できません。",
+        VehicleCreationReason.FreeGaugeUnavailable => "可変軌間の技術は未開発です。",
+        VehicleCreationReason.SeatUnavailable => $"{VehicleSeat(check.Seat)}は未開発です。",
+        VehicleCreationReason.TiltUnavailable => $"{VehicleTilt(check.Tilt)}は未開発です。",
+        _ => "選んだ車両の仕様では開発できません。"
     };
 
     private static string TechnologyName(SpecialTechnology technology) => technology switch
