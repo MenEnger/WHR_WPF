@@ -1,5 +1,7 @@
 const assert = require("node:assert/strict");
-const { readFile, writeFile } = require("node:fs/promises");
+const { mkdir, mkdtemp, readFile, rm, writeFile } = require("node:fs/promises");
+const { tmpdir } = require("node:os");
+const { dirname, join, resolve } = require("node:path");
 
 function bmp(red, green, blue) {
     const bytes = Buffer.alloc(58);
@@ -67,6 +69,33 @@ const files = [
     payload("MAP1.BMP", bmp(20, 50, 90)), payload("MAP2.BMP", bmp(20, 70, 40))
 ];
 
+async function testScenarioFolder(page, mode) {
+    const root = await mkdtemp(join(tmpdir(), "whr-scenario-picker-"));
+    try {
+        const scenario = join(root, "scenario");
+        const nested = join(scenario, "backup");
+        await mkdir(nested, { recursive: true });
+        await Promise.all(files.map(file => writeFile(join(scenario, file.name), file.buffer)));
+        await writeFile(join(nested, "town.csv"), "壊れたバックアップ");
+        await Promise.all(Array.from({ length: 64 }, (_, index) => writeFile(join(nested, `memo-${index}.txt`), "")));
+
+        const folderPicker = page.getByRole("button", { name: "シナリオフォルダーを選ぶ", exact: true });
+        await folderPicker.setInputFiles(scenario);
+        await mode.selectOption({ label: "内陸事業" });
+        await folderPicker.setInputFiles(nested);
+        await page.getByRole("alert").getByText(/64件まで/).waitFor();
+        await folderPicker.setInputFiles(root);
+        await page.getByRole("alert").getByText(/index.mod が直接入っている/).waitFor();
+        assert.equal(await mode.evaluate(select => select.selectedOptions[0].text), "内陸事業");
+        await folderPicker.setInputFiles(scenario);
+        await page.getByRole("alert").getByText(/index.mod が直接入っている/).waitFor({ state: "hidden" });
+        await mode.selectOption({ label: "沿岸事業" });
+    } finally {
+        assert.equal(dirname(resolve(root)), resolve(tmpdir()));
+        await rm(root, { recursive: true, force: true });
+    }
+}
+
 module.exports = async function testScenario(browser, url, tenThousandYen) {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     page.setDefaultTimeout(8_000);
@@ -74,6 +103,7 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         await page.goto(url);
         const picker = page.getByRole("button", { name: "シナリオファイルを選ぶ", exact: true });
         const mode = page.getByLabel("モード", { exact: true });
+        await testScenarioFolder(page, mode);
         const badTown = files.map(file => file.name === "town.csv" ? payload("town.csv", "Broken,xyz\n") : file);
         await picker.setInputFiles(badTown.filter(file => file.name !== "MAP2.BMP"));
         await page.getByRole("alert").getByText(/map2.bmp が見つかりません/).waitFor();

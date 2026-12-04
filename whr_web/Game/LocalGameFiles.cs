@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.JSInterop;
 using whr_wpf.Model;
@@ -14,7 +15,7 @@ internal sealed class LocalGameFiles(IJSRuntime js) : IAsyncDisposable
     private const long MaximumFileSize = 16L * 1024 * 1024;
     private const long MaximumTotalSize = 64L * 1024 * 1024;
     private const long MaximumSaveSize = 129L * 1024 * 1024;
-    public const int MaximumSelectedFiles = 64;
+    private const int MaximumSelectedFiles = 64;
 
     private static readonly HashSet<string> ScenarioNames = new(
         new[] { "index.mod", "town.csv", "line.csv", "longway.csv", "diagram.csv", "map.bmp" }
@@ -22,7 +23,37 @@ internal sealed class LocalGameFiles(IJSRuntime js) : IAsyncDisposable
         StringComparer.Ordinal);
     private IJSObjectReference? module;
 
-    public async Task<LocalScenario> LoadAsync(IReadOnlyList<IBrowserFile> files)
+    public async Task<bool> SupportsFolderSelectionAsync()
+    {
+        module ??= await js.InvokeAsync<IJSObjectReference>("import", "./scenario-files.js");
+        return await module.InvokeAsync<bool>("supportsFolderSelection");
+    }
+
+    public async Task<LocalScenario> LoadAsync(InputFileChangeEventArgs args, ElementReference? folderInput)
+    {
+        if (folderInput is not { } input)
+        {
+            CheckFileCount(args.FileCount);
+            return await LoadFilesAsync(args.GetMultipleFiles(MaximumSelectedFiles));
+        }
+
+        module ??= await js.InvokeAsync<IJSObjectReference>("import", "./scenario-files.js");
+        var indices = await module.InvokeAsync<int[]>("directFileIndices", input, MaximumSelectedFiles + 1);
+        CheckFileCount(indices.Length);
+        var allFiles = args.GetMultipleFiles(args.FileCount);
+        var files = indices.Select(index => allFiles[index]).ToArray();
+        if (!files.Any(file => file.Name.Equals("index.mod", StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException("index.mod が直接入っているシナリオフォルダーを選んでください。");
+        return await LoadFilesAsync(files);
+    }
+
+    private static void CheckFileCount(int count)
+    {
+        if (count > MaximumSelectedFiles)
+            throw new InvalidDataException($"選べるファイルは{MaximumSelectedFiles}件までです。");
+    }
+
+    private async Task<LocalScenario> LoadFilesAsync(IReadOnlyList<IBrowserFile> files)
     {
         var inputs = new Dictionary<string, IBrowserFile>(StringComparer.Ordinal);
         long total = 0;

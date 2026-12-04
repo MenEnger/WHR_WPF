@@ -1,3 +1,16 @@
+export function supportsFolderSelection() {
+    return "webkitdirectory" in document.createElement("input");
+}
+
+export function directFileIndices(input, limit) {
+    const indices = [];
+    for (let index = 0; index < input.files.length && indices.length < limit; index++) {
+        // フォルダー選択は子孫も含むため、選んだフォルダー直下のファイルだけを渡す。
+        if (input.files[index].webkitRelativePath.split("/").length === 2) indices.push(index);
+    }
+    return indices;
+}
+
 export async function decodeMap(bytes, type) {
     const url = URL.createObjectURL(new Blob([bytes], { type }));
     try {

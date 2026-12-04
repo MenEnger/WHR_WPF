@@ -88,10 +88,18 @@
                         <button type="button" class="quiet-button" @onclick="StartPractice" disabled="@importing">練習を始める</button>
                     }
                 </div>
-                <section class="scenario-picker" aria-labelledby="scenario-files-title">
-                    <label id="scenario-files-title" for="scenario-files">シナリオファイルを選ぶ</label>
-                    <p id="scenario-files-help">index.mod、CSV、地図BMPを同じフォルダーからまとめて選んでください。</p>
-                    <InputFile @key="filePickerKey" id="scenario-files" OnChange="ImportScenario" multiple
+                <section class="scenario-picker" aria-label="シナリオの読み込み">
+                    @if (supportsScenarioFolder)
+                    {
+                        <label for="scenario-folder">シナリオフォルダーを選ぶ</label>
+                        <p id="scenario-folder-help">index.mod が入っているフォルダーを選んでください。</p>
+                        <InputFile @key='("folder", filePickerKey)' @ref="scenarioFolderPicker" id="scenario-folder"
+                                   OnChange="@(args => ImportScenario(args, fromFolder: true))" webkitdirectory=""
+                                   aria-describedby="scenario-folder-help" disabled="@importing" />
+                    }
+                    <label for="scenario-files">シナリオファイルを選ぶ</label>
+                    <p id="scenario-files-help">ファイルで選ぶ場合は index.mod、CSV、地図BMPをまとめて選んでください。</p>
+                    <InputFile @key="filePickerKey" id="scenario-files" OnChange="@(args => ImportScenario(args, fromFolder: false))" multiple
                                accept=".mod,.csv,.bmp" aria-describedby="scenario-files-help" disabled="@importing" />
                     @if (imported is not null)
                     {
@@ -275,6 +283,8 @@
     private ElementReference batchFocus;
     private bool moveBatchFocus;
     private LocalGameFiles? localFiles;
+    private InputFile? scenarioFolderPicker;
+    private bool supportsScenarioFolder;
     private LocalScenario? imported;
     private string? scenarioError, resumeError;
     private int modeIndex, filePickerKey, resumePickerKey, mapNumber = 1;
@@ -333,7 +343,7 @@
         moveFocus = true;
     }
 
-    private async Task ImportScenario(InputFileChangeEventArgs args)
+    private async Task ImportScenario(InputFileChangeEventArgs args, bool fromFolder)
     {
         if (importing || game is not null) return;
         importing = true;
@@ -341,10 +351,8 @@
         resumeError = null;
         try
         {
-            if (args.FileCount > LocalGameFiles.MaximumSelectedFiles)
-                throw new InvalidDataException($"選べるファイルは{LocalGameFiles.MaximumSelectedFiles}件までです。");
             localFiles ??= new LocalGameFiles(Js);
-            var prepared = await localFiles.LoadAsync(args.GetMultipleFiles(LocalGameFiles.MaximumSelectedFiles));
+            var prepared = await localFiles.LoadAsync(args, fromFolder ? scenarioFolderPicker?.Element : null);
             var previous = imported;
             imported = prepared;
             modeIndex = 0;
@@ -713,6 +721,20 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender)
+        {
+            localFiles ??= new LocalGameFiles(Js);
+            try
+            {
+                supportsScenarioFolder = await localFiles.SupportsFolderSelectionAsync();
+                if (supportsScenarioFolder) StateHasChanged();
+            }
+            catch (JSException error)
+            {
+                Logger.LogWarning(error, "シナリオのフォルダー選択への対応を確認できませんでした。");
+            }
+        }
+
         if (moveBatchFocus)
         {
             moveBatchFocus = false;
