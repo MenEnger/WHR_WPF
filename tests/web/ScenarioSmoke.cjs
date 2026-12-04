@@ -113,17 +113,20 @@ async function testScenarioFolder(page, mode) {
         const dropped = zone.getByRole("status");
         const scenarioFiles = files.map(file => join(scenario, file.name));
         const picker = page.getByRole("button", { name: "シナリオファイルを選ぶ", exact: true });
-        const importFiles = async paths => {
+        const importFiles = async (paths, target = zone) => {
             const previous = await picker.elementHandle();
             try {
-                await dropPaths(page, zone, paths);
+                await dropPaths(page, target, paths);
                 await previous.waitForElementState("hidden");
             } finally {
                 await previous.dispose();
             }
             await mode.selectOption({ label: "内陸事業" });
         };
-        await importFiles([scenario]);
+        await importFiles([scenario], folderPicker);
+        await dropPaths(page, picker, [scenario]);
+        await page.locator('[data-drop-target="scenario"] .file-drop-message').getByText(/ファイル一式/).waitFor();
+        assert.equal(await mode.evaluate(select => select.selectedOptions[0].text), "内陸事業");
         await dropPaths(page, zone, [scenario, scenarioFiles[0]]);
         await dropped.getByText(/フォルダーは1つずつ/).waitFor();
         await dropPaths(page, zone, [nested]);
@@ -131,7 +134,7 @@ async function testScenarioFolder(page, mode) {
         await dropPaths(page, zone, [root]);
         await dropped.getByText(/index.mod が直接入っている/).waitFor();
         assert.equal(await mode.evaluate(select => select.selectedOptions[0].text), "内陸事業");
-        await importFiles(scenarioFiles);
+        await importFiles(scenarioFiles, picker);
         assert.equal(await dropped.textContent(), "");
 
         // 列挙を保留してからファイル選択を行い、遅れて届いたエラーを破棄する。
@@ -387,7 +390,7 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
             await dropPaths(page, dropZone(page), [brokenPath]);
             await page.getByRole("alert").getByText(/セーブを読み込めませんでした/).waitFor();
             assert.equal(await mode.evaluate(select => select.selectedOptions[0].text), "内陸事業");
-            await dropPaths(page, dropZone(page), [savePath]);
+            await dropPaths(page, resume, [savePath]);
             await page.getByRole("heading", { name: "内陸事業" }).waitFor();
             // ゲーム画面にファイルが落ちてもブラウザーは移動しない。
             await dropPaths(page, page.getByRole("heading", { name: "内陸事業" }), [savePath]);

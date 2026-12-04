@@ -6,7 +6,7 @@ using whr_wpf.Util;
 
 namespace whr_web.Game;
 
-internal sealed record LocalScenario(GameInfo Game, IReadOnlyList<string> Maps);
+internal sealed record LocalScenario(GameInfo Game, IReadOnlyList<string> Maps, string? Title = null);
 
 internal sealed record LocalResume(LocalScenario Scenario, int ActiveMap, bool ShowStationNames);
 
@@ -16,12 +16,31 @@ internal sealed class LocalGameFiles(IJSRuntime js) : IAsyncDisposable
     private const long MaximumTotalSize = 64L * 1024 * 1024;
     private const long MaximumSaveSize = 129L * 1024 * 1024;
     internal const int MaximumSelectedFiles = 64;
+    internal const string JnrTitle = "日本鉄道網";
 
+    private static readonly string[] JnrNames = ["index.mod", "town.csv", "line.csv", "longway.csv", "diagram.csv", "map.bmp"];
     private static readonly HashSet<string> ScenarioNames = new(
-        new[] { "index.mod", "town.csv", "line.csv", "longway.csv", "diagram.csv", "map.bmp" }
+        JnrNames
             .Concat(Enumerable.Range(1, ScenerioLoadUtil.MaximumMapCount).Select(number => $"map{number}.bmp")),
         StringComparer.Ordinal);
     private IJSObjectReference? module;
+    internal static bool HasBundledJnr => typeof(LocalGameFiles).Assembly.GetManifestResourceInfo("LocalJnr.index.mod") is not null;
+
+    public async Task<LocalScenario> LoadBundledJnrAsync()
+    {
+        var scenario = await PrepareScenarioAsync(async directory =>
+        {
+            var assembly = typeof(LocalGameFiles).Assembly;
+            foreach (var name in JnrNames)
+            {
+                await using var source = assembly.GetManifestResourceStream($"LocalJnr.{name}")
+                    ?? throw new InvalidDataException($"ローカル同梱の日本鉄道網に {name} がありません。");
+                await using var target = File.Create(Path.Combine(directory.FullName, name));
+                await source.CopyToAsync(target);
+            }
+        });
+        return scenario with { Title = JnrTitle };
+    }
 
     public async Task<bool> SupportsFolderSelectionAsync()
     {
@@ -53,7 +72,7 @@ internal sealed class LocalGameFiles(IJSRuntime js) : IAsyncDisposable
             throw new InvalidDataException($"選べるファイルは{MaximumSelectedFiles}件までです。");
     }
 
-    private async Task<LocalScenario> LoadFilesAsync(IReadOnlyList<IBrowserFile> files)
+    private Task<LocalScenario> LoadFilesAsync(IReadOnlyList<IBrowserFile> files)
     {
         var inputs = new Dictionary<string, IBrowserFile>(StringComparer.Ordinal);
         long total = 0;
@@ -67,10 +86,7 @@ internal sealed class LocalGameFiles(IJSRuntime js) : IAsyncDisposable
             total += file.Size;
         }
 
-        // 選択ファイルは決められた名前で、ブラウザ内の一時ファイルシステムだけに置く。
-        var directory = Directory.CreateTempSubdirectory("whr-scenario-");
-        var urls = new List<string>();
-        try
+        return PrepareScenarioAsync(async directory =>
         {
             foreach (var (name, file) in inputs)
             {
@@ -78,7 +94,17 @@ internal sealed class LocalGameFiles(IJSRuntime js) : IAsyncDisposable
                 await using var target = File.Create(Path.Combine(directory.FullName, name));
                 await source.CopyToAsync(target);
             }
+        });
+    }
 
+    private async Task<LocalScenario> PrepareScenarioAsync(Func<DirectoryInfo, Task> copyFiles)
+    {
+        // 入力はブラウザー内の一時ファイルシステムに配置し、共通の解析で読み込む。
+        var directory = Directory.CreateTempSubdirectory("whr-scenario-");
+        var urls = new List<string>();
+        try
+        {
+            await copyFiles(directory);
             var maps = new List<string>();
             var game = ScenerioLoadUtil.LoadFile(directory.FullName, map =>
             {

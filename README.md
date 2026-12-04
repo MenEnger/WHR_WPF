@@ -20,7 +20,7 @@
 
 プレイ中に「セーブ」を押すと、`.whrsave` のダウンロードが始まります。タイトルの「セーブから再開」でファイルを選ぶと、日時と資金、表示していた地図と駅名設定が戻ります。
 
-タイトルのドロップ領域には、シナリオフォルダー、シナリオのファイル一式、またはセーブファイル1件を落とせます。シナリオがZIPの場合は解凍してから使います。
+タイトルのドロップ領域と、フォルダー・ファイル一式・セーブそれぞれの選択欄でドラッグ＆ドロップできます。シナリオがZIPの場合は解凍してから使います。プレイ中に地図の「ワイド表示」を押すと、地図を横に広げ、駅・路線一覧を下に移します。
 
 ローカルでビルド・起動するには .NET 10 SDK を使います。
 
@@ -29,6 +29,16 @@ dotnet run --project whr_web --urls http://localhost:5070
 dotnet publish whr_web -c Release -o artifacts/web-publish
 dotnet test whr_webTests
 ```
+
+原作の日本鉄道網をローカルに同梱する場合は、`index.mod` が入った `jnr` のパスを指定します。Web版のタイトルで「潮凪地方」と「日本鉄道網」を選べます。WPF版は従来どおり `whr_wpf/jnr` のデータを通常ビルド時に実行ファイルの横へ配置します。任意のフォルダーからローカル用の出力を作る場合は、両版とも同じプロパティを使えます。
+
+```powershell
+$jnrPath = (Resolve-Path .\whr_wpf\jnr).Path
+dotnet run --project whr_web "-p:JnrScenarioDirectory=$jnrPath" --urls http://localhost:5070
+dotnet publish whr_wpf/whr_wpf.csproj -c Release "-p:JnrScenarioDirectory=$jnrPath" -o artifacts/wpf-local
+```
+
+公開用のビルドにはこのプロパティを指定せず、ローカル同梱用とは分けた出力先を使います。
 
 GitHub Pages には、`master` の更新時に Web テストを実行し、成功したビルドの静的ファイルを自動公開します。手動で静的サーバーに配信する場合は、`artifacts/web-publish/wwwroot` の中身を配信元にします。既存のWindows版のビルド手順は別に記載しています。
 
@@ -95,6 +105,8 @@ powershell.exe -NoProfile -STA -ExecutionPolicy RemoteSigned -File tests/e2e/Sta
 成長率の切り替え年は、原作コードが使用する「モード期限 `myear` + 100」を再現しています。原作コメントの「1980年」とコードの条件は一致していません。複数マップの同名都市は、総人口に一度だけ算入し、年次更新後の人口を共有します。
 
 オリジナル1.52の配布物は[Web ArchiveのZIP](https://web.archive.org/web/20240721073537id_/http://hp.vector.co.jp/authors/VA037302/world/down/wnr152.zip)から取得できます。[ソーススクリプト付きCAB](https://web.archive.org/web/20240721073536id_/http://hp.vector.co.jp/authors/VA037302/world/down/wnr152.cab)も保存されています。シナリオのShift_JISとUTF-8に対応しています。取得した `whr_wpf/jnr` はGit管理対象外です。
+
+原作の仕様を確認し、失われた挙動を復元するため、当時の配布物や付属資料の保存版を参照しています。原作のソースや日本鉄道網の元データは、このリポジトリや公開版には収録していません。
 
 ### 実行環境セットアップ
 

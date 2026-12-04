@@ -42,12 +42,21 @@
     </div>
 </header>
 
-<main id="main">
+<main id="main" class="@(game is not null && wideMap ? "wide-map" : null)">
     @if (game is null)
     {
         <section class="start-screen panel" aria-labelledby="start-heading">
             <div class="start-content">
-                <h1 id="start-heading" tabindex="-1" @ref="title">@(imported is null ? CoastalScenario.Name : "読み込んだシナリオ")</h1>
+                <h1 id="start-heading" tabindex="-1" @ref="title">@(imported is null ? CoastalScenario.Name : imported.Title ?? "読み込んだシナリオ")</h1>
+                @if (LocalGameFiles.HasBundledJnr)
+                {
+                    <div class="scenario-choices" role="group" aria-label="同梱シナリオ">
+                        <button type="button" class="quiet-button" aria-pressed="@(imported is null ? "true" : "false")"
+                                disabled="@importing" @onclick="ClearImport">@CoastalScenario.Name</button>
+                        <button type="button" class="quiet-button" aria-pressed="@(imported?.Title == LocalGameFiles.JnrTitle ? "true" : "false")"
+                                disabled="@importing" @onclick="SelectBundledJnr">@LocalGameFiles.JnrTitle</button>
+                    </div>
+                }
                 @if (practiceEndNotice is not null)
                 {
                     <p class="notice" role="status">@practiceEndNotice</p>
@@ -89,37 +98,47 @@
                         <button type="button" class="quiet-button" @onclick="StartPractice" disabled="@importing">練習を始める</button>
                     }
                 </div>
-                <whr-file-drop role="region" aria-label="シナリオとセーブのドロップ"
-                               data-file-limit="@LocalGameFiles.MaximumSelectedFiles" data-save-extension="@GameSaveArchive.Extension">
-                    <p>シナリオフォルダー、ファイル一式、またはセーブをここにドロップ</p>
-                    <p class="file-drop-message" role="status"></p>
+                <whr-file-drop data-file-limit="@LocalGameFiles.MaximumSelectedFiles" data-save-extension="@GameSaveArchive.Extension">
+                    <div class="file-drop-zone" role="region" aria-label="シナリオとセーブのドロップ" data-drop-target="auto">
+                        <p>シナリオやセーブは、ここか対応する選択欄にドロップできます。</p>
+                        <p class="file-drop-message" role="status"></p>
+                    </div>
+                    <section class="scenario-picker" aria-label="シナリオの読み込み">
+                        @if (supportsScenarioFolder)
+                        {
+                            <div class="picker-entry" data-drop-target="folder">
+                                <label for="scenario-folder">シナリオフォルダーを選ぶ</label>
+                                <p id="scenario-folder-help">index.mod が入っているフォルダーを選んでください。</p>
+                                <InputFile @key='("folder", filePickerKey)' @ref="scenarioFolderPicker" id="scenario-folder"
+                                           OnChange="@(args => ImportScenario(args, fromFolder: true))" webkitdirectory=""
+                                           aria-describedby="scenario-folder-help" disabled="@importing" />
+                                <p class="file-drop-message" role="status"></p>
+                            </div>
+                        }
+                        <div class="picker-entry" data-drop-target="scenario">
+                            <label for="scenario-files">シナリオファイルを選ぶ</label>
+                            <p id="scenario-files-help">ファイルで選ぶ場合は index.mod、CSV、地図BMPをまとめて選んでください。</p>
+                            <InputFile @key="filePickerKey" id="scenario-files" OnChange="@(args => ImportScenario(args, fromFolder: false))" multiple
+                                       accept=".mod,.csv,.bmp" aria-describedby="scenario-files-help" disabled="@importing" />
+                            <p class="file-drop-message" role="status"></p>
+                        </div>
+                        @if (imported is not null && !LocalGameFiles.HasBundledJnr)
+                        {
+                            <button type="button" class="quiet-button" @onclick="ClearImport" disabled="@importing">潮凪地方に戻す</button>
+                        }
+                        @if (importing && !resuming) { <p role="status">シナリオを読み込み中です。</p> }
+                        @if (scenarioError is not null) { <p class="work-message" role="alert">@scenarioError</p> }
+                    </section>
+                    <section class="scenario-picker" aria-labelledby="resume-file-title">
+                        <div class="picker-entry" data-drop-target="save">
+                            <label id="resume-file-title" for="resume-file">セーブから再開</label>
+                            <InputFile @key="resumePickerKey" id="resume-file" OnChange="ResumeGame" accept=".whrsave" disabled="@importing" />
+                            <p class="file-drop-message" role="status"></p>
+                        </div>
+                        @if (resuming) { <p role="status">セーブを読み込み中です。</p> }
+                        @if (resumeError is not null) { <p class="work-message" role="alert">@resumeError</p> }
+                    </section>
                 </whr-file-drop>
-                <section class="scenario-picker" aria-label="シナリオの読み込み">
-                    @if (supportsScenarioFolder)
-                    {
-                        <label for="scenario-folder">シナリオフォルダーを選ぶ</label>
-                        <p id="scenario-folder-help">index.mod が入っているフォルダーを選んでください。</p>
-                        <InputFile @key='("folder", filePickerKey)' @ref="scenarioFolderPicker" id="scenario-folder"
-                                   OnChange="@(args => ImportScenario(args, fromFolder: true))" webkitdirectory=""
-                                   aria-describedby="scenario-folder-help" disabled="@importing" />
-                    }
-                    <label for="scenario-files">シナリオファイルを選ぶ</label>
-                    <p id="scenario-files-help">ファイルで選ぶ場合は index.mod、CSV、地図BMPをまとめて選んでください。</p>
-                    <InputFile @key="filePickerKey" id="scenario-files" OnChange="@(args => ImportScenario(args, fromFolder: false))" multiple
-                               accept=".mod,.csv,.bmp" aria-describedby="scenario-files-help" disabled="@importing" />
-                    @if (imported is not null)
-                    {
-                        <button type="button" class="quiet-button" @onclick="ClearImport" disabled="@importing">潮凪地方に戻す</button>
-                    }
-                    @if (importing && !resuming) { <p role="status">シナリオを読み込み中です。</p> }
-                    @if (scenarioError is not null) { <p class="work-message" role="alert">@scenarioError</p> }
-                </section>
-                <section class="scenario-picker" aria-labelledby="resume-file-title">
-                    <label id="resume-file-title" for="resume-file">セーブから再開</label>
-                    <InputFile @key="resumePickerKey" id="resume-file" OnChange="ResumeGame" accept=".whrsave" disabled="@importing" />
-                    @if (resuming) { <p role="status">セーブを読み込み中です。</p> }
-                    @if (resumeError is not null) { <p class="work-message" role="alert">@resumeError</p> }
-                </section>
             </div>
             <div class="start-illustration" aria-hidden="true"><div class="terrain"></div><div class="map-grid"></div>
                 <span class="start-track"></span><span class="start-track branch"></span></div>
@@ -245,6 +264,8 @@
                     </div>
                 </header>
                 <div class="map-toolbar" role="group" aria-label="地図表示">
+                    <button type="button" class="quiet-button" aria-pressed="@(wideMap ? "true" : "false")"
+                            @onclick="() => wideMap = !wideMap">ワイド表示</button>
                     <button type="button" class="quiet-button" id="map-menu-toggle"
                             aria-expanded="@(showMapMenu ? "true" : "false")" aria-controls="@(showMapMenu ? "map-action-menu" : null)"
                             @onclick="ToggleMapMenu">地図メニュー</button>
@@ -289,6 +310,7 @@
     private bool focusNetworkSelection;
     private bool revealNetworkSelection;
     private bool showMapMenu, restoreMapMenuFocus;
+    private bool wideMap;
     private int mapMenuVersion;
     private object? mapMenuTarget;
     private string? mapActionPanel;
@@ -361,7 +383,12 @@
         moveFocus = true;
     }
 
-    private async Task ImportScenario(InputFileChangeEventArgs args, bool fromFolder)
+    private Task ImportScenario(InputFileChangeEventArgs args, bool fromFolder) =>
+        SelectScenario(files => files.LoadAsync(args, fromFolder ? scenarioFolderPicker?.Element : null));
+
+    private Task SelectBundledJnr() => SelectScenario(files => files.LoadBundledJnrAsync());
+
+    private async Task SelectScenario(Func<LocalGameFiles, Task<LocalScenario>> load)
     {
         if (importing || game is not null) return;
         importing = true;
@@ -370,7 +397,7 @@
         try
         {
             localFiles ??= new LocalGameFiles(Js);
-            var prepared = await localFiles.LoadAsync(args, fromFolder ? scenarioFolderPicker?.Element : null);
+            var prepared = await load(localFiles);
             var previous = imported;
             imported = prepared;
             modeIndex = 0;
@@ -449,6 +476,7 @@
 
     private async Task ClearImport()
     {
+        filePickerKey++;
         var previous = imported;
         imported = null;
         scenarioError = null;
@@ -699,6 +727,7 @@
     {
         if (saving || activeAdvance is not null) return;
         game = null;
+        wideMap = false;
         DismissMapMenu();
         restoreMapMenuFocus = focusNetworkSelection = false;
         mapActionPanel = null;

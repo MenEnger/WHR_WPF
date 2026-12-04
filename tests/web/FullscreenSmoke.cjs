@@ -29,10 +29,16 @@ module.exports = async function testFullscreen(browser, url) {
         assert.equal(await message.count(), 0);
         await page.getByRole("button", { name: "経営を始める" }).click();
         const map = page.getByRole("group", { name: "鉄道路線図の地図" });
+        const wide = page.getByRole("button", { name: "ワイド表示", exact: true });
         await page.getByRole("button", { name: "地図を拡大", exact: true }).click();
         const search = page.getByRole("searchbox", { name: "この地図の駅名で検索" });
         await search.fill("白浦");
         await page.getByRole("list", { name: "駅一覧" }).getByRole("button", { name: /^白浦/ }).click();
+        await wide.click();
+        assert.equal(await wide.getAttribute("aria-pressed"), "true");
+        const mapBounds = await page.getByRole("region", { name: "鉄道路線図", exact: true }).boundingBox();
+        const networkBounds = await page.getByRole("complementary", { name: "路線網" }).boundingBox();
+        assert.ok(networkBounds.y >= mapBounds.y + mapBounds.height);
         const reachedEnd = await page.evaluate(() => {
             const scrolling = document.scrollingElement;
             scrolling.scrollTop = scrolling.scrollHeight;
@@ -43,11 +49,13 @@ module.exports = async function testFullscreen(browser, url) {
         await search.focus();
         await page.evaluate(() => document.exitFullscreen());
         await enter.waitFor();
-        assert.equal(await maxWidth(), "1440px");
+        assert.equal(await maxWidth(), "none");
         assert.equal(await search.evaluate(element => document.activeElement === element), true);
         assert.equal(await search.inputValue(), "白浦");
         assert.equal(await map.getByRole("button", { name: "白浦", exact: true }).getAttribute("aria-pressed"), "true");
         assert.equal(await page.getByLabel("地図の倍率").textContent(), "150%");
+        await wide.click();
+        assert.equal(await maxWidth(), "1440px");
 
         await enter.click();
         await exit.waitFor();

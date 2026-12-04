@@ -16,7 +16,12 @@
 
   <ItemGroup>
     <None Remove="View\map.png" />
-    <None Update="jnr\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="jnr\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(JnrScenarioDirectory)' != ''">
+    <None Remove="jnr\**\*" />
+    <None Include="$(JnrScenarioDirectory)/*.mod;$(JnrScenarioDirectory)/*.csv;$(JnrScenarioDirectory)/*.bmp;$(JnrScenarioDirectory)/readme.txt"
+          Link="jnr/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

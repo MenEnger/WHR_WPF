@@ -1,11 +1,17 @@
 const pickerSelector = "#scenario-folder, #scenario-files, #resume-file";
 const hasFiles = event => Array.from(event.dataTransfer?.types ?? []).includes("Files");
 const isIndex = name => name.toLowerCase() === "index.mod";
+const dropTarget = event => event.target.closest?.("[data-drop-target]");
+const targetHints = {
+    folder: "この欄にはシナリオフォルダーをドロップしてください。",
+    scenario: "この欄には index.mod を含むシナリオファイル一式をドロップしてください。",
+    save: "この欄には .whrsave のセーブファイルを1つドロップしてください。"
+};
 
 // 領域外に落としたファイルでページが移動しないようにする。
 for (const type of ["dragover", "drop"]) {
     document.addEventListener(type, event => {
-        if (!hasFiles(event) || event.target.closest("whr-file-drop")) return;
+        if (!hasFiles(event) || dropTarget(event)) return;
         event.preventDefault();
         if (type === "dragover") event.dataTransfer.dropEffect = "none";
     });
@@ -27,6 +33,7 @@ async function readDirectEntries(directory, limit) {
 
 class GameFileDrop extends HTMLElement {
     #generation = 0;
+    #highlighted;
 
     connectedCallback() {
         this.addEventListener("dragover", this.#highlight);
@@ -43,27 +50,36 @@ class GameFileDrop extends HTMLElement {
         document.removeEventListener("change", this.#pickerChanged, true);
     }
 
-    #notice(message) {
-        this.querySelector(".file-drop-message").textContent = message;
+    #clearNotices() {
+        for (const message of this.querySelectorAll(".file-drop-message")) message.textContent = "";
     }
 
     #highlight = event => {
-        if (!hasFiles(event)) return;
+        const target = dropTarget(event);
+        if (!target || !hasFiles(event)) return;
         event.preventDefault();
         event.dataTransfer.dropEffect = "copy";
-        this.setAttribute("data-dragging", "");
+        if (target === this.#highlighted) return;
+        this.#clearHighlight();
+        this.#highlighted = target;
+        target.setAttribute("data-dragging", "");
     };
 
-    #clearHighlight = () => this.removeAttribute("data-dragging");
+    #clearHighlight = event => {
+        if (event?.relatedTarget instanceof Node && this.#highlighted?.contains(event.relatedTarget)) return;
+        this.#highlighted?.removeAttribute("data-dragging");
+        this.#highlighted = undefined;
+    };
 
     #pickerChanged = event => {
-        if (!event.target.matches(pickerSelector)) return;
+        if (!event.target.matches?.(pickerSelector)) return;
         this.#generation++;
-        this.#notice("");
+        this.#clearNotices();
     };
 
     #drop = async event => {
-        if (!hasFiles(event)) return;
+        const target = dropTarget(event);
+        if (!target || !hasFiles(event)) return;
         event.preventDefault();
         this.#clearHighlight();
 
@@ -71,10 +87,10 @@ class GameFileDrop extends HTMLElement {
         const resume = document.getElementById("resume-file");
         if (!scenario || !resume || scenario.disabled || resume.disabled) return;
         const generation = ++this.#generation;
-        const current = () => generation === this.#generation && this.isConnected &&
+        const current = () => generation === this.#generation && this.isConnected && this.contains(target) &&
             scenario.isConnected && resume.isConnected && !scenario.disabled && !resume.disabled;
-        const announce = message => { if (current()) this.#notice(message); };
-        this.#notice("");
+        const announce = message => { if (current()) target.querySelector(".file-drop-message").textContent = message; };
+        this.#clearNotices();
 
         try {
             // drop の処理中にファイルとフォルダーへの参照を確保する。
@@ -83,6 +99,13 @@ class GameFileDrop extends HTMLElement {
                 .filter(entry => entry?.isDirectory);
             let files = Array.from(event.dataTransfer.files);
             const limit = Number(this.dataset.fileLimit);
+            const saveDropped = files.some(file => file.name.toLowerCase().endsWith(this.dataset.saveExtension));
+            const kind = directories.length > 0 ? "folder" : saveDropped ? "save" : "scenario";
+            const accepted = target.dataset.dropTarget;
+            if (accepted !== "auto" && accepted !== kind) {
+                announce(targetHints[accepted]);
+                return;
+            }
             let picker = scenario;
             if (directories.length > 0) {
                 if (Math.max(items.length, files.length) !== 1) {
@@ -100,7 +123,7 @@ class GameFileDrop extends HTMLElement {
                     return;
                 }
                 files = await Promise.all(entries.map(entry => new Promise((resolve, reject) => entry.file(resolve, reject))));
-            } else if (files.some(file => file.name.toLowerCase().endsWith(this.dataset.saveExtension))) {
+            } else if (saveDropped) {
                 if (Math.max(items.length, files.length) !== 1) {
                     announce("セーブファイルは1つずつドロップしてください。");
                     return;
