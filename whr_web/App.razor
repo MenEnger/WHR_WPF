@@ -13,6 +13,8 @@
     @if (game is not null)
     {
         <div class="game-actions">
+            <button type="button" class="quiet-button" aria-controls="@(showGameOverview ? "game-overview" : null)"
+                    aria-expanded="@(showGameOverview ? "true" : "false")" @onclick="() => showGameOverview = !showGameOverview">全体情報</button>
             @if (game.diagrams.Count > 0)
             {
                 <button type="button" class="quiet-button" disabled="@ControlsLocked"
@@ -69,11 +71,10 @@
                         </select>
                     }
                     <label>難易度 <select @bind="difficulty">
-                        <option value="@DifficultyLevelEnum.VeryEasy">とてもやさしい</option>
-                        <option value="@DifficultyLevelEnum.Easy">やさしい</option>
-                        <option value="@DifficultyLevelEnum.Normal">標準</option>
-                        <option value="@DifficultyLevelEnum.Hard">むずかしい</option>
-                        <option value="@DifficultyLevelEnum.VeryHard">とてもむずかしい</option>
+                        @foreach (var value in Enum.GetValues<DifficultyLevelEnum>())
+                        {
+                            <option value="@value">@GameText.DifficultyName(value)</option>
+                        }
                     </select></label>
                     <button type="button" class="primary" @onclick="Start" disabled="@importing">経営を始める <span aria-hidden="true">→</span></button>
                 </div>
@@ -158,6 +159,10 @@
                 }
             </ul>
         }
+        @if (showGameOverview)
+        {
+            <GameOverview Game="game" FreeMode="freeMode" />
+        }
         <TechnologyInvestment Game="game" Visible="showTechnology" Locked="ControlsLocked" />
         @if (showVehicles)
         {
@@ -225,6 +230,7 @@
     private GameOverFailure? gameOver;
     private bool hasAdvanced, freeMode, confirmExit, moveFocus, showRoutes, showWeeks, showTechnology, showVehicles, showCompositions, showThroughServices;
     private bool showAutomaticService, showSemiautomaticService;
+    private bool showGameOverview;
     private string? servicePlanNotice;
     private ElementReference automaticServiceButton, semiautomaticServiceButton;
     private MultiWeekAdvance? activeAdvance;
@@ -526,6 +532,7 @@
         showVehicles = false;
         showCompositions = false;
         showThroughServices = false;
+        showGameOverview = false;
         showAutomaticService = false;
         showSemiautomaticService = false;
         servicePlanNotice = null;

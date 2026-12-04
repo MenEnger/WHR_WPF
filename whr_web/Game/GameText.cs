@@ -29,6 +29,16 @@ internal static class GameText
 
     public static string NetworkStatus(Line line) => line.IsExist ? "敷設済み" : line.IsSuspended ? "休止中" : "未敷設";
 
+    public static string DifficultyName(DifficultyLevelEnum? difficulty) => difficulty switch
+    {
+        DifficultyLevelEnum.VeryEasy => "とてもやさしい",
+        DifficultyLevelEnum.Easy => "やさしい",
+        DifficultyLevelEnum.Normal => "標準",
+        DifficultyLevelEnum.Hard => "むずかしい",
+        DifficultyLevelEnum.VeryHard => "とてもむずかしい",
+        _ => "なし"
+    };
+
     public static string TrackCount(int count) => count switch { 1 => "単線", 2 => "複線", 4 => "複々線", _ => $"{count}線" };
 
     public static string PassingLoops(TaihisenEnum value) => value switch
@@ -189,7 +199,7 @@ internal static class GameText
         _ => "削除する編成の登録を確認できません。"
     };
 
-    private static string TechnologyName(SpecialTechnology technology) => technology switch
+    public static string TechnologyName(SpecialTechnology technology) => technology switch
     {
         SpecialTechnology.BlockingSignal => "閉塞信号",
         SpecialTechnology.ConvertibleCross => "転換クロスシート",
