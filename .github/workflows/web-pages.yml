@@ -1,0 +1,53 @@
+name: Web版を GitHub Pages に公開
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Web版のテストとビルド
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Webテスト
+        run: dotnet test whr_webTests -c Release
+      - name: 静的ファイルを生成
+        run: |
+          dotnet publish whr_web -c Release -o "$RUNNER_TEMP/web-publish"
+          test -f "$RUNNER_TEMP/web-publish/wwwroot/index.html"
+          test -f "$RUNNER_TEMP/web-publish/wwwroot/_framework/blazor.webassembly.js"
+          test -f "$RUNNER_TEMP/web-publish/wwwroot/maps/coastal.png"
+      - name: Pages用の成果物をアップロード
+        if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/web-publish/wwwroot
+
+  deploy:
+    name: GitHub Pagesへ公開
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
