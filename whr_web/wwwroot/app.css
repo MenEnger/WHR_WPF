@@ -148,6 +148,9 @@ a { color: var(--accent); }
 .map-toolbar { padding: 0 18px 10px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .map-toolbar .quiet-button { min-height: 36px; padding: 4px 9px; }
 .map-toolbar label { padding: 6px 8px 6px 0; font-size: .85rem; }
+.map-actions-panel { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 12px 10px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: #1c303b; }
+.map-actions-panel button[aria-pressed=true] { color: var(--accent); }
+.map-actions-panel button[hidden] { display: none; }
 .terrain, .map-grid { position: absolute; inset: 0; pointer-events: none; }
 .terrain {
     clip-path: polygon(9% 0, 100% 0, 100% 100%, 49% 100%, 45% 95%, 45% 86%, 41% 83%, 35% 85%, 33% 79%, 36% 73%, 31% 68%, 28% 71%, 23% 67%, 22% 61%, 27% 58%, 24% 50%, 17% 49%, 14% 43%, 18% 39%, 15% 33%, 9% 31%, 10% 22%, 5% 17%, 9% 12%);

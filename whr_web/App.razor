@@ -36,7 +36,7 @@
             <button type="button" class="quiet-button" aria-controls="technology-investment" aria-expanded="@(showTechnology ? "true" : "false")"
                     @onclick="() => showTechnology = !showTechnology">技術投資</button>
             <button type="button" class="quiet-button" disabled="@(ControlsLocked || practice is not null)" @onclick="DownloadSave">セーブ</button>
-            <button type="button" class="quiet-button" disabled="@(activeAdvance is not null || showWeeks || saving || showSemiautomaticService)" @onclick="BeginExit">タイトルへ</button>
+            <button type="button" class="quiet-button" disabled="@(!CanExit)" @onclick="BeginExit">タイトルへ</button>
         </div>
     }
 </header>
@@ -129,7 +129,7 @@
         }
         @if (confirmExit)
         {
-            <section class="notice panel" aria-label="終了確認">
+            <section class="notice panel" id="exit-confirmation" aria-label="終了確認">
                 <p>@(practice is null ? "タイトルに戻りますか？ このゲームの進行状況は失われます。" : "練習を終了してタイトルに戻りますか？")</p>
                 <div><button type="button" class="quiet-button" @onclick="() => confirmExit = false">続ける</button>
                     <button type="button" class="primary" @onclick="ReturnToTitle">タイトルに戻る</button></div>
@@ -220,6 +220,9 @@
                     </ul>
                 </header>
                 <div class="map-toolbar" role="group" aria-label="地図表示">
+                    <button type="button" class="quiet-button" id="map-menu-toggle"
+                            aria-expanded="@(showMapMenu ? "true" : "false")" aria-controls="@(showMapMenu ? "map-action-menu" : null)"
+                            @onclick="ToggleMapMenu">地図メニュー</button>
                     <label><input type="checkbox" checked="@showStationNames" disabled="@saving" @onchange="ChangeStationNames">駅名表示</label>
                     @if (game.Maps > 1)
                     {
@@ -228,9 +231,15 @@
                         <button type="button" class="quiet-button" disabled="@saving" @onclick="() => ChangeMap(1)">次の地図</button>
                     }
                 </div>
+                @if (showMapMenu)
+                {
+                    <MapActionMenu @key="mapMenuVersion" Target="mapMenuTarget" Locked="ControlsLocked" Saving="saving" CanExit="CanExit"
+                        HasRoutes="@(game.lines.Count > 0)" HasThroughServices="@(game.diagrams.Count > 0)" ShowStationNames="showStationNames"
+                        Select="UseMapAction" Close="CloseMapMenuWithFocus" Dismiss="DismissMapMenu" />
+                }
                 <RailMap Stations="visibleStations" Lines="visibleLines" SelectedStation="selectedStation" SelectedLine="selectedLine"
                     BackgroundUrl="@CurrentMapUrl" ShowStationNames="showStationNames"
-                    SelectStation="ChooseStation" SelectLine="ChooseLine" />
+                    SelectStation="ChooseStation" SelectLine="ChooseLine" OpenMenu="OpenMapMenu" />
             </section>
             <NetworkPanel @ref="networkPanel" Game="game" Stations="visibleStations" Lines="game.lines" SelectedStation="selectedStation" SelectedLine="selectedLine"
                 ShowRoutes="showRoutes" ChangeList="ChangeList" SelectStation="ChooseStation" SelectLine="ChooseLine"
@@ -252,7 +261,11 @@
     private bool showAutomaticService, showSemiautomaticService;
     private bool showGameOverview;
     private bool showLineFinancials, openedLineFinancials;
-    private bool focusFinancialLine;
+    private bool focusNetworkSelection;
+    private bool showMapMenu, restoreMapMenuFocus;
+    private int mapMenuVersion;
+    private object? mapMenuTarget;
+    private string? mapActionPanel;
     private NetworkPanel? networkPanel;
     private string? servicePlanNotice;
     private ElementReference automaticServiceButton, semiautomaticServiceButton;
@@ -273,6 +286,7 @@
     private string CurrentMapUrl => imported?.Maps[mapNumber - 1] ?? BuiltInMapUrl;
     private bool ControlsLocked => ExternalControlsLocked || showSemiautomaticService;
     private bool ExternalControlsLocked => gameOver is not null || confirmExit || showWeeks || activeAdvance is not null || saving;
+    private bool CanExit => activeAdvance is null && !showWeeks && !saving && !showSemiautomaticService;
 
     private async Task Start()
     {
@@ -419,6 +433,7 @@
     private void ChangeMap(int offset)
     {
         if (saving || game is null || game.Maps < 2) return;
+        DismissMapMenu();
         mapNumber = (mapNumber - 1 + offset + game.Maps) % game.Maps + 1;
         UpdateMapTargets();
     }
@@ -467,7 +482,81 @@
     {
         showLineFinancials = false;
         ChooseLine(line);
-        focusFinancialLine = true;
+        focusNetworkSelection = true;
+    }
+
+    private void ToggleMapMenu()
+    {
+        if (showMapMenu) CloseMapMenuWithFocus();
+        else OpenMapMenu(null);
+    }
+
+    private void OpenMapMenu(object? target)
+    {
+        if (game is null) return;
+        mapMenuTarget = target switch
+        {
+            Station station when visibleStations.Contains(station) => station,
+            Line line when line.IsExist && visibleLines.Contains(line) => line,
+            _ => null
+        };
+        showMapMenu = true;
+        mapMenuVersion++;
+    }
+
+    private void CloseMapMenuWithFocus()
+    {
+        DismissMapMenu();
+        restoreMapMenuFocus = true;
+    }
+
+    private void DismissMapMenu()
+    {
+        mapMenuTarget = null;
+        showMapMenu = false;
+    }
+
+    private async Task UseMapAction(MapAction action)
+    {
+        var target = mapMenuTarget;
+        DismissMapMenu();
+        if (game is null) return;
+        switch (action)
+        {
+            case MapAction.RouteDetails when target is Line line && line.IsExist && visibleLines.Contains(line):
+                ChooseLine(line);
+                focusNetworkSelection = true;
+                break;
+            case MapAction.StationDetails when target is Station station && visibleStations.Contains(station):
+                ChooseStation(station);
+                focusNetworkSelection = true;
+                break;
+            case MapAction.Routes when game.lines.Count > 0:
+                ChooseLine(game.lastSeenLine ?? game.lines[0]);
+                focusNetworkSelection = true;
+                break;
+            case MapAction.ThroughServices when !ControlsLocked && game.diagrams.Count > 0:
+                showThroughServices = true;
+                mapActionPanel = "through-services";
+                break;
+            case MapAction.AdvanceWeeks when !ControlsLocked: showWeeks = true; break;
+            case MapAction.NextWeek when !ControlsLocked:
+                await AdvanceWeek();
+                restoreMapMenuFocus = game is not null;
+                break;
+            case MapAction.NextMonth when !ControlsLocked: await AdvanceMonth(); break;
+            case MapAction.Technology: showTechnology = true; mapActionPanel = "technology-investment"; break;
+            case MapAction.Vehicles: showVehicles = true; mapActionPanel = "vehicle-development"; break;
+            case MapAction.Compositions: showCompositions = true; mapActionPanel = "composition-management"; break;
+            case MapAction.Financials:
+                openedLineFinancials = true;
+                showLineFinancials = true;
+                mapActionPanel = "line-financial-overview";
+                break;
+            case MapAction.Overview: showGameOverview = true; mapActionPanel = "game-overview"; break;
+            case MapAction.StationNames when !saving: showStationNames = !showStationNames; restoreMapMenuFocus = true; break;
+            case MapAction.Exit when CanExit: BeginExit(); mapActionPanel = "exit-confirmation"; break;
+        }
     }
 
     private async Task ToggleAutomaticService()
@@ -572,6 +661,9 @@
     {
         if (saving || activeAdvance is not null) return;
         game = null;
+        DismissMapMenu();
+        restoreMapMenuFocus = focusNetworkSelection = false;
+        mapActionPanel = null;
         practice = null;
         selectedStation = null;
         selectedLine = null;
@@ -609,7 +701,7 @@
 
     private void BeginExit()
     {
-        if (!saving && activeAdvance is null && !showWeeks) confirmExit = true;
+        if (CanExit) confirmExit = true;
     }
 
     public async ValueTask DisposeAsync()
@@ -626,10 +718,20 @@
             moveBatchFocus = false;
             await batchFocus.FocusAsync();
         }
-        if (focusFinancialLine && networkPanel is not null)
+        if (focusNetworkSelection && networkPanel is not null)
         {
-            focusFinancialLine = false;
+            focusNetworkSelection = false;
             await networkPanel.FocusSelectionAsync();
+        }
+        if (mapActionPanel is { } panel)
+        {
+            mapActionPanel = null;
+            await Js.InvokeVoidAsync("whrMapMenu.focusPanel", panel);
+        }
+        if (restoreMapMenuFocus)
+        {
+            restoreMapMenuFocus = false;
+            await Js.InvokeVoidAsync("whrMapMenu.restoreFocus");
         }
         if (!moveFocus) return;
         moveFocus = false;
