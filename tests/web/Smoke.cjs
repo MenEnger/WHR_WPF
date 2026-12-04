@@ -67,6 +67,14 @@ async function main() {
             if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
         });
         await desktop.goto(url);
+        const ogImage = new URL(await desktop.locator('meta[property="og:image"]').getAttribute("content"));
+        assert.equal(ogImage.origin, "https://menenger.github.io");
+        const shareImage = await desktop.request.get(new URL(ogImage.pathname, url).href);
+        assert.equal(shareImage.status(), 200);
+        const png = await shareImage.body();
+        for (const [index, dimension] of [[16, "width"], [20, "height"]]) {
+            assert.equal(png.readUInt32BE(index), Number(await desktop.locator(`meta[property="og:image:${dimension}"]`).getAttribute("content")));
+        }
         await desktop.getByRole("button", { name: "経営を始める" }).click();
         const map = desktop.getByRole("group", { name: /鉄道路線図/ });
         const detail = desktop.getByRole("region", { name: "選択した駅または路線" });

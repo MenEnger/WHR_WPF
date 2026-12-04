@@ -10,4 +10,14 @@
     <ProjectReference Include="..\whr_core\whr_core.csproj" />
     <ProjectReference Include="..\whr_scenario\whr_scenario.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- 同梱の切替を生成ソースに反映し、増分ビルドでも古い同梱DLLが残らないようにする。 -->
+    <AssemblyMetadata Include="LocalJnr" Value="false" Condition="'$(JnrScenarioDirectory)' == ''" />
+    <AssemblyMetadata Include="LocalJnr" Value="true" Condition="'$(JnrScenarioDirectory)' != ''" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(JnrScenarioDirectory)' != ''">
+    <EmbeddedResource Include="$(JnrScenarioDirectory)/index.mod;$(JnrScenarioDirectory)/town.csv;$(JnrScenarioDirectory)/line.csv;$(JnrScenarioDirectory)/longway.csv;$(JnrScenarioDirectory)/diagram.csv;$(JnrScenarioDirectory)/map.bmp;$(JnrScenarioDirectory)/readme.txt">
+      <LogicalName>LocalJnr.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
 </Project>
