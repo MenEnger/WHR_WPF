@@ -11,6 +11,9 @@
     <ProjectReference Include="..\whr_scenario\whr_scenario.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../assets/scenarios/japan/*.mod;../assets/scenarios/japan/*.csv;../assets/scenarios/japan/map.bmp">
+      <LogicalName>PublicJapan.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
     <!-- 同梱の切替を生成ソースに反映し、増分ビルドでも古い同梱DLLが残らないようにする。 -->
     <AssemblyMetadata Include="LocalJnr" Value="false" Condition="'$(JnrScenarioDirectory)' == ''" />
     <AssemblyMetadata Include="LocalJnr" Value="true" Condition="'$(JnrScenarioDirectory)' != ''" />

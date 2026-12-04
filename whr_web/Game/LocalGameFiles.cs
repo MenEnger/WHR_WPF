@@ -17,29 +17,34 @@ internal sealed class LocalGameFiles(IJSRuntime js) : IAsyncDisposable
     private const long MaximumSaveSize = 129L * 1024 * 1024;
     internal const int MaximumSelectedFiles = 64;
     internal const string JnrTitle = "日本鉄道網";
+    internal const string PublicJapanTitle = "列島幹線";
 
-    private static readonly string[] JnrNames = ["index.mod", "town.csv", "line.csv", "longway.csv", "diagram.csv", "map.bmp"];
+    private static readonly string[] BundledScenarioNames = ["index.mod", "town.csv", "line.csv", "longway.csv", "diagram.csv", "map.bmp"];
     private static readonly HashSet<string> ScenarioNames = new(
-        JnrNames
+        BundledScenarioNames
             .Concat(Enumerable.Range(1, ScenerioLoadUtil.MaximumMapCount).Select(number => $"map{number}.bmp")),
         StringComparer.Ordinal);
     private IJSObjectReference? module;
     internal static bool HasBundledJnr => typeof(LocalGameFiles).Assembly.GetManifestResourceInfo("LocalJnr.index.mod") is not null;
 
-    public async Task<LocalScenario> LoadBundledJnrAsync()
+    public Task<LocalScenario> LoadBundledJnrAsync() => LoadEmbeddedScenarioAsync("LocalJnr", JnrTitle);
+
+    public Task<LocalScenario> LoadPublicJapanAsync() => LoadEmbeddedScenarioAsync("PublicJapan", PublicJapanTitle);
+
+    private async Task<LocalScenario> LoadEmbeddedScenarioAsync(string prefix, string title)
     {
         var scenario = await PrepareScenarioAsync(async directory =>
         {
             var assembly = typeof(LocalGameFiles).Assembly;
-            foreach (var name in JnrNames)
+            foreach (var name in BundledScenarioNames)
             {
-                await using var source = assembly.GetManifestResourceStream($"LocalJnr.{name}")
-                    ?? throw new InvalidDataException($"ローカル同梱の日本鉄道網に {name} がありません。");
+                await using var source = assembly.GetManifestResourceStream($"{prefix}.{name}")
+                    ?? throw new InvalidDataException($"同梱の「{title}」に {name} がありません。");
                 await using var target = File.Create(Path.Combine(directory.FullName, name));
                 await source.CopyToAsync(target);
             }
         });
-        return scenario with { Title = JnrTitle };
+        return scenario with { Title = title };
     }
 
     public async Task<bool> SupportsFolderSelectionAsync()

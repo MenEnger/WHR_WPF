@@ -17,6 +17,8 @@
   <ItemGroup>
     <None Remove="View\map.png" />
     <None Update="jnr\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+    <None Include="../assets/scenarios/japan/*.mod;../assets/scenarios/japan/*.csv;../assets/scenarios/japan/map.bmp;../assets/scenarios/japan/README.md"
+          Link="japan/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup Condition="'$(JnrScenarioDirectory)' != ''">
     <None Remove="jnr\**\*" />

@@ -20,6 +20,8 @@
   <ItemGroup>
     <Compile Include="..\whr_coreTests\Model\CurrentBehaviorFixture.cs" Link="Model\CurrentBehaviorFixture.cs" />
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+    <None Include="../assets/scenarios/japan/*.mod;../assets/scenarios/japan/*.csv;../assets/scenarios/japan/map.bmp"
+          Link="japan/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

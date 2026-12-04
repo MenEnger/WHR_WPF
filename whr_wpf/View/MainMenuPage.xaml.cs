@@ -71,6 +71,12 @@ namespace whr_wpf
 			StartScenario(Path.Combine(AppContext.BaseDirectory, "jnr"), exitOnValidationError: true);
 		}
 
+		private void JapanStart_Click(object sender, RoutedEventArgs e)
+		{
+			ScenarioStatus.Text = string.Empty;
+			StartScenario(Path.Combine(AppContext.BaseDirectory, "japan"), exitOnValidationError: false);
+		}
+
 		private void Tutorial_Click(object sender, RoutedEventArgs e)
 			=> StartTutorial(Path.Combine(AppContext.BaseDirectory, "jnr"));
 

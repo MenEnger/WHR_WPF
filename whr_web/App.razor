@@ -48,15 +48,17 @@
         <section class="start-screen panel" aria-labelledby="start-heading">
             <div class="start-content">
                 <h1 id="start-heading" tabindex="-1" @ref="title">@(imported is null ? CoastalScenario.Name : imported.Title ?? "読み込んだシナリオ")</h1>
-                @if (LocalGameFiles.HasBundledJnr)
-                {
-                    <div class="scenario-choices" role="group" aria-label="同梱シナリオ">
-                        <button type="button" class="quiet-button" aria-pressed="@(imported is null ? "true" : "false")"
-                                disabled="@importing" @onclick="ClearImport">@CoastalScenario.Name</button>
+                <div class="scenario-choices" role="group" aria-label="同梱シナリオ">
+                    <button type="button" class="quiet-button" aria-pressed="@(imported is null ? "true" : "false")"
+                            disabled="@importing" @onclick="ClearImport">@CoastalScenario.Name</button>
+                    <button type="button" class="quiet-button" aria-pressed="@(imported?.Title == LocalGameFiles.PublicJapanTitle ? "true" : "false")"
+                            disabled="@importing" @onclick="SelectPublicJapan">@LocalGameFiles.PublicJapanTitle</button>
+                    @if (LocalGameFiles.HasBundledJnr)
+                    {
                         <button type="button" class="quiet-button" aria-pressed="@(imported?.Title == LocalGameFiles.JnrTitle ? "true" : "false")"
                                 disabled="@importing" @onclick="SelectBundledJnr">@LocalGameFiles.JnrTitle</button>
-                    </div>
-                }
+                    }
+                </div>
                 @if (practiceEndNotice is not null)
                 {
                     <p class="notice" role="status">@practiceEndNotice</p>
@@ -122,10 +124,6 @@
                                        accept=".mod,.csv,.bmp" aria-describedby="scenario-files-help" disabled="@importing" />
                             <p class="file-drop-message" role="status"></p>
                         </div>
-                        @if (imported is not null && !LocalGameFiles.HasBundledJnr)
-                        {
-                            <button type="button" class="quiet-button" @onclick="ClearImport" disabled="@importing">潮凪地方に戻す</button>
-                        }
                         @if (importing && !resuming) { <p role="status">シナリオを読み込み中です。</p> }
                         @if (scenarioError is not null) { <p class="work-message" role="alert">@scenarioError</p> }
                     </section>
@@ -387,6 +385,7 @@
         SelectScenario(files => files.LoadAsync(args, fromFolder ? scenarioFolderPicker?.Element : null));
 
     private Task SelectBundledJnr() => SelectScenario(files => files.LoadBundledJnrAsync());
+    private Task SelectPublicJapan() => SelectScenario(files => files.LoadPublicJapanAsync());
 
     private async Task SelectScenario(Func<LocalGameFiles, Task<LocalScenario>> load)
     {
