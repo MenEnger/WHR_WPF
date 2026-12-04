@@ -99,9 +99,9 @@ async function testOverlappingTracks(page, menu) {
     bmp.writeUInt16LE(24, 28);
     bmp.writeUInt32LE(4, 34);
     const files = {
-        "index.mod": "version:3\nbasicyear:1880\nseason:3\nsteamyear:1970\nkamotu:1\nkm:10\nrpm:100\nlinemc:100\ntecc:100\ninfoh:1\nmap:1\nhojo:1880,1900,10\n#mode:Overlap\nyear:1880\nmoney:5000\nmessage:Test\nltn:1,1\nlbs:60,60\nlas:1,1\nmmoney:1000000\nmyear:1900\n#end\n",
-        "town.csv": "A,1,12,200,200,35,10\nB,1,12,750,200,35,10\nC,1,12,200,204,35,10\nD,1,12,750,204,35,10\n",
-        "line.csv": "First,0,1,1,10,0\nSecond,2,3,1,10,0\n",
+        "index.mod": "version:3\nbasicyear:1880\nseason:3\nsteamyear:1970\nkamotu:1\nkm:10\nrpm:100\nlinemc:100\ntecc:100\ninfoh:1\nmap:1\nhojo:1880,1900,10\n#mode:Overlap\nyear:1880\nmoney:5000\nmessage:Test\nltn:0,1,1\nlbs:0,60,60\nlas:0,1,1\nmmoney:1000000\nmyear:1900\n#end\n",
+        "town.csv": "A,1,12,200,200,35,10\nB,1,12,750,200,35,10\nC,1,12,200,204,35,10\nD,1,12,750,204,35,10\nE,1,12,200,208,35,10\nF,1,12,750,208,35,10\n",
+        "line.csv": "Planned,4,5,1,10,0\nFirst,0,1,1,10,0\nSecond,2,3,1,10,0\n",
         "longway.csv": "", "diagram.csv": "", "map.bmp": bmp
     };
     await page.getByRole("button", { name: "シナリオファイルを選ぶ" }).setInputFiles(
@@ -122,4 +122,17 @@ async function testOverlappingTracks(page, menu) {
     const nextBounds = await map.boundingBox();
     await page.mouse.click(nextBounds.x + bounds.width * 470 / 980, nextBounds.y + bounds.height * 196 / 684);
     await detail.getByRole("heading", { name: /^Second/ }).waitFor();
+    await map.scrollIntoViewIfNeeded();
+    const plannedBounds = await map.boundingBox();
+    const plannedPoint = { x: plannedBounds.x + plannedBounds.width * 470 / 980, y: plannedBounds.y + plannedBounds.height * 208 / 684 };
+    const rawTarget = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("[data-map-route]")?.dataset.mapRoute, plannedPoint);
+    assert.equal(rawTarget, "built");
+    await page.mouse.click(plannedPoint.x, plannedPoint.y, { button: "right" });
+    await menu.getByRole("button", { name: "路線コマンド" }).waitFor();
+    assert.equal(await menu.getByRole("button", { name: "この路線の情報" }).count(), 0);
+    await page.keyboard.press("Escape");
+    await map.scrollIntoViewIfNeeded();
+    const afterMenu = await map.boundingBox();
+    await page.mouse.click(afterMenu.x + afterMenu.width * 470 / 980, afterMenu.y + afterMenu.height * 208 / 684);
+    await detail.getByRole("heading", { name: /^Planned/ }).waitFor();
 }

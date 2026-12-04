@@ -9,7 +9,7 @@ function dismissOutside(event) {
     }
 }
 
-function findRoute(map, event, builtOnly) {
+function findRoute(map, event) {
     const rect = map.getBoundingClientRect();
     const x = event.clientX - rect.left;
     const y = event.clientY - rect.top;
@@ -18,8 +18,6 @@ function findRoute(map, event, builtOnly) {
     let visible;
     let expanded;
     for (const route of map.querySelectorAll("[data-map-route]")) {
-        const built = route.dataset.mapRoute === "built";
-        if (builtOnly && !built) continue;
         const startX = Number(route.dataset.x1) * scaleX;
         const startY = Number(route.dataset.y1) * scaleY;
         const dx = Number(route.dataset.x2) * scaleX - startX;
@@ -41,7 +39,7 @@ document.addEventListener("click", event => {
     if (!event.isTrusted) return;
     if (event.target === trigger() && !panel()) previousFocus = trigger();
     const map = event.target.closest(".rail-map");
-    const route = map && event.detail > 0 && !event.target.closest("[data-map-station]") ? findRoute(map, event, false) : null;
+    const route = map && event.detail > 0 && !event.target.closest("[data-map-station]") ? findRoute(map, event) : null;
     // 地図が動く前に実際のクリック位置を判定する。押し始めでは閉じない。
     dismissOutside(event);
     if (!route || route.contains(event.target)) return;
@@ -60,7 +58,8 @@ document.addEventListener("contextmenu", event => {
     previousFocus = event.target.closest("button") ?? map;
     if (event.target.closest("[data-map-station]")) return;
     const current = event.target.closest("[data-map-route='built']");
-    const route = findRoute(map, event, true);
+    const winner = findRoute(map, event);
+    const route = winner?.dataset.mapRoute === "built" ? winner : null;
     if (route === current || (!route && !current)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
