@@ -32,7 +32,8 @@ window.whrSheetDrag = {
         let drag;
 
         handle.addEventListener("pointerdown", event => {
-            if (!narrow.matches || event.button !== 0) return;
+            // 操作中に別の指が触れても、最初の指の操作を置き換えない（途中の高さのまま残るのを防ぐ）。
+            if (drag || !narrow.matches || event.button !== 0) return;
             drag = { id: event.pointerId, y: event.clientY, height: panel.getBoundingClientRect().height,
                 moved: false, lastY: event.clientY, lastTime: event.timeStamp, velocity: 0 };
         });
