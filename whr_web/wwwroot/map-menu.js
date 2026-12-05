@@ -11,6 +11,11 @@ function dismissOutside(event) {
     }
 }
 
+function drawsInFront(route, previous) {
+    // 選択中の路線はCSSで前面に出る。同じ層ならDOM後方の路線が手前に描かれる。
+    return route.classList.contains("selected") || !previous?.classList.contains("selected");
+}
+
 function findRoute(map, event) {
     const rect = map.getBoundingClientRect();
     const x = event.clientX - rect.left;
@@ -29,11 +34,11 @@ function findRoute(map, event) {
         const along = ((x - startX) * dx + (y - startY) * dy) / lengthSquared;
         if (along < 0 || along > 1) continue;
         const distance = Math.hypot(x - startX - along * dx, y - startY - along * dy);
-        if (distance <= route.offsetHeight / 2) expanded = route;
+        if (distance <= route.offsetHeight / 2 && drawsInFront(route, expanded)) expanded = route;
         const traceWidth = Number.parseFloat(getComputedStyle(route.firstElementChild).borderTopWidth);
-        if (distance <= traceWidth / 2) visible = route;
+        if (distance <= traceWidth / 2 && drawsInFront(route, visible)) visible = route;
     }
-    // 表示線を優先し、同じ層で重なるときは奥から手前への描画順に従う。
+    // 描画線をクリックできる範囲の拡張より優先する。
     return visible ?? expanded;
 }
 

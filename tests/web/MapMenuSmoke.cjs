@@ -242,6 +242,9 @@ async function testOverlappingTracks(page, menu) {
     await menu.getByRole("button", { name: "この路線の情報" }).click();
     await detail.getByRole("heading", { name: /^First/ }).waitFor();
     assert.deepEqual(await stroke(route("First A〜B").locator("span")), ["rgb(255, 255, 255)", "2px"]);
+    // 選択中の路線がないときは、拡張範囲の重なりを通常の描画順で解決する。
+    await map.getByRole("button", { name: "G", exact: true }).click();
+    await detail.getByRole("heading", { name: "G 駅", exact: true }).waitFor();
     await map.scrollIntoViewIfNeeded();
     const nextBounds = await map.boundingBox();
     await page.mouse.click(nextBounds.x + bounds.width * 470 / 980, nextBounds.y + bounds.height * 196 / 684);
@@ -322,4 +325,29 @@ async function testOverlappingTracks(page, menu) {
     await layout.getByText("線路設備を変更しました。").waitFor();
     assert.deepEqual(await stroke(route("First A〜B").locator("span")), ["rgb(255, 255, 255)", "3px"]);
     assert.equal(await route("First A〜B").getAttribute("aria-description"), "敷設済み、非電化標準軌、複線");
+
+    await search.fill("Three");
+    await results.getByRole("button", { name: /^Three/ }).click();
+    await detail.getByRole("heading", { name: /^Three/ }).waitFor();
+    await map.scrollIntoViewIfNeeded();
+    const overlap = await routePoint(450);
+    assert.equal(await page.evaluate(({ x, y }) =>
+        document.elementFromPoint(x, y)?.closest("[data-map-route]")?.getAttribute("aria-label"), overlap), "Three I〜J");
+    await page.mouse.click(overlap.x, overlap.y, { button: "right" });
+    await menu.getByRole("button", { name: "この路線の情報" }).click();
+    await detail.getByRole("heading", { name: /^Three/ }).waitFor();
+
+    const clickPoint = await routePoint(450);
+    await page.mouse.click(clickPoint.x, clickPoint.y);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await route("Three I〜J").getAttribute("aria-pressed"), "true");
+
+    await page.mouse.click(clickPoint.x, clickPoint.y + 9, { button: "right" });
+    await menu.getByRole("button", { name: "この路線の情報" }).click();
+    await detail.getByRole("heading", { name: /^Three/ }).waitFor();
+
+    // 選択路線の拡張範囲と別の路線の実線が重なる位置では、実線を優先する。
+    const tracePoint = await routePoint(450);
+    await page.mouse.click(tracePoint.x, tracePoint.y + 3);
+    await detail.getByRole("heading", { name: /^Seven/ }).waitFor();
 }
