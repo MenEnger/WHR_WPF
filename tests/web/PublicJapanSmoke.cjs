@@ -20,6 +20,8 @@ module.exports = async function testPublicJapan(browser, url) {
         await page.getByRole("button", { name: "経営を始める" }).click();
         await page.getByText("1985年1月・第1週").waitFor();
         const map = page.getByRole("group", { name: "鉄道路線図の地図" });
+        await map.getByRole("button", { name: "山陰本線 益田〜下関", exact: true }).waitFor();
+        await map.getByRole("button", { name: "山陽本線・鹿児島本線 下関〜小倉", exact: true }).waitFor();
         const mountainLink = map.getByRole("button", { name: "中央本線 甲府〜名古屋", exact: true });
         await mountainLink.waitFor();
         assert.equal(await mountainLink.getAttribute("data-map-route"), "planned");

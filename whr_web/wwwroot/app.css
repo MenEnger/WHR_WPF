@@ -94,7 +94,7 @@ whr-file-drop .file-drop-message:not(:empty) { margin-top: 4px; color: var(--amb
 .time-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 7px; }
 .notice .advance-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 1fr); max-width: 440px; align-items: center; }
 .advance-fields input[type=text] { min-width: 0; min-height: 40px; padding: 5px 8px; border: 1px solid #52717a; background: #152431; border-radius: 6px; font: inherit; }
-.stats { display: grid; grid-template-columns: 1.15fr 1fr 1fr 1fr; gap: 10px; margin: 0 0 16px; }
+.stats { display: grid; grid-template-columns: 1.15fr repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 16px; }
 .stat { min-width: 0; padding: 12px 15px; border: 1px solid var(--border); border-radius: 10px; background: #172732; }
 .stat dt { font-size: .78rem; color: var(--muted); margin-bottom: 4px; }
 .stat dd { font-size: clamp(.9rem, 2vw, 1.22rem); font-weight: 740; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -283,6 +283,7 @@ whr-file-drop .file-drop-message:not(:empty) { margin-top: 4px; color: var(--amb
 }
 @media (max-width: 510px) {
     .stats { grid-template-columns: 1fr 1fr; gap: 6px; }
+    .stat:last-child { grid-column: 1 / -1; }
     .dashboard-heading { flex-wrap: wrap; align-items: center; }
     .time-actions { margin-left: auto; }
     .time-actions button { padding-inline: 9px; font-size: .83rem; }
