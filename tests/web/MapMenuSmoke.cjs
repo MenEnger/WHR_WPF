@@ -142,8 +142,18 @@ module.exports = async function testMapMenu(browser, url) {
         const zoomIn = mobile.getByRole("button", { name: "地図を拡大", exact: true });
         await zoomIn.tap();
         await zoomIn.tap();
+        await zoomToggle.tap();
         await viewport.scrollIntoViewIfNeeded();
-        const beforeSwipe = await viewport.evaluate(element => element.scrollLeft);
+        const beforeSwipe = await viewport.evaluate(element => {
+            // 慣性スクロールが終わってから次のタップを行う。
+            const initial = element.scrollLeft;
+            element.addEventListener("scrollend", function onScrollEnd() {
+                if (element.scrollLeft <= initial) return;
+                element.dataset.smokeSwipeEnded = "true";
+                element.removeEventListener("scrollend", onScrollEnd);
+            });
+            return initial;
+        });
         const bounds = await viewport.boundingBox();
         const touch = (type, x) => session.send("Input.dispatchTouchEvent", {
             type, touchPoints: x == null ? [] : [{ x, y: bounds.y + bounds.height / 2 }]
@@ -153,6 +163,7 @@ module.exports = async function testMapMenu(browser, url) {
         await touch("touchMove", bounds.x + bounds.width * .3);
         await touch("touchEnd");
         await mobile.waitForFunction(left => document.querySelector(".map-viewport").scrollLeft > left, beforeSwipe, { timeout: 5000 });
+        await viewport.and(mobile.locator('[data-smoke-swipe-ended="true"]')).waitFor();
         await session.detach();
         await mobile.getByRole("button", { name: "地図メニュー", exact: true }).tap();
         const menu = mobile.getByRole("region", { name: "地図の操作" });
