@@ -128,7 +128,15 @@ module.exports = async function testMapMenu(browser, url) {
         await mobile.getByText("100%", { exact: true }).waitFor();
         await mobile.getByRole("group", { name: "鉄道路線図の地図" }).getByRole("button", { name: "白浦", exact: true }).tap();
         await mobile.getByRole("heading", { name: "白浦 駅" }).waitFor();
-        await mobile.getByRole("button", { name: "地図を拡大", exact: true }).tap();
+        await mobile.waitForFunction(() => {
+            const station = document.querySelector(".map-station.selected .station-dot").getBoundingClientRect();
+            const sheet = document.querySelector(".network-panel[data-sheet='Half']").getBoundingClientRect();
+            const zoom = document.querySelector(".map-zoom-controls").getBoundingClientRect();
+            return station.bottom <= sheet.top && zoom.bottom <= sheet.top;
+        });
+        const zoomIn = mobile.getByRole("button", { name: "地図を拡大", exact: true });
+        await zoomIn.tap();
+        await zoomIn.tap();
         await viewport.scrollIntoViewIfNeeded();
         const beforeSwipe = await viewport.evaluate(element => element.scrollLeft);
         const bounds = await viewport.boundingBox();

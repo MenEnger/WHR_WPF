@@ -205,9 +205,9 @@ window.whrMapNavigation = {
         const detail = sheet?.querySelector(".selected-info");
         if (viewport && detail && matchMedia("(max-width: 810px)").matches) {
             sheet.scrollBy(0, detail.getBoundingClientRect().top - sheet.getBoundingClientRect().top);
-            const mapBounds = viewport.getBoundingClientRect();
             const sheetTop = sheet.parentElement.getBoundingClientRect().top;
-            const hiddenHeight = mapBounds.top + Math.min(140, mapBounds.height) - sheetTop;
+            const controlsBottom = viewport.closest("[data-map-navigation]").getBoundingClientRect().bottom;
+            const hiddenHeight = controlsBottom - sheetTop;
             if (hiddenHeight > 0) window.scrollBy(0, hiddenHeight);
         }
         if (!viewport?.hasAttribute("data-zoomed")) return;

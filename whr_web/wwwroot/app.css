@@ -359,11 +359,20 @@ whr-file-drop .file-drop-message:not(:empty) { margin-top: 4px; color: var(--amb
     .return-to-management { font-size: .8rem; padding-inline: 8px; }
 }
 
-@media (max-width: 810px) and (min-height: 680px) {
-    .map-panel { position: sticky; top: 165px; z-index: 2; }
-    .map-viewport { height: max(128px, calc(100dvh - 328px)); }
+@media (max-width: 810px) {
     #main:has(.network-panel[data-sheet=Half]) .map-viewport {
-        height: max(128px, calc(100dvh - min(43dvh, 350px) - 275px));
+        height: max(110px, calc(100dvh - min(43dvh, 350px) - 350px));
+    }
+}
+
+@media (min-width: 361px) and (max-width: 810px) and (min-height: 820px) {
+    .map-panel { position: sticky; top: 165px; z-index: 2; }
+    #main:not(:has(.network-panel[data-sheet=Half])) .map-viewport { height: max(128px, calc(100dvh - 328px)); }
+}
+
+@media (max-width: 360px) and (min-height: 820px) {
+    #main:has(.network-panel[data-sheet=Half]) .map-viewport {
+        height: max(100px, calc(100dvh - min(43dvh, 350px) - 370px));
     }
 }
 
