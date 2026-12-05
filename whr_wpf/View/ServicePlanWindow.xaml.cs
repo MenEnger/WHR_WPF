@@ -170,6 +170,13 @@ namespace whr_wpf.View
             foreach (var purchase in plan.Purchases)
                 text.AppendLine($"{purchase.Composition.Name}　{purchase.Quantity}編成　{MoneyDisplayFormatter.FormatPurchaseCost(purchase.Cost)}");
 
+            if (plan.SkippedThroughServices.Length > 0)
+            {
+                text.AppendLine().AppendLine("経路全体に合う編成候補がないため、次の系統は変更しません。");
+                foreach (var item in plan.SkippedThroughServices)
+                    text.AppendLine($"系統　{item.TargetName}");
+            }
+
             var suspended = plan.Assignments.Where(assignment => assignment.Change.Composition is null).ToArray();
             if (suspended.Length > 0)
             {

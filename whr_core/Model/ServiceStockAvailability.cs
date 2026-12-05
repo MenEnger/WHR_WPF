@@ -12,7 +12,7 @@ namespace whr_wpf.Model
             return new(available, Math.Max(0, required - available));
         }
 
-        internal static int AfterReturn(IComposition composition, int returnedUnits)
+        internal static int AfterReturn(IComposition composition, long returnedUnits)
         {
             long available = (long)composition.HeldUnits + returnedUnits;
             if (available is < 0 or > int.MaxValue)

@@ -154,6 +154,17 @@ namespace whr_wpf.Model
                 foreach (var line in diagram.route) line.belongingKeitoDiagrams.Add(diagram);
             }
 
+            // 旧版で改築後に残った不適合な割当ては、全経路を復元してから編成を返却する。
+            try
+            {
+                foreach (var line in restoredLines.Where(line => line.IsExist))
+                    line.SuspendIncompatibleSavedTrackServices();
+            }
+            catch (InvalidOperationException error)
+            {
+                throw new ArgumentException("保存された編成の割当てを復元できません。", nameof(snapshot), error);
+            }
+
             longwayList = SaveEntries(snapshot.Longways).Select(longway => new Longway
             {
                 start = SaveReference(restoredStations, longway.Start),

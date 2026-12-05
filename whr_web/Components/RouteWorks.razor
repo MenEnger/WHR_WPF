@@ -46,7 +46,7 @@
         }
         @if (quote.Site.Kind == ConstructionKind.Rebuild)
         {
-            <p>工事費の全額がかかり、速度向上の回数は0回に戻ります。直接運行と系統の編成割り当て・本数は引き継ぎます。</p>
+            <p>工事費の全額がかかり、速度向上の回数は0回に戻ります。新しい設備に合う運行は引き継ぎ、合わない運行は運休して編成を返却します。</p>
         }
         @if (quote.Cost > Game.Money)
         {
@@ -201,9 +201,10 @@
             Reject("見積もりが変わりました。工事内容をもう一度確認してください。");
             return;
         }
+        LineConstructionServiceImpact impact;
         try
         {
-            Route.Construct(quote.Speed, quote.Track.Type, quote.Track.Electrified, quote.Track.Gauge, quote.Lanes, quote.Passing, Game);
+            impact = Route.ConstructWithServiceSuspensions(quote.Speed, quote.Track.Type, quote.Track.Electrified, quote.Track.Gauge, quote.Lanes, quote.Passing, Game);
         }
         catch (MoneyShortException)
         {
@@ -215,6 +216,11 @@
             Reject("現在の条件では工事できません。設備と速度を確認してください。");
             return;
         }
+        catch (Exception failure) when (failure is InvalidOperationException or OverflowException)
+        {
+            Reject("編成を返却できないため工事を中止しました。");
+            return;
+        }
         phase = Phase.Idle;
         message = quote.Site.Kind switch
         {
@@ -222,6 +228,10 @@
             ConstructionKind.Rebuild => "路線を作り直しました。",
             _ => "路線を建設しました。"
         };
+        var suspended = impact.SuspendedThroughNames.Select(name => $"系統「{name}」");
+        if (impact.DirectSuspended) suspended = suspended.Prepend("この区間の直接運行");
+        if (impact.DirectSuspended || impact.SuspendedThroughNames.Length > 0)
+            message += $" 設備との不一致で、{string.Join("、", suspended)}を運休し、編成を返却しました。";
         isError = false;
         await Applied.InvokeAsync();
     }

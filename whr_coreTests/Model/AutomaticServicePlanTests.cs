@@ -61,6 +61,36 @@ namespace whr_wpf.Model.Tests
         }
 
         [TestMethod]
+        public void SkippedRunningThroughServiceKeepsItsStockAndTripsAfterSteamExpires()
+        {
+            var game = Game();
+            var narrow = Line(game);
+            var regular = Line(game);
+            var through = Through(game, narrow, regular);
+            var steam = Stock(game);
+            steam.Gauge = null;
+            through.ApplyServiceSetting(through.PreviewServiceSetting(steam, 2, game), game);
+            var narrowDiesel = Stock(game);
+            narrowDiesel.Power = PowerEnum.Diesel;
+            var regularDiesel = Stock(game);
+            regularDiesel.Power = PowerEnum.Diesel;
+            regularDiesel.Gauge = CarGaugeEnum.Regular;
+
+            game.Year = game.SteamYear;
+            var impact = regular.ConstructWithServiceSuspensions(60, RailTypeEnum.Iron, false, RailGaugeEnum.Regular, 2, regular.taihisen, game);
+            Assert.AreEqual(0, impact.SuspendedThroughNames.Length);
+            var previous = (through.runningPerDay, through.useCompositionNum, steam.HeldUnits);
+
+            var quote = game.PreviewAutomaticServicePlan();
+            Assert.AreEqual(through.Name, quote.SkippedThroughServices.Single().TargetName);
+            Assert.IsTrue(quote.Assignments.Length > 0);
+            game.ApplyServicePlan(quote);
+
+            Assert.AreSame(steam, through.useComposition);
+            Assert.AreEqual(previous, (through.runningPerDay, through.useCompositionNum, steam.HeldUnits));
+        }
+
+        [TestMethod]
         public void ZeroDemandKeepsAnExistingServiceAndAnUnlaidLineOutOfTheProposal()
         {
             var game = Game();

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -362,20 +363,24 @@ namespace whr_wpf.Model
 		/// <param name="laneSu"></param>
 		/// <param name="taihisenEnum"></param>
 		public void Construct(int bestSpeed, RailTypeEnum railType, bool? isElectrified, RailGaugeEnum? railGauge, int laneSu, TaihisenEnum taihisenEnum, GameInfo gameInfo)
+			=> ConstructWithServiceSuspensions(bestSpeed, railType, isElectrified, railGauge, laneSu, taihisenEnum, gameInfo);
+
+		/// <summary>工事を行い、設備との不一致で運休した運行を返す。</summary>
+		public LineConstructionServiceImpact ConstructWithServiceSuspensions(int bestSpeed, RailTypeEnum railType, bool? isElectrified,
+			RailGaugeEnum? railGauge, int laneSu, TaihisenEnum taihisenEnum, GameInfo gameInfo)
 		{
 			if (!CanConstruct(bestSpeed, railType, isElectrified, railGauge, laneSu))
 			{
 				throw new LineConstructionRejectedException(new(Name, bestSpeed, railType, isElectrified, railGauge, laneSu));
 			}
 
-			//お金チェックと消費
-			gameInfo.SpendMoney(CalcConstructCost(bestSpeed,
-									laneSu,
-									railType,
-									railGauge,
-									isElectrified,
-									taihisenEnum,
-									gameInfo));
+			var nextGauge = railGauge ?? RailGaugeEnum.Narrow;
+			long cost = CalcConstructCost(bestSpeed, laneSu, railType, railGauge, isElectrified, taihisenEnum, gameInfo);
+			var (direct, through) = FindIncompatibleTrackServices(railType, nextGauge, isElectrified);
+			CheckTrackServiceReturns(direct, through);
+			var impact = new LineConstructionServiceImpact(direct, through.Select(service => service.Name).ToImmutableArray());
+			gameInfo.SpendMoney(cost);
+			SuspendTrackServices(direct, through);
 
 			if (IsSuspended)
 				retentionRate = Math.Max(retentionRate, GameConstants.RetentionRateDefault);
@@ -385,12 +390,48 @@ namespace whr_wpf.Model
 			this.bestSpeedUpKaisu = 0;
 			this.Type = railType;
 			this.IsElectrified = isElectrified;
-			this.gauge = railGauge.HasValue ? (RailGaugeEnum)railGauge : RailGaugeEnum.Narrow;
-			this.LaneNum = laneSu;
+			this.gauge = nextGauge;
 			this.taihisen = taihisenEnum;
-			this.totalBalance -= CalcConstructCost(bestSpeed, laneSu, railType, railGauge, isElectrified, taihisen, gameInfo);
+			this.totalBalance -= cost;
+			this.LaneNum = laneSu;
 
 			OnPropertyChanged("");
+			return impact;
+		}
+
+		internal void SuspendIncompatibleSavedTrackServices()
+		{
+			var (direct, through) = FindIncompatibleTrackServices(Type, gauge, IsElectrified);
+			CheckTrackServiceReturns(direct, through);
+			SuspendTrackServices(direct, through);
+		}
+
+		private (bool Direct, KeitoDiagram[] Through) FindIncompatibleTrackServices(RailTypeEnum type, RailGaugeEnum railGauge, bool? electrified)
+		{
+			bool IsIncompatible(IComposition composition) =>
+				composition is not null && TrackCompatibilityFailure(composition, type, railGauge, electrified) is not null;
+			return (IsIncompatible(useComposition), belongingKeitoDiagrams.Distinct()
+				.Where(service => IsIncompatible(service.useComposition)).ToArray());
+		}
+
+		private void CheckTrackServiceReturns(bool direct, KeitoDiagram[] through)
+		{
+			var returns = through.Select(service => (service.useComposition, service.useCompositionNum));
+			if (direct) returns = returns.Prepend((useComposition, useCompositionNum));
+			var totals = new Dictionary<IComposition, long>(ReferenceEqualityComparer.Instance);
+			foreach (var (composition, units) in returns)
+			{
+				if (units < 0) throw new InvalidOperationException("投入編成数が有効範囲を超えています。");
+				totals[composition] = totals.GetValueOrDefault(composition) + units;
+			}
+			foreach (var (composition, units) in totals)
+				ServiceStockAvailability.AfterReturn(composition, units);
+		}
+
+		private void SuspendTrackServices(bool direct, KeitoDiagram[] through)
+		{
+			if (direct) ReleaseComposition();
+			foreach (var service in through) service.DiagramReset();
 		}
 
 		/// <summary>
@@ -903,69 +944,51 @@ namespace whr_wpf.Model
 		/// </summary>
 		public void ValidateCompositionAcceptable(IComposition composition, GameInfo gameInfo)
 		{
-			if (composition is null)
-			{
-				throw new ArgumentNullException(nameof(composition));
-			}
+			ArgumentNullException.ThrowIfNull(composition);
+			if (TrackCompatibilityFailure(composition, Type, gauge, IsElectrified) is { } failure)
+				throw new CompositionNotAppliedException(failure);
 
-			switch (Type)
-			{
-				case RailTypeEnum.LinearMotor:
-					RailTypeEnum compositionType = composition.Type;
-					if (compositionType != RailTypeEnum.LinearMotor)
+			if (Type == RailTypeEnum.Iron && composition.Power == PowerEnum.Steam && !gameInfo.IsSteamAvailable())
+				throw new CompositionNotAppliedException(new(CompositionCompatibilityReason.SteamExpired, Name)
+				{
+					Year = gameInfo.Year,
+					SteamEndYear = gameInfo.SteamYear,
+				});
+		}
+
+		private CompositionCompatibilityFailure TrackCompatibilityFailure(IComposition composition, RailTypeEnum type,
+			RailGaugeEnum railGauge, bool? electrified)
+		{
+			if (type is not (RailTypeEnum.Iron or RailTypeEnum.LinearMotor))
+				throw new InvalidOperationException("未定義の軌道タイプです。検査を追加してください");
+			var compositionType = composition.Type;
+			if (type == RailTypeEnum.LinearMotor)
+				return compositionType == RailTypeEnum.LinearMotor ? null
+					: new(CompositionCompatibilityReason.RequiresLinearVehicle, Name)
 					{
-						throw new CompositionNotAppliedException(new(CompositionCompatibilityReason.RequiresLinearVehicle, Name)
-						{
-							LineType = RailTypeEnum.LinearMotor,
-							CompositionType = compositionType,
-						});
-					}
-					break;
-				case RailTypeEnum.Iron:
-					if (composition.Type == RailTypeEnum.LinearMotor)
-					{
-						throw new CompositionNotAppliedException(new(CompositionCompatibilityReason.RequiresLinearTrack, Name)
-						{
-							LineType = RailTypeEnum.Iron,
-							CompositionType = RailTypeEnum.LinearMotor,
-						});
-					}
-					if (composition.Gauge == CarGaugeEnum.Narrow && gauge == RailGaugeEnum.Regular)
-					{
-						throw new CompositionNotAppliedException(new(CompositionCompatibilityReason.GaugeMismatch, Name)
-						{
-							LineGauge = RailGaugeEnum.Regular,
-							CompositionGauge = CarGaugeEnum.Narrow,
-						});
-					}
-					if (composition.Gauge == CarGaugeEnum.Regular && gauge == RailGaugeEnum.Narrow)
-					{
-						throw new CompositionNotAppliedException(new(CompositionCompatibilityReason.GaugeMismatch, Name)
-						{
-							LineGauge = RailGaugeEnum.Narrow,
-							CompositionGauge = CarGaugeEnum.Regular,
-						});
-					}
-					if (composition.IsElectrified && !(bool)IsElectrified)
-					{
-						throw new CompositionNotAppliedException(new(CompositionCompatibilityReason.RequiresElectrification, Name)
-						{
-							LineElectrified = false,
-							CompositionElectrified = true,
-						});
-					}
-					if (composition.Power == PowerEnum.Steam && !gameInfo.IsSteamAvailable())
-					{
-						throw new CompositionNotAppliedException(new(CompositionCompatibilityReason.SteamExpired, Name)
-						{
-							Year = gameInfo.Year,
-							SteamEndYear = gameInfo.SteamYear,
-						});
-					}
-					break;
-				default:
-					throw new InvalidOperationException("未定義の軌道タイプです。検査を追加してください");
-			}
+						LineType = type,
+						CompositionType = compositionType,
+					};
+			if (compositionType == RailTypeEnum.LinearMotor)
+				return new(CompositionCompatibilityReason.RequiresLinearTrack, Name)
+				{
+					LineType = type,
+					CompositionType = compositionType,
+				};
+			if (composition.Gauge == CarGaugeEnum.Narrow && railGauge == RailGaugeEnum.Regular
+				|| composition.Gauge == CarGaugeEnum.Regular && railGauge == RailGaugeEnum.Narrow)
+				return new(CompositionCompatibilityReason.GaugeMismatch, Name)
+				{
+					LineGauge = railGauge,
+					CompositionGauge = railGauge == RailGaugeEnum.Regular ? CarGaugeEnum.Narrow : CarGaugeEnum.Regular,
+				};
+			if (composition.IsElectrified && !(bool)electrified)
+				return new(CompositionCompatibilityReason.RequiresElectrification, Name)
+				{
+					LineElectrified = false,
+					CompositionElectrified = true,
+				};
+			return null;
 		}
 
 		/// <summary>

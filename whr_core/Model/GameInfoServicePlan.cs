@@ -16,7 +16,8 @@ namespace whr_wpf.Model
         public ServicePlanQuote PreviewServicePlan(IEnumerable<ServicePlanChange> changes)
             => PreviewServicePlan(changes, includeRetainedFreight: false);
 
-        private ServicePlanQuote PreviewServicePlan(IEnumerable<ServicePlanChange> changes, bool includeRetainedFreight)
+        private ServicePlanQuote PreviewServicePlan(IEnumerable<ServicePlanChange> changes, bool includeRetainedFreight,
+            ImmutableArray<ServiceSettingFailure> skippedThroughServices = default)
         {
             ArgumentNullException.ThrowIfNull(changes);
             var direct = new Dictionary<Line, ServicePlanChange>();
@@ -58,7 +59,7 @@ namespace whr_wpf.Model
             return new(this, assignments,
                 ordered.SelectMany(change => change.Sections.Select(section => (change, section))).ToImmutableArray(),
                 lines.Where(projectedDiagrams.ContainsKey).Select(line => (line, projectedDiagrams[line])).ToImmutableArray(),
-                stock, stock.Sum(item => item.Cost), includeRetainedFreight);
+                stock, stock.Sum(item => item.Cost), includeRetainedFreight, skippedThroughServices);
         }
 
         /// <summary>承認済みの一括見積もりを照合し、支払・在庫・運行を反映する。</summary>
