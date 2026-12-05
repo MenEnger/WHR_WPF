@@ -1,7 +1,8 @@
 @if (Visible)
 {
     <section class="panel vehicle-panel" id="line-financial-overview" aria-labelledby="line-financial-heading">
-        <h2 id="line-financial-heading">路線別収支</h2>
+        <header class="panel-title"><h2 id="line-financial-heading">路線別収支</h2>
+            <PanelCloseButton PanelName="路線別収支" Close="Close" /></header>
         @if (Rows is { Length: > 0 } rows)
         {
             <p class="vehicle-hint">収支率は収入 ÷ 支出です。— は算出できない値です。</p>
@@ -46,6 +47,7 @@
 }
 
 @code {
+    [Parameter] public EventCallback Close { get; set; }
     [Parameter, EditorRequired] public GameInfo Game { get; set; } = default!;
     [Parameter] public bool Visible { get; set; } = true;
     [Parameter] public Line? SelectedLine { get; set; }

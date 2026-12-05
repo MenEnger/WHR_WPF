@@ -1,5 +1,6 @@
 <section class="panel technology-panel" id="technology-investment" aria-labelledby="technology-heading" hidden="@(!Visible)">
-    <h2 id="technology-heading">技術投資</h2>
+    <header class="panel-title"><h2 id="technology-heading">技術投資</h2>
+        <PanelCloseButton PanelName="技術投資" Close="Close" /></header>
     <table>
         <thead><tr><th scope="col">部門</th><th scope="col">週次投資額</th><th scope="col">累計支払額</th></tr></thead>
         <tbody>
@@ -43,6 +44,7 @@
 </section>
 
 @code {
+    [Parameter] public EventCallback Close { get; set; }
     [Parameter, EditorRequired] public GameInfo Game { get; set; } = default!;
     [Parameter] public bool Visible { get; set; }
     [Parameter] public bool Locked { get; set; }

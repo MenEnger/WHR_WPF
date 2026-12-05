@@ -1,5 +1,6 @@
 <section class="panel vehicle-panel service-plan" id="automatic-service-plan" aria-labelledby="automatic-service-heading">
-    <h2 id="automatic-service-heading" tabindex="-1" @ref="heading">自動ダイヤ設定</h2>
+    <header class="panel-title"><h2 id="automatic-service-heading" tabindex="-1" @ref="heading">自動ダイヤ設定</h2>
+        <PanelCloseButton PanelName="自動ダイヤ設定" Close="Close" /></header>
     <ServicePlanReview Quote="quote" AvailableMoney="Game.Money" />
     @if (error is not null || NeedsFunds)
     {

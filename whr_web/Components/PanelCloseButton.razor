@@ -1,0 +1,10 @@
+@if (Close.HasDelegate)
+{
+    <button type="button" class="quiet-button panel-close" aria-label="@(PanelName + "を閉じる")"
+            title="閉じる" @onclick="Close">×</button>
+}
+
+@code {
+    [Parameter, EditorRequired] public string PanelName { get; set; } = "";
+    [Parameter] public EventCallback Close { get; set; }
+}

@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { showMobileActions, tapMobileAction } = require("./MobileActions.cjs");
 
 module.exports = async function testPractice(browser, url) {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -10,7 +11,9 @@ module.exports = async function testPractice(browser, url) {
         await page.getByRole("heading", { name: "潮凪地方の練習" }).waitFor();
         const save = page.getByRole("button", { name: "セーブ", exact: true });
         const confirm = page.getByRole("button", { name: "この段階を確認" });
+        await showMobileActions(page);
         assert.equal(await save.isDisabled(), true);
+        await page.getByRole("button", { name: "操作メニュー", exact: true }).tap();
         await confirm.tap();
         await page.getByRole("alert").getByText("この段階の条件をまだ満たしていません。").waitFor();
         await page.getByRole("group", { name: "一覧の表示対象" }).getByRole("button", { name: /^路線/ }).tap();
@@ -26,12 +29,12 @@ module.exports = async function testPractice(browser, url) {
         await page.getByRole("heading", { name: "練習 2 / 4" }).waitFor();
 
         const manage = page.getByRole("button", { name: "編成管理", exact: true });
-        await manage.tap();
+        await tapMobileAction(page, manage);
         const comp = page.getByRole("region", { name: "編成管理" });
         await comp.getByRole("list", { name: "登録済み編成" }).getByRole("button", { name: /潮凪の蒸気編成/ }).tap();
         await comp.getByRole("button", { name: "購入する", exact: true }).tap();
         await comp.getByRole("button", { name: "取引を確定", exact: true }).tap();
-        await manage.tap();
+        await tapMobileAction(page, manage);
         await confirm.tap();
         await page.getByRole("heading", { name: "練習 3 / 4" }).waitFor();
 
@@ -63,9 +66,11 @@ module.exports = async function testPractice(browser, url) {
         await advance.getByRole("button", { name: "週送りを開始" }).tap();
         await page.getByRole("status").getByText("練習期間が終了しました。").waitFor({ timeout: 15_000 });
         await page.getByRole("button", { name: "経営を始める" }).tap();
+        await showMobileActions(page);
         assert.equal(await save.isEnabled(), true);
+        await page.getByRole("button", { name: "操作メニュー", exact: true }).tap();
         await page.getByText("1880年1月・第1週").waitFor();
-        await manage.tap();
+        await tapMobileAction(page, manage);
         assert.equal(await page.getByRole("region", { name: "編成管理" }).getByText("潮凪の蒸気編成").count(), 0);
     } finally {
         await page.close();

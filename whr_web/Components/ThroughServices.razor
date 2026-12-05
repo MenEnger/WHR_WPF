@@ -1,5 +1,6 @@
 <section class="panel vehicle-panel through-panel" id="through-services" aria-labelledby="through-heading">
-    <h2 id="through-heading">系統ダイヤ</h2>
+    <header class="panel-title"><h2 id="through-heading">系統ダイヤ</h2>
+        <PanelCloseButton PanelName="系統ダイヤ" Close="Close" /></header>
     <div class="work-fields">
         <div>
             <label for="through-selection">系統を選ぶ</label>
@@ -56,6 +57,7 @@
 </section>
 
 @code {
+    [Parameter] public EventCallback Close { get; set; }
     [Parameter, EditorRequired] public GameInfo Game { get; set; } = default!;
     [Parameter] public bool Locked { get; set; }
     [Parameter] public EventCallback Applied { get; set; }

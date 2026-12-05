@@ -1,5 +1,6 @@
 <section class="panel vehicle-panel" id="vehicle-development" aria-labelledby="vehicle-heading">
-    <h2 id="vehicle-heading">車両開発</h2>
+    <header class="panel-title"><h2 id="vehicle-heading">車両開発</h2>
+        <PanelCloseButton PanelName="車両開発" Close="Close" /></header>
     @if (message is not null)
     {
         <p class="notice @(hasError ? "error" : "")" role="@(hasError ? "alert" : "status")">@message</p>
@@ -98,6 +99,7 @@
 </section>
 
 @code {
+    [Parameter] public EventCallback Close { get; set; }
     [Parameter, EditorRequired] public GameInfo Game { get; set; } = default!;
     [Parameter] public bool Locked { get; set; }
     [Parameter] public EventCallback Applied { get; set; }
