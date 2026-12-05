@@ -158,6 +158,10 @@ namespace whr_wpf.Model
                 foreach (var line in diagram.route) line.belongingKeitoDiagrams.Add(diagram);
             }
 
+            // 復元時に設備不適合の編成を返却する前に、全割当てを含む保有上限を検査する。
+            try { ValidateCompositionStock(restoredCompositions); }
+            catch (InvalidOperationException error) { throw new ArgumentException(error.Message, nameof(snapshot), error); }
+
             // 旧版で改築後に残った不適合な割当ては、全経路を復元してから編成を返却する。
             try
             {

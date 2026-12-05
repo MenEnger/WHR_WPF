@@ -173,6 +173,31 @@ namespace whr_wpf.Model.Tests
         }
 
         [TestMethod]
+        public void OverLimitInitialFleetShowsErrorAndLeavesScenarioReselectionAvailable()
+        {
+            OnStaThread(() =>
+            {
+                using var files = new ScenarioFiles();
+                files.ReplaceProperty("#end", "car:上限試験編成,60,5,1,2147483647,100,1\nltn:1\nlbs:60\nlas:1\nulc:1\nulcr:1\n#end");
+                var presentation = ScenarioPresentation.LoadScenario(files.DirectoryPath);
+                var page = new ModeSelectPage(presentation);
+                var frame = new Frame();
+                Assert.IsTrue(frame.Navigate(page));
+                frame.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                page.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+                Click(frame, page, "mode0");
+
+                var message = (TextBlock)page.FindName("ModeStartError");
+                StringAssert.Contains(message.Text, "上限試験編成");
+                Assert.AreEqual(Visibility.Visible, message.Visibility);
+                Assert.IsFalse(presentation.GameInfo.HasStarted);
+                Assert.IsFalse(((Button)page.FindName("mode0")).IsEnabled);
+                Click(frame, page, "Back");
+                Assert.IsInstanceOfType<MainMenuPage>(frame.Content);
+            });
+        }
+
+        [TestMethod]
         public void MapRenderingReusesUiImageAndReleasesTheSourceFile()
         {
             OnStaThread(() =>

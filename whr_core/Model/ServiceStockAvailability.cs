@@ -13,18 +13,14 @@ namespace whr_wpf.Model
         }
 
         internal static int AfterReturn(IComposition composition, long returnedUnits)
+            => AfterReturn(composition.HeldUnits, returnedUnits);
+
+        internal static int AfterReturn(int held, long returnedUnits)
         {
-            long available = (long)composition.HeldUnits + returnedUnits;
+            long available = held + returnedUnits;
             if (available is < 0 or > int.MaxValue)
                 throw new InvalidOperationException("返却後の余剰編成数が有効範囲を超えています。");
             return (int)available;
-        }
-
-        internal static void CheckPurchaseCapacity(IComposition composition, int quantity)
-        {
-            int available = composition.HeldUnits;
-            if (available < 0 || (long)available + quantity > int.MaxValue)
-                throw new InvalidOperationException("購入後の余剰編成数が有効範囲を超えています。");
         }
     }
 }

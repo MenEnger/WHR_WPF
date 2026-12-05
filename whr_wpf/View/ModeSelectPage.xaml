@@ -32,5 +32,8 @@
             <Button x:Name="Back" Content="戻る" HorizontalAlignment="Center" Margin="0,10,0,0" VerticalAlignment="Top" Height="50" Width="212" FontSize="24" RenderTransformOrigin="0.5,0.5" Click="Back_Click" />
         </StackPanel>
 
+        <TextBlock x:Name="ModeStartError" Visibility="Collapsed" TextWrapping="Wrap"
+                   Background="White" Foreground="DarkRed" Padding="8" FontSize="16" MaxWidth="640"
+                   HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,535,0,0"/>
     </Grid>
 </Page>

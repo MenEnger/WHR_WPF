@@ -214,6 +214,7 @@ namespace whr_wpf.Model
                 if (before < 0 || after > int.MaxValue || after < -int.MaxValue)
                     throw new InvalidOperationException("余剰または購入編成数が有効範囲を超えています。");
                 int purchaseQuantity = (int)Math.Max(0, -after);
+                CheckCompositionPurchase(composition, purchaseQuantity);
                 long cost = purchaseQuantity == 0 ? 0 : (long)composition.Price * purchaseQuantity;
                 if (cost < 0) throw new InvalidOperationException("購入額が有効範囲を超えています。");
                 return new ServicePlanStock(composition, before, (int)Math.Max(0, after), purchaseQuantity, cost);

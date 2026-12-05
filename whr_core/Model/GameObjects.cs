@@ -368,7 +368,7 @@ namespace whr_wpf.Model
 		{
 			if (quantity < 0) { throw new ArgumentOutOfRangeException(nameof(quantity), "数量は0以上で指定してください"); }
 			if (quantity == 0) { return; }
-			ServiceStockAvailability.CheckPurchaseCapacity(this, quantity);
+			gameInfo.CheckCompositionPurchase(this, quantity);
 			gameInfo.SpendMoney((long)Price * quantity);
 			HeldUnits += quantity;
 		}
@@ -389,7 +389,7 @@ namespace whr_wpf.Model
 		public void Release(int quantity)
 		{
 			if (quantity < 0) { throw new ArgumentOutOfRangeException(nameof(quantity), "数量は0以上で指定してください"); }
-			HeldUnits += quantity;
+			HeldUnits = ServiceStockAvailability.AfterReturn(HeldUnits, quantity);
 		}
 
 		/// <summary>
@@ -436,7 +436,7 @@ namespace whr_wpf.Model
 		{
 			if (quantity < 0) { throw new ArgumentOutOfRangeException(nameof(quantity), "数量は0以上で指定してください"); }
 			if (quantity == 0) { return; }
-			ServiceStockAvailability.CheckPurchaseCapacity(this, quantity);
+			gameInfo.CheckCompositionPurchase(this, quantity);
 			gameInfo.SpendMoney((long)Price * quantity);
 			HeldUnits += quantity;
 		}
@@ -444,7 +444,7 @@ namespace whr_wpf.Model
 		public void Release(int quantity)
 		{
 			if (quantity < 0) { throw new ArgumentOutOfRangeException(nameof(quantity), "数量は0以上で指定してください"); }
-			HeldUnits += quantity;
+			HeldUnits = ServiceStockAvailability.AfterReturn(HeldUnits, quantity);
 		}
 
 		public void Use(int quantity)

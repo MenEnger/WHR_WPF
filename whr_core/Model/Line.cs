@@ -316,12 +316,13 @@ namespace whr_wpf.Model
 		}
 
 		/// <summary>
-		/// 走行ダイヤを系統ごとリセット
+		/// 直接運行と通過系統の返却数を、設備や資金を変更する前に検査する。
 		/// </summary>
-		private void DiagramReset()
+		private KeitoDiagram[] PrepareDiagramReset()
 		{
-			ReleaseComposition();
-			belongingKeitoDiagrams.ForEach((keito) => { keito.DiagramReset(); });
+			var through = belongingKeitoDiagrams.Distinct().ToArray();
+			CheckTrackServiceReturns(useComposition is not null, through);
+			return through;
 		}
 
 		/// <summary>
@@ -416,7 +417,8 @@ namespace whr_wpf.Model
 
 		private void CheckTrackServiceReturns(bool direct, KeitoDiagram[] through)
 		{
-			var returns = through.Select(service => (service.useComposition, service.useCompositionNum));
+			var returns = through.Where(service => service.useComposition is not null)
+				.Select(service => (service.useComposition, service.useCompositionNum));
 			if (direct) returns = returns.Prepend((useComposition, useCompositionNum));
 			var totals = new Dictionary<IComposition, long>(ReferenceEqualityComparer.Instance);
 			foreach (var (composition, units) in returns)
@@ -548,8 +550,9 @@ namespace whr_wpf.Model
 					IsElectrified = IsElectrified,
 				});
 			}
+			var through = PrepareDiagramReset();
 			IsElectrified = false;
-			DiagramReset();
+			SuspendTrackServices(true, through);
 		}
 
 		/// <summary>
@@ -598,10 +601,11 @@ namespace whr_wpf.Model
 			}
 
 			long cost = CalcElectrifyCost(gameInfo);
+			var through = PrepareDiagramReset();
 			SpendMoney(gameInfo, cost);
 
 			IsElectrified = true;
-			DiagramReset();
+			SuspendTrackServices(true, through);
 		}
 
 		/// <summary>
@@ -650,10 +654,11 @@ namespace whr_wpf.Model
 			}
 
 			long cost = CalcNarrowGaugeCost(gameInfo);
+			var through = PrepareDiagramReset();
 			SpendMoney(gameInfo, cost);
 
 			gauge = RailGaugeEnum.Narrow;
-			DiagramReset();
+			SuspendTrackServices(true, through);
 		}
 
 		/// <summary>
@@ -702,10 +707,11 @@ namespace whr_wpf.Model
 			}
 
 			long cost = CalcExpanseGaugeCost(gameInfo);
+			var through = PrepareDiagramReset();
 			SpendMoney(gameInfo, cost);
 
 			gauge = RailGaugeEnum.Regular;
-			DiagramReset();
+			SuspendTrackServices(true, through);
 		}
 
 		/// <summary>
@@ -812,6 +818,8 @@ namespace whr_wpf.Model
 				throw new LineEquipmentRejectedException(new(LineEquipmentRejectionReason.ReduceUnavailable, Name, IsExist));
 			}
 
+			var through = PrepareDiagramReset();
+			SuspendTrackServices(true, through);
 			if (IsReduceOrRemoveLane())
 			{
 				//削減
@@ -823,7 +831,6 @@ namespace whr_wpf.Model
 				IsExist = false;
 				IsSuspended = true;
 			}
-			DiagramReset();
 		}
 
 		/// <summary>
@@ -1050,6 +1057,7 @@ namespace whr_wpf.Model
 			suitableDiagram = JudgeSuitableDiagram(runningPerDay, gameInfo.genkaikyoyo);
 			var (required, stock) = CalculateServiceSetting(composition, runningPerDay, suitableDiagram, gameInfo, requireSuitableDiagram: true);
 			ValidateServiceStockReturn(composition);
+			gameInfo.CheckCompositionPurchase(composition, stock.Missing);
 			return new(this, gameInfo, composition, runningPerDay, required, stock.Missing, suitableDiagram);
 		}
 

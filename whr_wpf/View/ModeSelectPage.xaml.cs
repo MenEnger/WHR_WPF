@@ -14,18 +14,19 @@ namespace whr_wpf
 	{
 		private GameInfo gameInfo;
 		private readonly ScenarioPresentation presentation;
+		private bool startFailed;
 
 		public ModeSelectPage(ScenarioPresentation presentation)
 		{
 			InitializeComponent();
 			this.presentation = presentation;
 			this.gameInfo = presentation.GameInfo;
-			Loaded += InitializeButtons;
+			Loaded += (_, _) => UpdateModeButtons();
 		}
 
-		private void InitializeButtons(object sender, RoutedEventArgs e)
+		private void UpdateModeButtons()
 		{
-			bool canStart = !gameInfo.HasStarted;
+			bool canStart = !gameInfo.HasStarted && !startFailed;
 			switch (gameInfo.Modes.Count)
 			{
 				default: // 7以上Modeを指定しても6つまで表示されるようにしておく
@@ -97,8 +98,17 @@ namespace whr_wpf
 
 		private void NavigateGame(Mode mode)
 		{
-			if (gameInfo.HasStarted) { return; }
-			gameInfo.StartMode(mode);
+			if (gameInfo.HasStarted || startFailed) { return; }
+			try { gameInfo.StartMode(mode); }
+			catch (CannotContinueException error)
+			{
+				startFailed = true;
+				UpdateModeButtons();
+				ModeStartError.Text = $"{error.Message} 戻るボタンからシナリオを選び直してください。";
+				ModeStartError.Visibility = Visibility.Visible;
+				Back.Focus();
+				return;
+			}
 
 			var page = new GamePage(presentation);
 			NavigationService.Navigate(page);

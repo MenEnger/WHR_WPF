@@ -247,6 +247,8 @@ namespace whr_wpf.Model
 				line.useCompositionNum = line.CalcUseCompositionNum(line.useComposition, line.runningPerDay, line.diagram);
 			});
 
+			try { ValidateCompositionStock(compositions.Concat(value.DefautltCompositions)); }
+			catch (InvalidOperationException error) { throw new CannotContinueException(error.Message); }
 			compositions.AddRange(value.DefautltCompositions);
 			InitializePopulation();
 		}

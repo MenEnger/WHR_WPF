@@ -117,6 +117,7 @@
         }
         catch (MoneyShortException) { Reject("工事費に対して資金が不足しています。"); return; }
         catch (LineEquipmentRejectedException) { Reject("現在の路線設備では工事できません。"); return; }
+        catch (InvalidOperationException failure) { Reject(failure.Message); return; }
 
         failed = false;
         feedback = "路線設備を変更しました。";
