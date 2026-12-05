@@ -10,6 +10,7 @@ const testJapanPractice = require("./JapanPracticeSmoke.cjs");
 const testWeeklyAnimation = require("./WeeklyAnimationSmoke.cjs");
 const testPractice = require("./PracticeSmoke.cjs");
 const testMapMenu = require("./MapMenuSmoke.cjs");
+const testWeeklyTrends = require("./WeeklyTrendsSmoke.cjs");
 const testFullscreen = require("./FullscreenSmoke.cjs");
 const testCacheRefresh = require("./CacheRefreshSmoke.cjs");
 
@@ -128,7 +129,7 @@ async function main() {
         assert.ok(net < 0);
         assert.equal(await steamPaid.textContent(), "2,000万円");
         assert.equal(await planPaid.textContent(), "2,000万円");
-        await overview.getByText("経済動向指数", { exact: true }).waitFor();
+        await overview.getByRole("term").filter({ hasText: /^経済動向指数$/ }).waitFor();
         await overviewButton.click();
         await steam.selectOption({ label: "なし" });
         await plan.selectOption({ label: "なし" });
@@ -348,6 +349,7 @@ async function main() {
         await testWeeklyAnimation(browser, url);
         await testPractice(browser, url);
         await testMapMenu(browser, url);
+        await testWeeklyTrends(browser, url);
         await testFullscreen(browser, url);
         await testCacheRefresh(browser, path.resolve(directory), prefix, servePublishedFiles);
         console.log("Web版の静的配信、選択、週送り、再開始、スマートフォン幅を確認しました。");

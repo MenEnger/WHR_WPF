@@ -30,6 +30,10 @@ public sealed class DeadlineTests
         Assert.IsTrue(screen.Find(".advance").HasAttribute("disabled"));
         Assert.AreEqual(1881, started!.Year);
 
+        screen.Find("[data-panel-trigger=game-overview]").Click();
+        StringAssert.Contains(screen.Find(".weekly-trends").TextContent, "週送り後に実績が表示されます。");
+        Assert.AreEqual(0, screen.FindAll(".weekly-trends tbody tr").Count);
+
         screen.Find(".topbar button:last-child").Click();
         screen.Find("[aria-label=終了確認] button.primary").Click();
         screen.Find(".start-actions button").Click();
@@ -93,6 +97,12 @@ public sealed class DeadlineTests
         StringAssert.Contains(notifications[0].TextContent, "蒸気機関車");
         StringAssert.Contains(notifications[1].TextContent, "戦時体制");
         Assert.IsTrue(screen.Find(".advance").HasAttribute("disabled"));
+
+        screen.Find("[data-panel-trigger=game-overview]").Click();
+        var dates = screen.FindAll(".weekly-trends tbody th").Select(date => date.TextContent).ToArray();
+        Assert.AreEqual(48, dates.Length);
+        Assert.AreEqual("1880年12月・第4週", dates[0]);
+        Assert.AreEqual("1881年12月・第3週", dates[^1]);
     }
 
     private static GameInfo Start(DifficultyLevelEnum difficulty, long goal)
