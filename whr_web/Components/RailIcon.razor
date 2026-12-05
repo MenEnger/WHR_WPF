@@ -1,0 +1,42 @@
+@* 左レールの操作に添える装飾アイコン。読み上げはボタンの文言に任せる。 *@
+<svg class="rail-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    @switch (Name)
+    {
+        case "overview":
+            <rect x="3" y="3" width="7.5" height="7.5" rx="1.5" /><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5" />
+            <rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5" /><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5" />
+            break;
+        case "financials":
+            <path d="M3 20h18" /><path d="M6 16v-5M11 16V7M16 16v-7M20 16V4" />
+            break;
+        case "through":
+            <circle cx="5" cy="6" r="2" /><circle cx="19" cy="6" r="2" /><circle cx="12" cy="18" r="2" /><path d="M7 7l4 9M17 7l-4 9M7 6h10" />
+            break;
+        case "automatic":
+            <circle cx="12" cy="12" r="8.5" /><path d="M12 7v5l3.5 2" />
+            break;
+        case "semiautomatic":
+            <path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" />
+            break;
+        case "compositions":
+            <rect x="5" y="3" width="14" height="13" rx="3" /><path d="M5 10h14M9 20l-2 2M15 20l2 2M8 16v2M16 16v2" />
+            break;
+        case "vehicles":
+            <path d="M14.5 4.5a4 4 0 0 0-5 5L4 15v5h5l5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-3-3z" />
+            break;
+        case "technology":
+            <path d="M9 18h6M10 21h4" /><path d="M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z" />
+            break;
+        case "save":
+            <path d="M12 4v11M7 10l5 5 5-5" /><path d="M4 19h16" />
+            break;
+        case "exit":
+            <path d="M14 4h5v16h-5" /><path d="M10 8l-4 4 4 4M6 12h10" />
+            break;
+    }
+</svg>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+}

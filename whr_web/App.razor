@@ -5,7 +5,8 @@
 @inject IJSRuntime Js
 @implements IAsyncDisposable
 
-<header class="topbar" @onkeydown="HandleActionMenuKey">
+@* PC幅のゲーム中は、CSSでヘッダーを左の操作レール、週送りの帯を上部バーとして見せる。DOM順は変えない。 *@
+<header class="topbar @(game is not null ? "in-game" : null)" @onkeydown="HandleActionMenuKey">
     <div class="brand">
         <span class="brand-mark" aria-hidden="true"><span></span><span></span></span>
         <div><span class="brand-name">世界鉄道網</span><span class="brand-subtitle">運行司令室</span></div>
@@ -23,42 +24,42 @@
         {
             <div class="action-group" role="group" aria-label="経営">
                 <button type="button" class="quiet-button" data-panel-trigger="game-overview" aria-controls="@(showGameOverview ? "game-overview" : null)"
-                        aria-expanded="@(showGameOverview ? "true" : "false")" @onclick='() => showGameOverview = TogglePanel(showGameOverview, "game-overview")'>全体情報</button>
+                        aria-expanded="@(showGameOverview ? "true" : "false")" @onclick='() => showGameOverview = TogglePanel(showGameOverview, "game-overview")'><RailIcon Name="overview" />全体情報</button>
                 <button type="button" class="quiet-button" data-panel-trigger="line-financial-overview" aria-controls="@(showLineFinancials ? "line-financial-overview" : null)"
-                        aria-expanded="@(showLineFinancials ? "true" : "false")" @onclick="ToggleLineFinancials">路線別収支</button>
+                        aria-expanded="@(showLineFinancials ? "true" : "false")" @onclick="ToggleLineFinancials"><RailIcon Name="financials" />路線別収支</button>
             </div>
             <div class="action-group" role="group" aria-label="ダイヤ">
                 @if (game.diagrams.Count > 0)
                 {
                     <button type="button" class="quiet-button" data-panel-trigger="through-services" disabled="@ControlsLocked"
                             aria-controls="@(showThroughServices ? "through-services" : null)" aria-expanded="@(showThroughServices ? "true" : "false")"
-                            @onclick='() => showThroughServices = TogglePanel(showThroughServices, "through-services")'>系統ダイヤ</button>
+                            @onclick='() => showThroughServices = TogglePanel(showThroughServices, "through-services")'><RailIcon Name="through" />系統ダイヤ</button>
                 }
                 <button type="button" class="quiet-button" data-panel-trigger="automatic-service-plan" disabled="@(ControlsLocked || !game.lines.Any(line => line.IsExist))"
                         aria-controls="@(showAutomaticService ? "automatic-service-plan" : null)" aria-expanded="@(showAutomaticService ? "true" : "false")"
-                        @onclick="ToggleAutomaticService">自動ダイヤ設定</button>
+                        @onclick="ToggleAutomaticService"><RailIcon Name="automatic" />自動ダイヤ<wbr>設定</button>
                 <button type="button" class="quiet-button" data-panel-trigger="semiautomatic-service-plan" disabled="@(ExternalControlsLocked || !game.lines.Any(line => line.IsExist))"
                         aria-controls="@(showSemiautomaticService ? "semiautomatic-service-plan" : null)" aria-expanded="@(showSemiautomaticService ? "true" : "false")"
-                        @onclick="ToggleSemiautomaticService">半自動ダイヤ設定</button>
+                        @onclick="ToggleSemiautomaticService"><RailIcon Name="semiautomatic" />半自動<wbr>ダイヤ設定</button>
             </div>
             <div class="action-group" role="group" aria-label="車両と技術">
                 <button type="button" class="quiet-button" data-panel-trigger="composition-management" aria-controls="@(showCompositions ? "composition-management" : null)"
-                        aria-expanded="@(showCompositions ? "true" : "false")" @onclick='() => showCompositions = TogglePanel(showCompositions, "composition-management")'>編成管理</button>
+                        aria-expanded="@(showCompositions ? "true" : "false")" @onclick='() => showCompositions = TogglePanel(showCompositions, "composition-management")'><RailIcon Name="compositions" />編成管理</button>
                 <button type="button" class="quiet-button" data-panel-trigger="vehicle-development" aria-controls="@(showVehicles ? "vehicle-development" : null)" aria-expanded="@(showVehicles ? "true" : "false")"
-                        @onclick='() => showVehicles = TogglePanel(showVehicles, "vehicle-development")'>車両開発</button>
+                        @onclick='() => showVehicles = TogglePanel(showVehicles, "vehicle-development")'><RailIcon Name="vehicles" />車両開発</button>
                 <button type="button" class="quiet-button" data-panel-trigger="technology-investment" aria-controls="technology-investment" aria-expanded="@(showTechnology ? "true" : "false")"
-                        @onclick='() => showTechnology = TogglePanel(showTechnology, "technology-investment")'>技術投資</button>
+                        @onclick='() => showTechnology = TogglePanel(showTechnology, "technology-investment")'><RailIcon Name="technology" />技術投資</button>
             </div>
             <div class="action-group system-actions" role="group" aria-label="セーブと終了">
-                <button type="button" class="quiet-button" disabled="@(ControlsLocked || practice is not null)" @onclick="DownloadSave">セーブ</button>
-                <button type="button" class="quiet-button" disabled="@(!CanExit)" @onclick="BeginExit">タイトルへ</button>
+                <button type="button" class="quiet-button" disabled="@(ControlsLocked || practice is not null)" @onclick="DownloadSave"><RailIcon Name="save" />セーブ</button>
+                <button type="button" class="quiet-button" disabled="@(!CanExit)" @onclick="BeginExit"><RailIcon Name="exit" />タイトルへ</button>
             </div>
         }
     </div>
 </header>
 @if (game is { } dispatchGame)
 {
-    <div class="dispatch-strip">
+    <div class="dispatch-strip in-game">
         <div class="time-actions" role="group" aria-label="時間を進める">
             <button type="button" class="quiet-button" disabled="@ControlsLocked" @onclick="() => showWeeks = true">複数週</button>
             <button type="button" class="quiet-button" disabled="@ControlsLocked" @onclick="AdvanceMonth">次の月へ</button>
@@ -67,7 +68,7 @@
         <dl class="stats" aria-label="経営状況">
             @foreach (var stat in WeeklyStats(dispatchGame))
             {
-                <div class="stat">
+                <div class="stat" data-sign="@stat.Sign">
                     <dt>@stat.Label</dt>
                     <dd aria-live="@stat.Live"><span class="weekly-stat-reels" aria-hidden="true"></span><span class="weekly-stat-value">@stat.Text</span></dd>
                 </div>
@@ -76,7 +77,8 @@
     </div>
 }
 
-<main id="main" class="@(game is not null && wideMap ? "wide-map" : null)">
+@* 路線別収支は列が多いため、開いている間はPCで右列を広げて地図を狭める（wide-table）。 *@
+<main id="main" class="@(game is not null ? "in-game" : null) @(game is not null && wideMap ? "wide-map" : null) @(game is not null && showLineFinancials ? "wide-table" : null)">
     @if (game is null)
     {
         <section class="start-screen panel" aria-labelledby="start-heading">
@@ -448,7 +450,10 @@
     private Task SelectBundledJnr() => SelectScenario(files => files.LoadBundledJnrAsync());
     private Task SelectPublicJapan() => SelectScenario(files => files.LoadPublicJapanAsync());
 
-    private async Task SelectScenario(Func<LocalGameFiles, Task<LocalScenario>> load)
+    // タイトル画面の既定は列島幹線。起動時とタイトルへ戻ったときに選び、利用者の操作ではないのでフォーカスは動かさない。
+    private Task SelectDefaultScenario() => SelectScenario(files => files.LoadPublicJapanAsync(), moveFocusAfter: false);
+
+    private async Task SelectScenario(Func<LocalGameFiles, Task<LocalScenario>> load, bool moveFocusAfter = true)
     {
         if (importing || game is not null) return;
         importing = true;
@@ -475,7 +480,7 @@
         {
             importing = false;
             filePickerKey++;
-            moveFocus = true;
+            if (moveFocusAfter) moveFocus = true;
         }
     }
 
@@ -755,13 +760,17 @@
         await Js.InvokeVoidAsync("whrMapMenu.focusPanelTrigger", "semiautomatic-service-plan");
     }
 
-    private readonly record struct WeeklyStat(string Label, string Text, long Value, string? Live = null);
+    // Sign は増減を色で示す数値だけに付ける（gain／loss）。
+    private readonly record struct WeeklyStat(string Label, string Text, long Value, string? Live = null, bool Signed = false)
+    {
+        public string? Sign => Signed && Value != 0 ? (Value > 0 ? "gain" : "loss") : null;
+    }
     private sealed record WeeklyReel(string Text, int Direction);
 
     private WeeklyStat[] WeeklyStats(GameInfo current)
     {
-        WeeklyStat Result(string label, long amount) => hasAdvanced
-            ? new(label, GameText.Yen(amount), amount)
+        WeeklyStat Result(string label, long amount, bool signed = false) => hasAdvanced
+            ? new(label, GameText.Yen(amount), amount, Signed: signed)
             : new(label, "—", 0);
 
         return
@@ -770,7 +779,7 @@
             new("所持金", GameText.Yen(current.Money), current.Money),
             Result("前週の収入", current.income),
             Result("前週の支出", current.outlay),
-            Result("前週の差引収支", (long)current.income - current.outlay),
+            Result("前週の差引収支", (long)current.income - current.outlay, signed: true),
         ];
     }
 
@@ -896,7 +905,11 @@
         visibleLines = [];
         visibleStations = [];
         moveFocus = true;
-        if (!keepScenario) await ClearImport();
+        if (!keepScenario)
+        {
+            await ClearImport();
+            await SelectDefaultScenario();
+        }
     }
 
     private async Task EndPracticeAfterGameOver(GameOverFailure failure)
@@ -931,6 +944,11 @@
             catch (JSException error)
             {
                 Logger.LogWarning(error, "シナリオのフォルダー選択への対応を確認できませんでした。");
+            }
+            if (game is null && imported is null)
+            {
+                await SelectDefaultScenario();
+                StateHasChanged();
             }
         }
 

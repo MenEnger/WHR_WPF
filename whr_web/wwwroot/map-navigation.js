@@ -56,7 +56,11 @@ function setZoom(viewport, zoom, anchor, destination = anchor) {
     const after = map.getBoundingClientRect();
     viewport.scrollBy(after.left + after.width * x - destination.x, after.top + after.height * y - destination.y);
     const navigation = viewport.closest("[data-map-navigation]");
-    navigation.querySelector("output").value = `${Math.round(zoom * 100)}%`;
+    const level = `${Math.round(zoom * 100)}%`;
+    navigation.querySelector("output").value = level;
+    // スマホで畳んだときの丸ボタンにも同じ倍率を出す。Blazorが作った文字ノードは差し替えず値だけ変える。
+    const toggleLevel = navigation.querySelector(".map-zoom-level")?.firstChild;
+    if (toggleLevel) toggleLevel.nodeValue = level;
     const zoomOut = navigation.querySelector("[data-map-zoom='out']");
     const zoomIn = navigation.querySelector("[data-map-zoom='in']");
     const reset = navigation.querySelector("[data-map-zoom='reset']");

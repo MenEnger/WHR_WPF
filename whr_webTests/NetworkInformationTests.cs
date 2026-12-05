@@ -11,6 +11,8 @@ public sealed class NetworkInformationTests
     public void SearchFiltersTheListsAndKeepsSameNamedRoutesDistinct()
     {
         using var ui = new BunitContext();
+        // 路線網パネルは描画後に下部シートのドラッグ操作を登録する。
+        ui.JSInterop.SetupVoid("whrSheetDrag.attach", _ => true).SetVoidResult();
         var first = new Station { Name = "North" };
         var last = new Station { Name = "South" };
         var other = new Station { Name = "港町" };
@@ -45,6 +47,8 @@ public sealed class NetworkInformationTests
     public void ThroughServiceReportsSectionStatusAndCountsCargoOnlyWhenEnabled()
     {
         using var ui = new BunitContext();
+        // 路線網パネルは描画後に下部シートのドラッグ操作を登録する。
+        ui.JSInterop.SetupVoid("whrSheetDrag.attach", _ => true).SetVoidResult();
         var game = new GameInfo { Kamotu = KamotsuEnum.DecreaseFrom1970 };
         var active = new Line { Name = "営業区間", IsExist = true, LaneNum = 1, Distance = 9, kamotsuNumLastWeek = 3 };
         var suspended = new Line { Name = "休止区間", IsExist = true, LaneNum = 1, Distance = 9 };
@@ -94,6 +98,8 @@ public sealed class NetworkInformationTests
     public void SuspendedLineShowsRetainedEquipmentAndMoneyWhileUnlaidLineOmitsThem()
     {
         using var ui = new BunitContext();
+        // 路線網パネルは描画後に下部シートのドラッグ操作を登録する。
+        ui.JSInterop.SetupVoid("whrSheetDrag.attach", _ => true).SetVoidResult();
         var game = new GameInfo();
         var line = new Line
         {

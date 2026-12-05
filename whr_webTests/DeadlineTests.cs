@@ -7,6 +7,21 @@ namespace whr_web.Tests;
 [TestClass]
 public sealed class DeadlineTests
 {
+    // タイトル画面の既定は列島幹線のため、期限の検査に使う潮凪地方を選び直してから始める。
+    internal static void StartCoastal(IRenderedComponent<App> screen)
+    {
+        // 既定の読込が終わる（選択肢が押せる）まで待ってから選び直す。
+        screen.WaitForAssertion(() =>
+        {
+            Assert.AreEqual("列島幹線", screen.Find("#start-heading").TextContent);
+            Assert.IsFalse(screen.FindAll(".scenario-choices button").Any(button => button.HasAttribute("disabled")));
+        }, TimeSpan.FromSeconds(10));
+        screen.FindAll(".scenario-choices button").Single(button => button.TextContent == "潮凪地方").Click();
+        screen.WaitForAssertion(() => Assert.AreEqual("潮凪地方", screen.Find("#start-heading").TextContent), TimeSpan.FromSeconds(10));
+        screen.Find(".start-actions button.primary").Click();
+        screen.WaitForAssertion(() => Assert.IsTrue(screen.FindAll(".advance").Any()), TimeSpan.FromSeconds(10));
+    }
+
     [TestMethod]
     public void UnmetDeadlineShowsTheFinalStateAndAllowsStartingOver()
     {
@@ -21,7 +36,7 @@ public sealed class DeadlineTests
             return started;
         });
         var screen = ui.Render<App>();
-        screen.Find(".start-actions button").Click();
+        StartCoastal(screen);
         StringAssert.Contains(screen.Markup, "1880年12月・第4週");
 
         screen.Find(".advance").Click();
@@ -36,7 +51,7 @@ public sealed class DeadlineTests
 
         screen.FindAll(".system-actions button").Single(button => button.TextContent == "タイトルへ").Click();
         screen.Find("[aria-label=終了確認] button.primary").Click();
-        screen.Find(".start-actions button").Click();
+        StartCoastal(screen);
         Assert.AreEqual(2, starts);
         Assert.IsFalse(screen.Find(".advance").HasAttribute("disabled"));
         Assert.IsFalse(screen.FindAll(".notice.error").Any());
@@ -55,7 +70,7 @@ public sealed class DeadlineTests
         ui.Services.AddSingleton<Func<DifficultyLevelEnum, GameInfo>>(
             (DifficultyLevelEnum difficulty) => started = Start(difficulty, goal: 1));
         var screen = ui.Render<App>();
-        screen.Find(".start-actions button").Click();
+        StartCoastal(screen);
         screen.Find(".advance").Click();
         StringAssert.Contains(screen.Markup, "目標達成");
         Assert.IsFalse(screen.Find(".advance").HasAttribute("disabled"));
@@ -84,7 +99,7 @@ public sealed class DeadlineTests
             return game;
         });
         var screen = ui.Render<App>();
-        screen.Find(".start-actions button").Click();
+        StartCoastal(screen);
         screen.Find(".time-actions button:first-child").Click();
         screen.Find("#week-limit").Change("50");
         await screen.Find("[aria-labelledby=week-settings-title] button.primary").ClickAsync(new());
@@ -105,7 +120,7 @@ public sealed class DeadlineTests
         Assert.AreEqual("1881年12月・第3週", dates[^1]);
     }
 
-    private static GameInfo Start(DifficultyLevelEnum difficulty, long goal)
+    internal static GameInfo Start(DifficultyLevelEnum difficulty, long goal)
     {
         var game = new GameInfo(new Random(1)) { Difficulty = difficulty };
         game.InitializeScenarioSettings(new ScenarioSettings

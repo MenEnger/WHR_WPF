@@ -1,3 +1,6 @@
+@inject IJSRuntime Js
+@implements IAsyncDisposable
+
 @{
     var query = search.Trim();
     var matchingStations = !ShowRoutes && query.Length > 0
@@ -8,7 +11,7 @@
             line.End.Name.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray() : Lines;
 }
 
-<aside class="network-panel panel" aria-labelledby="network-heading" data-sheet="@sheet">
+<aside class="network-panel panel" aria-labelledby="network-heading" data-sheet="@sheet" @ref="panelElement">
     <div class="sheet-toolbar">
         <button type="button" class="sheet-handle" aria-controls="network-sheet-content" aria-expanded="@(sheet == SheetState.Peek ? "false" : "true")"
                 aria-label="@(sheet == SheetState.Full ? "路線網パネルを閉じる" : "路線網パネルを広げる")" @onclick="CycleSheet">
@@ -154,6 +157,30 @@
 
     private enum SheetState { Peek, Half, Full }
     private SheetState sheet = SheetState.Peek;
+    private ElementReference panelElement;
+    private DotNetObjectReference<NetworkPanel>? dragTarget;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        // スマホの下部シートは取っ手のドラッグでも開閉できる。吸着先の段階は SetSheet で受け取る。
+        dragTarget = DotNetObjectReference.Create(this);
+        await Js.InvokeVoidAsync("whrSheetDrag.attach", panelElement, dragTarget);
+    }
+
+    [JSInvokable]
+    public void SetSheet(string state)
+    {
+        if (!Enum.TryParse<SheetState>(state, out var next) || !Enum.IsDefined(next) || next == sheet) return;
+        sheet = next;
+        StateHasChanged();
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        dragTarget?.Dispose();
+        return ValueTask.CompletedTask;
+    }
 
     private string SheetSummary => SelectedStation is { } station ? $"{station.Name}駅"
         : SelectedLine is { } line ? $"{line.Name}（{line.Start.Name}〜{line.End.Name}）" : "駅・路線を探す";

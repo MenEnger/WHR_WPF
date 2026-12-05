@@ -1,5 +1,10 @@
 <div class="map-navigation" data-map-navigation>
-    <div class="map-zoom-controls" role="group" aria-label="地図の拡大・縮小">
+    @* スマホでは倍率だけの丸ボタンに畳み、押したときに拡大・縮小・全体表示を出す。PCでは常に全部を出す。 *@
+    <div class="map-zoom-controls" role="group" aria-label="地図の拡大・縮小" data-open="@(zoomControlsOpen ? "" : null)">
+        <button type="button" class="map-zoom-toggle" aria-expanded="@(zoomControlsOpen ? "true" : "false")"
+                title="拡大・縮小" @onclick="() => zoomControlsOpen = !zoomControlsOpen">
+            <span class="visually-hidden">拡大・縮小の操作、現在の倍率 </span><span class="map-zoom-level">100%</span>
+        </button>
         <button type="button" class="quiet-button" data-map-zoom="in" aria-label="地図を拡大" title="地図を拡大">＋</button>
         <output aria-label="地図の倍率">100%</output>
         <button type="button" class="quiet-button" data-map-zoom="out" aria-label="地図を縮小" title="地図を縮小" disabled>−</button>
@@ -53,6 +58,9 @@
     [Parameter] public EventCallback<Station> SelectStation { get; set; }
     [Parameter] public EventCallback<Line> SelectLine { get; set; }
     [Parameter] public EventCallback<object?> OpenMenu { get; set; }
+
+    // 倍率の数値はJSが書き換えるため、Blazor側は開閉だけを持つ。
+    private bool zoomControlsOpen;
 
     private const double MapWidth = 980;
     private const double MapHeight = 684;
