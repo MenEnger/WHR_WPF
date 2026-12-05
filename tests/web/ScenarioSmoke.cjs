@@ -180,6 +180,8 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
     page.setDefaultTimeout(8_000);
     try {
         await page.goto(url);
+        const defaultScenario = page.getByRole("button", { name: "列島幹線", exact: true, pressed: true });
+        await defaultScenario.waitFor();
         const picker = page.getByRole("button", { name: "シナリオファイルを選ぶ", exact: true });
         const mode = page.getByLabel("モード", { exact: true });
         await testScenarioFolder(page, mode);
@@ -343,6 +345,8 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         await page.getByRole("heading", { name: /SharedLink/ }).waitFor();
         await page.getByText("地図間の路線", { exact: true }).waitFor();
 
+        const zoomToggle = page.getByRole("button", { name: /^拡大・縮小の操作、現在の倍率/ });
+        await zoomToggle.tap();
         await page.getByRole("button", { name: "地図を拡大", exact: true }).tap();
         assert.equal(await page.getByLabel("地図の倍率").textContent(), "150%");
         await page.getByRole("button", { name: "次の地図" }).click();
@@ -383,6 +387,7 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
 
         await tapMobileAction(page, page.getByRole("button", { name: "タイトルへ", exact: true }));
         await page.getByRole("button", { name: "タイトルに戻る" }).tap();
+        await defaultScenario.waitFor();
         await picker.setInputFiles(files);
         await mode.selectOption({ label: "内陸事業" });
         const resume = page.getByRole("button", { name: "セーブから再開", exact: true });
@@ -393,6 +398,7 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         await page.getByText("1890年1月・第2週").waitFor();
         await tapMobileAction(page, page.getByRole("button", { name: "タイトルへ", exact: true }));
         await page.getByRole("button", { name: "タイトルに戻る" }).tap();
+        await defaultScenario.waitFor();
         await picker.setInputFiles(files);
         await mode.selectOption({ label: "内陸事業" });
         const saveDirectory = await mkdtemp(join(tmpdir(), "whr-save-drop-"));
@@ -435,7 +441,7 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         await tapMobileAction(page, manage);
         await page.getByRole("button", { name: "次の週へ" }).tap();
         await page.getByText("1890年1月・第3週").waitFor();
-        const auto = page.getByRole("button", { name: "自動ダイヤ設定", exact: true });
+        const auto = page.getByRole("button", { name: /^自動ダイヤ\s*設定$/ });
         const autoPanel = page.getByRole("region", { name: "自動ダイヤ設定" });
         const cashBeforePlan = tenThousandYen(await balance.textContent());
         await tapMobileAction(page, auto);
@@ -451,7 +457,7 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         await network.getByRole("button", { name: /^路線/ }).click();
         await page.getByRole("list", { name: "路線一覧" }).getByRole("button", { name: /Inland/ }).tap();
         await page.getByRole("group", { name: "路線工事" }).waitFor();
-        await tapMobileAction(page, page.getByRole("button", { name: "半自動ダイヤ設定", exact: true }));
+        await tapMobileAction(page, page.getByRole("button", { name: /^半自動\s*ダイヤ設定$/ }));
         const semi = page.getByRole("region", { name: "半自動ダイヤ設定" });
         assert.equal(await page.getByRole("button", { name: "次の週へ" }).isDisabled(), true);
         assert.equal(await page.getByRole("group", { name: "路線工事" }).count(), 0);
@@ -467,6 +473,7 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
 
         await tapMobileAction(page, page.getByRole("button", { name: "タイトルへ", exact: true }));
         await page.getByRole("button", { name: "タイトルに戻る" }).tap();
+        await defaultScenario.waitFor();
         const inlandMode = modeSettings.slice(modeSettings.lastIndexOf("#mode:"));
         const invalidModes = modeSettings +
             inlandMode.replace("#mode:内陸事業", "#mode:不正な人口補正\npeople:1,0") +

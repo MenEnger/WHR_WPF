@@ -6,6 +6,7 @@ module.exports = async function testPractice(browser, url) {
     page.setDefaultTimeout(8_000);
     try {
         await page.goto(url);
+        await page.getByRole("button", { name: "潮凪地方", exact: true }).tap();
         const practice = page.getByRole("button", { name: "練習を始める" });
         await practice.tap();
         await page.getByRole("heading", { name: "潮凪地方の練習" }).waitFor();

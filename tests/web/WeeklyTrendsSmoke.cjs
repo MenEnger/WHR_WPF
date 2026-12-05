@@ -5,6 +5,7 @@ module.exports = async function testWeeklyTrends(browser, url) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     try {
         await page.goto(url);
+        await page.getByRole("button", { name: "潮凪地方", exact: true }).click();
         await page.getByRole("button", { name: "経営を始める" }).click();
         await page.getByRole("button", { name: "全体情報", exact: true }).click();
         const overview = page.getByRole("region", { name: "全体情報" });
@@ -38,6 +39,7 @@ module.exports = async function testWeeklyTrends(browser, url) {
         const buffer = await readFile(await download.path());
         await page.getByRole("button", { name: "タイトルへ", exact: true }).click();
         await page.getByRole("button", { name: "タイトルに戻る" }).click();
+        await page.getByRole("button", { name: "列島幹線", exact: true, pressed: true }).waitFor();
         await page.getByRole("button", { name: "セーブから再開", exact: true }).setInputFiles({
             name: download.suggestedFilename(), mimeType: "application/octet-stream", buffer
         });

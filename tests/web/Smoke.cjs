@@ -80,6 +80,7 @@ async function main() {
         for (const [index, dimension] of [[16, "width"], [20, "height"]]) {
             assert.equal(png.readUInt32BE(index), Number(await desktop.locator(`meta[property="og:image:${dimension}"]`).getAttribute("content")));
         }
+        await desktop.getByRole("button", { name: "潮凪地方", exact: true }).click();
         await desktop.getByRole("button", { name: "経営を始める" }).click();
         const map = desktop.getByRole("group", { name: /鉄道路線図/ });
         const detail = desktop.getByRole("region", { name: "選択した駅または路線" });
@@ -205,6 +206,8 @@ async function main() {
         await detail.getByText("67 km/h", { exact: true }).waitFor();
         assert.equal(tenThousandYen(await balance.textContent()), fundBeforeSpeed - speedCost);
         const standard = detail.getByRole("group", { name: "電化・軌間の変更" });
+        const centerStyle = () => route.locator("span").evaluate(element => getComputedStyle(element, "::after").borderTopStyle);
+        assert.equal(await centerStyle(), "dashed");
         const fundsBeforeElectrifying = tenThousandYen(await balance.textContent());
         await standard.getByRole("button", { name: "電化する", exact: true }).click();
         const electrifyCost = tenThousandYen(await standard.locator(".work-quote div").filter({ hasText: "工事費" }).locator("dd").textContent());
@@ -212,7 +215,7 @@ async function main() {
         await standard.getByText("路線設備を変更しました。").waitFor();
         await standard.getByRole("button", { name: "非電化にする" }).waitFor();
         assert.equal(await route.getAttribute("aria-description"), "敷設済み、電化狭軌、単線");
-        assert.equal(await route.locator("span").evaluate(element => getComputedStyle(element).borderTopColor), "rgb(255, 230, 106)");
+        assert.equal(await centerStyle(), "none");
         assert.equal(tenThousandYen(await balance.textContent()), fundsBeforeElectrifying - electrifyCost);
         const layout = detail.getByRole("group", { name: "線数・待避線の変更" });
         await layout.getByRole("button", { name: "待避線を変更" }).click();
@@ -300,6 +303,7 @@ async function main() {
 
         await desktop.getByRole("button", { name: "タイトルへ", exact: true }).click();
         await desktop.getByRole("button", { name: "タイトルに戻る" }).click();
+        await desktop.getByRole("button", { name: "潮凪地方", exact: true }).click();
         await desktop.getByRole("button", { name: "経営を始める" }).click();
         await desktop.getByText("1880年1月・第1週").waitFor();
         await detail.getByRole("heading", { name: "潮凪港 駅" }).waitFor();
@@ -322,6 +326,7 @@ async function main() {
 
         const mobile = await browser.newPage({ viewport: { width: 320, height: 844 }, isMobile: true, hasTouch: true });
         await mobile.goto(url);
+        await mobile.getByRole("button", { name: "潮凪地方", exact: true }).tap();
         await mobile.getByRole("button", { name: "経営を始める" }).tap();
         const mobileMenu = mobile.getByRole("button", { name: "操作メニュー", exact: true });
         assert.equal(await mobile.getByRole("button", { name: "車両開発", exact: true }).count(), 0);
