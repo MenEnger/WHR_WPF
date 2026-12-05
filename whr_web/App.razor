@@ -193,11 +193,11 @@
             <p class="notice" role="status" tabindex="-1" @ref="batchFocus">@batchSummary</p>
         }
         <dl class="stats" aria-label="経営状況">
-            @foreach (var (label, value, live) in WeeklyStats(game))
+            @foreach (var stat in WeeklyStats(game))
             {
                 <div class="stat">
-                    <dt>@label</dt>
-                    <dd aria-live="@live"><span class="weekly-stat-reels" aria-hidden="true"></span><span class="weekly-stat-value">@value</span></dd>
+                    <dt>@stat.Label</dt>
+                    <dd aria-live="@stat.Live"><span class="weekly-stat-reels" aria-hidden="true"></span><span class="weekly-stat-value">@stat.Text</span></dd>
                 </div>
             }
         </dl>
@@ -344,7 +344,7 @@
     private int modeIndex, filePickerKey, resumePickerKey, mapNumber = 1;
     private bool importing, resuming, saving, saveFailed, showStationNames = true;
     private string? saveNotice;
-    private string[]? previousWeeklyStats;
+    private WeeklyReel[]? weeklyReels;
     private IReadOnlyList<Station> visibleStations = [];
     private IReadOnlyList<Line> visibleLines = [];
     private const string BuiltInMapUrl = "maps/coastal.png";
@@ -719,19 +719,33 @@
         await Js.InvokeVoidAsync("whrMapMenu.focusPanelTrigger", "semiautomatic-service-plan");
     }
 
-    private (string Label, string Value, string? Live)[] WeeklyStats(GameInfo current) =>
-    [
-        ("現在の日付", GameText.Date(current), "polite"),
-        ("所持金", GameText.Yen(current.Money), null),
-        ("前週の収入", hasAdvanced ? GameText.Yen(current.income) : "—", null),
-        ("前週の支出", hasAdvanced ? GameText.Yen(current.outlay) : "—", null),
-        ("前週の差引収支", hasAdvanced ? GameText.Yen((long)current.income - current.outlay) : "—", null),
-    ];
+    private readonly record struct WeeklyStat(string Label, string Text, long Value, string? Live = null);
+    private sealed record WeeklyReel(string Text, int Direction);
+
+    private WeeklyStat[] WeeklyStats(GameInfo current)
+    {
+        WeeklyStat Result(string label, long amount) => hasAdvanced
+            ? new(label, GameText.Yen(amount), amount)
+            : new(label, "—", 0);
+
+        return
+        [
+            new("現在の日付", GameText.Date(current), 48L * current.Year + 4L * current.Month + current.Week, "polite"),
+            new("所持金", GameText.Yen(current.Money), current.Money),
+            Result("前週の収入", current.income),
+            Result("前週の支出", current.outlay),
+            Result("前週の差引収支", (long)current.income - current.outlay),
+        ];
+    }
+
+    private WeeklyReel[] DescribeWeeklyReels(WeeklyStat[] before, GameInfo current) =>
+        before.Zip(WeeklyStats(current), (previous, final) =>
+            new WeeklyReel(previous.Text, final.Value.CompareTo(previous.Value))).ToArray();
 
     private async Task AdvanceWeek()
     {
         if (game is null || ControlsLocked) return;
-        var before = WeeklyStats(game).Select(stat => stat.Value).ToArray();
+        var before = WeeklyStats(game);
         events.Clear();
         batchSummary = null;
         try
@@ -752,7 +766,7 @@
             gameOver = error.Failure;
         }
         hasAdvanced = true;
-        previousWeeklyStats = before;
+        weeklyReels = DescribeWeeklyReels(before, game);
     }
 
     private Task AdvanceMonth() => RunWeeks(new WeekAdvanceOptions(4, null, false, false));
@@ -760,7 +774,7 @@
     private async Task RunWeeks(WeekAdvanceOptions options)
     {
         if (game is null || gameOver is not null || confirmExit || activeAdvance is not null || saving) return;
-        var before = WeeklyStats(game).Select(stat => stat.Value).ToArray();
+        var before = WeeklyStats(game);
         showWeeks = false;
         batchSummary = null;
         events.Clear();
@@ -792,7 +806,7 @@
             CaptureEvents(advance.Events);
             gameOver = advance.Failure;
             hasAdvanced |= advance.CompletedWeeks > 0 || gameOver is not null;
-            previousWeeklyStats = advance.CompletedWeeks > 0 ? before : null;
+            weeklyReels = advance.CompletedWeeks > 0 ? DescribeWeeklyReels(before, game) : null;
             activeAdvance = null;
             moveBatchFocus = true;
         }
@@ -814,7 +828,7 @@
         bool keepScenario = practice is not null && imported is not null;
         game = null;
         mobileMenuOpen = false;
-        previousWeeklyStats = null;
+        weeklyReels = null;
         wideMap = false;
         DismissMapMenu();
         restoreMapMenuFocus = focusNetworkSelection = false;
@@ -883,10 +897,10 @@
             }
         }
 
-        if (previousWeeklyStats is { } before)
+        if (weeklyReels is { } reels)
         {
-            previousWeeklyStats = null;
-            await Js.InvokeVoidAsync("whrWeeklyStats.animate", (object)before);
+            weeklyReels = null;
+            await Js.InvokeVoidAsync("whrWeeklyStats.animate", (object)reels);
         }
         if (moveBatchFocus)
         {

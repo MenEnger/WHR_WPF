@@ -9,7 +9,11 @@
         return span;
     }
 
-    function animateStat(stat, before) {
+    function animateStat(stat, change) {
+        if (!change?.direction) return;
+        const before = change.text;
+        const descending = change.direction < 0;
+        const step = descending ? -1 : 1;
         const value = stat.querySelector(".weekly-stat-value");
         const overlay = stat.querySelector(".weekly-stat-reels");
         const after = value.textContent;
@@ -40,15 +44,17 @@
                     continue;
                 }
                 const next = Number(character);
-                const start = previous === undefined ? (next + 7) % 10 : Number(previous);
-                let steps = (next - start + 10) % 10;
+                const start = previous === undefined ? (next - 3 * step + 10) % 10 : Number(previous);
+                let steps = ((next - start) * step + 10) % 10;
                 if (steps < 3) steps += 10;
                 const reel = document.createElement("span");
                 reel.className = "weekly-stat-reel";
                 const wheel = document.createElement("span");
                 wheel.className = "weekly-stat-wheel";
-                for (let frame = 0; frame <= steps; frame++)
-                    wheel.append(glyph(String((start + frame) % 10), "weekly-stat-digit"));
+                for (let frame = 0; frame <= steps; frame++) {
+                    const offset = descending ? steps - frame : frame;
+                    wheel.append(glyph(String((start + offset * step + 20) % 10), "weekly-stat-digit"));
+                }
                 reel.append(wheel);
                 content.append(reel);
                 wheels.push({ wheel, steps });
@@ -56,9 +62,12 @@
         }
         if (wheels.length === 0) return;
 
-        const animations = wheels.map(({ wheel, steps }, index) => wheel.animate(
-            [{ transform: "translateY(0)" }, { transform: `translateY(-${100 * steps / (steps + 1)}%)` }],
-            { duration: 480 + Math.min(index, 3) * 55, easing: "cubic-bezier(.16, .8, .3, 1)", fill: "both" }));
+        const animations = wheels.map(({ wheel, steps }, index) => {
+            const top = "translateY(0)";
+            const bottom = `translateY(-${100 * steps / (steps + 1)}%)`;
+            return wheel.animate({ transform: descending ? [bottom, top] : [top, bottom] },
+                { duration: 480 + Math.min(index, 3) * 55, easing: "cubic-bezier(.16, .8, .3, 1)", fill: "both" });
+        });
         const observer = new MutationObserver(stop);
         function stop() {
             if (!active.delete(stop)) return;
@@ -74,10 +83,10 @@
     }
 
     window.whrWeeklyStats = {
-        animate(before) {
+        animate(changes) {
             for (const stop of active) stop();
             if (reduceMotion.matches || !Element.prototype.animate) return;
-            document.querySelectorAll(".stats dd").forEach((stat, index) => animateStat(stat, before[index] ?? ""));
+            document.querySelectorAll(".stats dd").forEach((stat, index) => animateStat(stat, changes[index]));
         }
     };
 })();
