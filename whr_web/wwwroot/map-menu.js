@@ -70,7 +70,7 @@ document.addEventListener("contextmenu", event => {
 
 document.addEventListener("keydown", event => {
     const button = trigger();
-    if (!button || !event.target.closest(".topbar, #main")) return;
+    if (!button || !event.target.closest(".topbar, .dispatch-strip, #main")) return;
     if (event.key === "Escape" && panel()) {
         event.preventDefault();
         panel().querySelector("[data-map-menu-close]").click();
@@ -103,7 +103,8 @@ window.whrMapMenu = {
     },
     focusPanel(id) {
         const element = document.getElementById(id);
-        const target = element?.querySelector("h2") ?? element;
+        const headings = element?.querySelectorAll("h2");
+        const target = headings ? Array.from(headings).find(heading => heading.getClientRects().length) ?? element : element;
         target?.setAttribute("tabindex", "-1");
         target?.focus();
     }

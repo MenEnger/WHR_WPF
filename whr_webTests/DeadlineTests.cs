@@ -34,7 +34,7 @@ public sealed class DeadlineTests
         StringAssert.Contains(screen.Find(".weekly-trends").TextContent, "週送り後に実績が表示されます。");
         Assert.AreEqual(0, screen.FindAll(".weekly-trends tbody tr").Count);
 
-        screen.Find(".topbar button:last-child").Click();
+        screen.FindAll(".system-actions button").Single(button => button.TextContent == "タイトルへ").Click();
         screen.Find("[aria-label=終了確認] button.primary").Click();
         screen.Find(".start-actions button").Click();
         Assert.AreEqual(2, starts);

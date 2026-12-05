@@ -16,6 +16,7 @@ module.exports = async function testPractice(browser, url) {
         await page.getByRole("button", { name: "操作メニュー", exact: true }).tap();
         await confirm.tap();
         await page.getByRole("alert").getByText("この段階の条件をまだ満たしていません。").waitFor();
+        await page.getByRole("button", { name: "路線網パネルを広げる" }).tap();
         await page.getByRole("group", { name: "一覧の表示対象" }).getByRole("button", { name: /^路線/ }).tap();
         await page.getByRole("list", { name: "路線一覧" }).getByRole("button", { name: /朝峰線/ }).tap();
         const details = page.getByRole("region", { name: "選択した駅または路線" });

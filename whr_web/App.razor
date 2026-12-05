@@ -21,33 +21,60 @@
     <div class="game-actions @(mobileMenuOpen ? "actions-open" : null)" id="game-actions" @onclick="CollapseMobileMenu">
         @if (game is not null)
         {
-            <button type="button" class="quiet-button" data-panel-trigger="game-overview" aria-controls="@(showGameOverview ? "game-overview" : null)"
-                    aria-expanded="@(showGameOverview ? "true" : "false")" @onclick='() => showGameOverview = TogglePanel(showGameOverview, "game-overview")'>全体情報</button>
-            <button type="button" class="quiet-button" data-panel-trigger="line-financial-overview" aria-controls="@(showLineFinancials ? "line-financial-overview" : null)"
-                    aria-expanded="@(showLineFinancials ? "true" : "false")" @onclick="ToggleLineFinancials">路線別収支</button>
-            @if (game.diagrams.Count > 0)
-            {
-                <button type="button" class="quiet-button" data-panel-trigger="through-services" disabled="@ControlsLocked"
-                        aria-controls="@(showThroughServices ? "through-services" : null)" aria-expanded="@(showThroughServices ? "true" : "false")"
-                        @onclick='() => showThroughServices = TogglePanel(showThroughServices, "through-services")'>系統ダイヤ</button>
-            }
-            <button type="button" class="quiet-button" data-panel-trigger="automatic-service-plan" disabled="@(ControlsLocked || !game.lines.Any(line => line.IsExist))"
-                    aria-controls="@(showAutomaticService ? "automatic-service-plan" : null)" aria-expanded="@(showAutomaticService ? "true" : "false")"
-                    @onclick="ToggleAutomaticService">自動ダイヤ設定</button>
-            <button type="button" class="quiet-button" data-panel-trigger="semiautomatic-service-plan" disabled="@(ExternalControlsLocked || !game.lines.Any(line => line.IsExist))"
-                    aria-controls="@(showSemiautomaticService ? "semiautomatic-service-plan" : null)" aria-expanded="@(showSemiautomaticService ? "true" : "false")"
-                    @onclick="ToggleSemiautomaticService">半自動ダイヤ設定</button>
-            <button type="button" class="quiet-button" data-panel-trigger="composition-management" aria-controls="@(showCompositions ? "composition-management" : null)"
-                    aria-expanded="@(showCompositions ? "true" : "false")" @onclick='() => showCompositions = TogglePanel(showCompositions, "composition-management")'>編成管理</button>
-            <button type="button" class="quiet-button" data-panel-trigger="vehicle-development" aria-controls="@(showVehicles ? "vehicle-development" : null)" aria-expanded="@(showVehicles ? "true" : "false")"
-                    @onclick='() => showVehicles = TogglePanel(showVehicles, "vehicle-development")'>車両開発</button>
-            <button type="button" class="quiet-button" data-panel-trigger="technology-investment" aria-controls="technology-investment" aria-expanded="@(showTechnology ? "true" : "false")"
-                    @onclick='() => showTechnology = TogglePanel(showTechnology, "technology-investment")'>技術投資</button>
-            <button type="button" class="quiet-button" disabled="@(ControlsLocked || practice is not null)" @onclick="DownloadSave">セーブ</button>
-            <button type="button" class="quiet-button" disabled="@(!CanExit)" @onclick="BeginExit">タイトルへ</button>
+            <div class="action-group" role="group" aria-label="経営">
+                <button type="button" class="quiet-button" data-panel-trigger="game-overview" aria-controls="@(showGameOverview ? "game-overview" : null)"
+                        aria-expanded="@(showGameOverview ? "true" : "false")" @onclick='() => showGameOverview = TogglePanel(showGameOverview, "game-overview")'>全体情報</button>
+                <button type="button" class="quiet-button" data-panel-trigger="line-financial-overview" aria-controls="@(showLineFinancials ? "line-financial-overview" : null)"
+                        aria-expanded="@(showLineFinancials ? "true" : "false")" @onclick="ToggleLineFinancials">路線別収支</button>
+            </div>
+            <div class="action-group" role="group" aria-label="ダイヤ">
+                @if (game.diagrams.Count > 0)
+                {
+                    <button type="button" class="quiet-button" data-panel-trigger="through-services" disabled="@ControlsLocked"
+                            aria-controls="@(showThroughServices ? "through-services" : null)" aria-expanded="@(showThroughServices ? "true" : "false")"
+                            @onclick='() => showThroughServices = TogglePanel(showThroughServices, "through-services")'>系統ダイヤ</button>
+                }
+                <button type="button" class="quiet-button" data-panel-trigger="automatic-service-plan" disabled="@(ControlsLocked || !game.lines.Any(line => line.IsExist))"
+                        aria-controls="@(showAutomaticService ? "automatic-service-plan" : null)" aria-expanded="@(showAutomaticService ? "true" : "false")"
+                        @onclick="ToggleAutomaticService">自動ダイヤ設定</button>
+                <button type="button" class="quiet-button" data-panel-trigger="semiautomatic-service-plan" disabled="@(ExternalControlsLocked || !game.lines.Any(line => line.IsExist))"
+                        aria-controls="@(showSemiautomaticService ? "semiautomatic-service-plan" : null)" aria-expanded="@(showSemiautomaticService ? "true" : "false")"
+                        @onclick="ToggleSemiautomaticService">半自動ダイヤ設定</button>
+            </div>
+            <div class="action-group" role="group" aria-label="車両と技術">
+                <button type="button" class="quiet-button" data-panel-trigger="composition-management" aria-controls="@(showCompositions ? "composition-management" : null)"
+                        aria-expanded="@(showCompositions ? "true" : "false")" @onclick='() => showCompositions = TogglePanel(showCompositions, "composition-management")'>編成管理</button>
+                <button type="button" class="quiet-button" data-panel-trigger="vehicle-development" aria-controls="@(showVehicles ? "vehicle-development" : null)" aria-expanded="@(showVehicles ? "true" : "false")"
+                        @onclick='() => showVehicles = TogglePanel(showVehicles, "vehicle-development")'>車両開発</button>
+                <button type="button" class="quiet-button" data-panel-trigger="technology-investment" aria-controls="technology-investment" aria-expanded="@(showTechnology ? "true" : "false")"
+                        @onclick='() => showTechnology = TogglePanel(showTechnology, "technology-investment")'>技術投資</button>
+            </div>
+            <div class="action-group system-actions" role="group" aria-label="セーブと終了">
+                <button type="button" class="quiet-button" disabled="@(ControlsLocked || practice is not null)" @onclick="DownloadSave">セーブ</button>
+                <button type="button" class="quiet-button" disabled="@(!CanExit)" @onclick="BeginExit">タイトルへ</button>
+            </div>
         }
     </div>
 </header>
+@if (game is { } dispatchGame)
+{
+    <div class="dispatch-strip">
+        <div class="time-actions" role="group" aria-label="時間を進める">
+            <button type="button" class="quiet-button" disabled="@ControlsLocked" @onclick="() => showWeeks = true">複数週</button>
+            <button type="button" class="quiet-button" disabled="@ControlsLocked" @onclick="AdvanceMonth">次の月へ</button>
+            <button type="button" class="primary advance" disabled="@ControlsLocked" @onclick="AdvanceWeek">次の週へ <span aria-hidden="true">→</span></button>
+        </div>
+        <dl class="stats" aria-label="経営状況">
+            @foreach (var stat in WeeklyStats(dispatchGame))
+            {
+                <div class="stat">
+                    <dt>@stat.Label</dt>
+                    <dd aria-live="@stat.Live"><span class="weekly-stat-reels" aria-hidden="true"></span><span class="weekly-stat-value">@stat.Text</span></dd>
+                </div>
+            }
+        </dl>
+    </div>
+}
 
 <main id="main" class="@(game is not null && wideMap ? "wide-map" : null)">
     @if (game is null)
@@ -74,8 +101,8 @@
                 {
                     var mode = local.Game.Modes[modeIndex];
                     <p>@mode.Message</p>
-                    <dl class="start-facts"><div><dt>開始年</dt><dd>@mode.Year 年</dd></div>
-                        <div><dt>鉄道網</dt><dd>@local.Game.stations.Count 駅・@local.Game.lines.Count 路線</dd></div></dl>
+                    <dl class="start-facts"><div><dt>開始年</dt><dd>@(mode.Year)年</dd></div>
+                        <div><dt>鉄道網</dt><dd>@(local.Game.stations.Count)駅・@(local.Game.lines.Count)路線</dd></div></dl>
                 }
                 else
                 {
@@ -87,13 +114,15 @@
                 <div class="start-actions">
                     @if (imported is { } available)
                     {
-                        <label for="scenario-mode">モード</label>
-                        <select id="scenario-mode" @bind="modeIndex" disabled="@importing">
-                            @for (int i = 0; i < available.Game.Modes.Count; i++)
-                            {
-                                <option value="@i">@available.Game.Modes[i].Name</option>
-                            }
-                        </select>
+                        <div class="start-field">
+                            <label for="scenario-mode">モード</label>
+                            <select id="scenario-mode" @bind="modeIndex" disabled="@importing">
+                                @for (int i = 0; i < available.Game.Modes.Count; i++)
+                                {
+                                    <option value="@i">@available.Game.Modes[i].Name</option>
+                                }
+                            </select>
+                        </div>
                     }
                     <label>難易度 <select @bind="difficulty">
                         @foreach (var value in Enum.GetValues<DifficultyLevelEnum>())
@@ -155,11 +184,7 @@
             <div><h1 id="game-heading" tabindex="-1" @ref="title">@game.SelectedMode.Name</h1>
                 <p>@(practice is not null ? "練習モード" : freeMode ? "フリーモード" : GameText.Goals(game.SelectedMode, game.MYear))</p>
             </div>
-            <div class="time-actions" role="group" aria-label="時間を進める">
-                <button type="button" class="quiet-button" disabled="@ControlsLocked" @onclick="() => showWeeks = true">複数週</button>
-                <button type="button" class="quiet-button" disabled="@ControlsLocked" @onclick="AdvanceMonth">次の月へ</button>
-                <button type="button" class="primary advance" disabled="@ControlsLocked" @onclick="AdvanceWeek">次の週へ <span aria-hidden="true">→</span></button>
-            </div>
+
         </section>
         @if (saving || saveNotice is not null)
         {
@@ -192,15 +217,6 @@
         {
             <p class="notice" role="status" tabindex="-1" @ref="batchFocus">@batchSummary</p>
         }
-        <dl class="stats" aria-label="経営状況">
-            @foreach (var stat in WeeklyStats(game))
-            {
-                <div class="stat">
-                    <dt>@stat.Label</dt>
-                    <dd aria-live="@stat.Live"><span class="weekly-stat-reels" aria-hidden="true"></span><span class="weekly-stat-value">@stat.Text</span></dd>
-                </div>
-            }
-        </dl>
         @if (gameOver is { } failure)
         {
             <p class="notice error" role="alert">@GameText.EndMessage(failure, freeMode)</p>
@@ -214,46 +230,9 @@
                 }
             </ul>
         }
-        @if (showGameOverview)
-        {
-            <GameOverview Game="game" FreeMode="freeMode" History="weeklyHistory"
-                Close='() => ClosePanel(() => showGameOverview = false, "game-overview")' />
-        }
-        <TechnologyInvestment Game="game" Visible="showTechnology" Locked="ControlsLocked"
-            Close='() => ClosePanel(() => showTechnology = false, "technology-investment")' />
-        @if (showVehicles)
-        {
-            <VehicleDevelopment @key="(game, typeof(VehicleDevelopment))" Game="game" Locked="ControlsLocked" Applied="StateHasChanged"
-                Close='() => ClosePanel(() => showVehicles = false, "vehicle-development")' />
-        }
-        @if (showCompositions)
-        {
-            <CompositionManagement @key="(game, typeof(CompositionManagement))" Game="game" Locked="ControlsLocked" Applied="StateHasChanged"
-                Close='() => ClosePanel(() => showCompositions = false, "composition-management")' />
-        }
-        @if (showThroughServices)
-        {
-            <ThroughServices @key="(game, typeof(ThroughServices))" Game="game" Locked="ControlsLocked"
-                SelectLine="ChooseLine" Applied="StateHasChanged" Close='() => ClosePanel(() => showThroughServices = false, "through-services")' />
-        }
         @if (servicePlanNotice is not null)
         {
             <p class="notice" role="status">@servicePlanNotice</p>
-        }
-        @if (showAutomaticService)
-        {
-            <AutomaticServicePlan @key="(game, typeof(AutomaticServicePlan))" Game="game" Locked="ControlsLocked"
-                Close="ToggleAutomaticService" Applied="CompleteAutomaticService" />
-        }
-        @if (showSemiautomaticService)
-        {
-            <SemiautomaticServicePlan @key="(game, typeof(SemiautomaticServicePlan))" Game="game" Locked="ExternalControlsLocked"
-                Close="ToggleSemiautomaticService" Applied="CompleteSemiautomaticService" />
-        }
-        @if (openedLineFinancials)
-        {
-            <LineFinancialOverview Game="game" Visible="showLineFinancials" SelectedLine="selectedLine" SelectLine="ChooseFinancialLine"
-                Close='() => ClosePanel(() => showLineFinancials = false, "line-financial-overview")' />
         }
         <div class="workspace">
             <section class="map-panel panel" aria-labelledby="map-heading">
@@ -300,9 +279,52 @@
                     BackgroundUrl="@CurrentMapUrl" ShowStationNames="showStationNames"
                     SelectStation="ChooseStation" SelectLine="ChooseLine" OpenMenu="OpenMapMenu" />
             </section>
-            <NetworkPanel @ref="networkPanel" Game="game" History="weeklyHistory" Stations="visibleStations" Lines="game.lines" SelectedStation="selectedStation" SelectedLine="selectedLine"
-                ShowRoutes="showRoutes" ChangeList="ChangeList" SelectStation="ChooseStationFromList" SelectLine="ChooseLineFromList"
-                CanOperate="@(!ControlsLocked)" Applied="StateHasChanged" />
+            <div class="workspace-side @(showNetworkSide ? "network-in-front" : null)">
+                <div id="management-panels" class="management-panels" hidden="@(!ManagementPanelOpen)">
+                    <button type="button" class="quiet-button view-network" @onclick="ShowNetworkSide">路線網を見る</button>
+                    @if (showGameOverview)
+                    {
+                        <GameOverview Game="game" FreeMode="freeMode" History="weeklyHistory"
+                            Close='() => ClosePanel(() => showGameOverview = false, "game-overview")' />
+                    }
+                    <TechnologyInvestment Game="game" Visible="showTechnology" Locked="ControlsLocked"
+                        Close='() => ClosePanel(() => showTechnology = false, "technology-investment")' />
+                    @if (showVehicles)
+                    {
+                        <VehicleDevelopment @key="(game, typeof(VehicleDevelopment))" Game="game" Locked="ControlsLocked" Applied="StateHasChanged"
+                            Close='() => ClosePanel(() => showVehicles = false, "vehicle-development")' />
+                    }
+                    @if (showCompositions)
+                    {
+                        <CompositionManagement @key="(game, typeof(CompositionManagement))" Game="game" Locked="ControlsLocked" Applied="StateHasChanged"
+                            Close='() => ClosePanel(() => showCompositions = false, "composition-management")' />
+                    }
+                    @if (showThroughServices)
+                    {
+                        <ThroughServices @key="(game, typeof(ThroughServices))" Game="game" Locked="ControlsLocked"
+                            SelectLine="ChooseLine" Applied="StateHasChanged" Close='() => ClosePanel(() => showThroughServices = false, "through-services")' />
+                    }
+                    @if (showAutomaticService)
+                    {
+                        <AutomaticServicePlan @key="(game, typeof(AutomaticServicePlan))" Game="game" Locked="ControlsLocked"
+                            Close="ToggleAutomaticService" Applied="CompleteAutomaticService" />
+                    }
+                    @if (showSemiautomaticService)
+                    {
+                        <SemiautomaticServicePlan @key="(game, typeof(SemiautomaticServicePlan))" Game="game" Locked="ExternalControlsLocked"
+                            Close="ToggleSemiautomaticService" Applied="CompleteSemiautomaticService" />
+                    }
+                    @if (openedLineFinancials)
+                    {
+                        <LineFinancialOverview Game="game" Visible="showLineFinancials" SelectedLine="selectedLine" SelectLine="ChooseFinancialLine"
+                            Close='() => ClosePanel(() => showLineFinancials = false, "line-financial-overview")' />
+                    }
+                </div>
+                <NetworkPanel @ref="networkPanel" Game="game" History="weeklyHistory" Stations="visibleStations" Lines="game.lines" SelectedStation="selectedStation" SelectedLine="selectedLine"
+                ShowRoutes="showRoutes" ChangeList="ChangeList" SelectStation="ChooseStation" SelectLine="ChooseLine"
+                    CanOperate="@(!ControlsLocked)" Applied="StateHasChanged" CanReturnToManagement="@(showNetworkSide && ManagementPanelOpen)"
+                    ReturnToManagement="ShowManagementSide" />
+            </div>
         </div>
     }
 </main>
@@ -328,6 +350,9 @@
     private object? mapMenuTarget;
     private string? mapActionPanel, panelTriggerFocus;
     private bool mobileMenuOpen;
+    private bool showNetworkSide;
+    private bool ManagementPanelOpen => showGameOverview || showTechnology || showVehicles || showCompositions ||
+        showThroughServices || showAutomaticService || showSemiautomaticService || showLineFinancials;
     private NetworkPanel? networkPanel;
     private readonly WeeklyHistory weeklyHistory = new();
     private string? servicePlanNotice;
@@ -546,6 +571,9 @@
 
     private void ChooseStation(Station station)
     {
+        showNetworkSide = true;
+        networkPanel?.OpenSelection();
+        revealNetworkSelection = true;
         selectedStation = station;
         selectedLine = null;
         showRoutes = false;
@@ -553,6 +581,9 @@
 
     private void ChooseLine(Line line)
     {
+        showNetworkSide = true;
+        networkPanel?.OpenSelection();
+        revealNetworkSelection = true;
         if (game is not null) game.lastSeenLine = line;
         selectedLine = line;
         selectedStation = null;
@@ -560,18 +591,6 @@
     }
 
     private void ChangeList(bool routes) => showRoutes = routes;
-
-    private void ChooseStationFromList(Station station)
-    {
-        ChooseStation(station);
-        revealNetworkSelection = true;
-    }
-
-    private void ChooseLineFromList(Line line)
-    {
-        ChooseLine(line);
-        revealNetworkSelection = true;
-    }
 
     private void CollapseMobileMenu()
     {
@@ -588,12 +607,28 @@
 
     private bool TogglePanel(bool visible, string panel)
     {
+        bool opening = !visible || mobileMenuOpen && showNetworkSide;
         if (mobileMenuOpen)
         {
-            if (visible) panelTriggerFocus = panel;
-            else mapActionPanel = panel;
+            if (opening) mapActionPanel = panel;
+            else panelTriggerFocus = panel;
         }
-        return !visible;
+        if (opening) showNetworkSide = false;
+        return opening;
+    }
+
+    private void ShowManagementSide()
+    {
+        showNetworkSide = false;
+        mapActionPanel = "management-panels";
+    }
+
+    private void ShowNetworkSide()
+    {
+        showNetworkSide = true;
+        networkPanel?.OpenSelection();
+        focusNetworkSelection = true;
+        revealNetworkSelection = true;
     }
 
     private async Task ClosePanel(Action dismiss, string panel)
@@ -687,6 +722,7 @@
             case MapAction.StationNames when !saving: showStationNames = !showStationNames; restoreMapMenuFocus = true; break;
             case MapAction.Exit when CanExit: BeginExit(); mapActionPanel = "exit-confirmation"; break;
         }
+        if (mapActionPanel is not null) showNetworkSide = false;
     }
 
     private async Task ToggleAutomaticService()
@@ -828,6 +864,7 @@
         bool keepScenario = practice is not null && imported is not null;
         game = null;
         mobileMenuOpen = false;
+        showNetworkSide = false;
         weeklyReels = null;
         wideMap = false;
         DismissMapMenu();
@@ -915,7 +952,7 @@
         if (revealNetworkSelection)
         {
             revealNetworkSelection = false;
-            await Js.InvokeVoidAsync("whrMapNavigation.revealSelection");
+            await Js.InvokeVoidAsync("whrMapNavigation.revealSelection", true);
         }
         if (mapActionPanel is { } panel)
         {

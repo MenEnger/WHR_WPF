@@ -212,7 +212,7 @@ async function main() {
         await standard.getByText("路線設備を変更しました。").waitFor();
         await standard.getByRole("button", { name: "非電化にする" }).waitFor();
         assert.equal(await route.getAttribute("aria-description"), "敷設済み、電化狭軌、単線");
-        assert.equal(await route.locator("span").evaluate(element => getComputedStyle(element).borderTopColor), "rgb(255, 255, 0)");
+        assert.equal(await route.locator("span").evaluate(element => getComputedStyle(element).borderTopColor), "rgb(255, 230, 106)");
         assert.equal(tenThousandYen(await balance.textContent()), fundsBeforeElectrifying - electrifyCost);
         const layout = detail.getByRole("group", { name: "線数・待避線の変更" });
         await layout.getByRole("button", { name: "待避線を変更" }).click();
@@ -339,6 +339,7 @@ async function main() {
             await mobileOverview.waitFor({ state: visible ? "visible" : "hidden" });
         }
         assert.equal(await mobileMenu.evaluate(button => button === document.activeElement), true);
+        await mobile.getByRole("button", { name: "路線網パネルを広げる" }).tap();
         await mobile.getByRole("list", { name: "駅一覧" }).getByRole("button", { name: /柊野/ }).tap();
         await mobile.getByRole("heading", { name: "柊野 駅" }).waitFor();
         assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);

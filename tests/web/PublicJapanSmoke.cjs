@@ -10,7 +10,7 @@ module.exports = async function testPublicJapan(browser, url) {
         await japan.click();
         await page.getByRole("heading", { name: "列島幹線", exact: true }).waitFor();
         assert.equal(await choices.getByRole("button", { name: "日本鉄道網", exact: true }).count(), 0);
-        await page.getByText("41 駅・56 路線", { exact: true }).waitFor();
+        await page.getByText("41駅・56路線", { exact: true }).waitFor();
         const mode = page.getByLabel("モード");
         assert.deepEqual(await mode.locator("option").allTextContents(), ["港と幹線の復興", "列島物流の再編", "明治日本の鉄道開発"]);
         await choices.getByRole("button", { name: "潮凪地方", exact: true }).click();
@@ -45,6 +45,12 @@ module.exports = async function testPublicJapan(browser, url) {
         }
         await map.getByRole("button", { name: "稚内", exact: true }).click();
         await page.getByRole("heading", { name: "稚内 駅" }).waitFor();
+        const yokohamaLabel = map.getByRole("button", { name: "横浜", exact: true }).locator(".station-label[data-placed]");
+        await yokohamaLabel.click();
+        await page.getByRole("heading", { name: "横浜 駅" }).waitFor();
+        await yokohamaLabel.click({ button: "right" });
+        await page.getByRole("button", { name: "この駅の都市情報" }).waitFor();
+        await page.keyboard.press("Escape");
         const dimensions = await map.locator("img.map-image").evaluate(async image => {
             await image.decode();
             return [image.naturalWidth, image.naturalHeight];

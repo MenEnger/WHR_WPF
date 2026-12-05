@@ -243,9 +243,18 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         await compositions.getByText(/1車種16両まで/).waitFor();
         assert.equal(await compositions.getByRole("button", { name: "編成を作成" }).isDisabled(), true);
         await count.fill("1");
+        const viewNetwork = page.getByRole("button", { name: "路線網を見る", exact: true });
+        const returnToManagement = page.getByRole("button", { name: "管理画面に戻る", exact: true });
+        await viewNetwork.tap();
+        assert.equal(await compositions.isVisible(), false);
+        await returnToManagement.tap();
+        assert.equal(await count.inputValue(), "1");
+        assert.equal(await compositions.getByLabel("編成名", { exact: true }).inputValue(), "沿岸連絡編成");
         await compositions.getByRole("button", { name: "編成を作成" }).tap();
+        await viewNetwork.tap();
         await directBeforeCreation.getByLabel("使用する編成").getByRole("option", { name: /沿岸連絡編成/ }).waitFor({ state: "attached" });
         await directHeading.tap();
+        await returnToManagement.tap();
         const composition = compositions.getByRole("list", { name: "登録済み編成" }).getByRole("listitem");
         await composition.getByText("沿岸連絡編成").waitFor();
         assert.equal(await composition.count(), 1);
@@ -306,6 +315,7 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         await throughSpeed.getByRole("button", { name: "取り消す" }).tap();
         await throughPanel.getByRole("list", { name: "経由路線" }).getByRole("button", { name: /Inland/ }).tap();
         await page.getByRole("region", { name: "選択した駅または路線" }).getByRole("heading", { name: /Inland/ }).waitFor();
+        await returnToManagement.tap();
         await through.getByLabel("使用する編成").selectOption({ label: "沿岸連絡編成（41 km/h・余剰 1）" });
         await through.getByLabel("系統運行（本/日）").fill("1");
         const throughForecast = through.getByRole("list", { name: "区間別の予想乗車率" });
@@ -313,7 +323,9 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         await throughForecast.getByText("0%", { exact: true }).waitFor();
         await through.getByRole("button", { name: "ダイヤを設定" }).tap();
         await through.getByText("系統ダイヤを設定しました。").waitFor();
+        await viewNetwork.tap();
         await direct.getByText("1 本/日", { exact: true }).waitFor();
+        await returnToManagement.tap();
         await through.getByLabel("系統運行（本/日）").fill("0");
         await through.getByRole("button", { name: "ダイヤを設定" }).tap();
         await through.getByLabel("使用する編成").getByRole("option", { name: /余剰 1/ }).waitFor({ state: "attached" });
@@ -435,6 +447,7 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         await autoPanel.getByRole("button", { name: "ダイヤを一括設定" }).tap();
         await page.getByText("自動ダイヤを適用しました。", { exact: true }).waitFor();
         assert.equal(tenThousandYen(await balance.textContent()), cashBeforePlan - planCost);
+        await page.getByRole("button", { name: "路線網パネルを広げる" }).tap();
         await network.getByRole("button", { name: /^路線/ }).click();
         await page.getByRole("list", { name: "路線一覧" }).getByRole("button", { name: /Inland/ }).tap();
         await page.getByRole("group", { name: "路線工事" }).waitFor();

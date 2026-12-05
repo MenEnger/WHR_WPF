@@ -28,19 +28,23 @@
             <div class="work-actions">
                 @if (Route.CanElectrify())
                 {
-                    <button type="button" class="quiet-button" @onclick="() => Preview(Change.Electrify)">電化する</button>
+                    <div class="work-choice"><button type="button" class="quiet-button" @onclick="() => Preview(Change.Electrify)">電化する</button>
+                        <span>@GameText.Yen(Route.CalcElectrifyCost(Game))</span></div>
                 }
                 @if (Route.CanUnElectrify())
                 {
-                    <button type="button" class="quiet-button" @onclick="() => Preview(Change.UnElectrify)">非電化にする</button>
+                    <div class="work-choice"><button type="button" class="quiet-button" @onclick="() => Preview(Change.UnElectrify)">非電化にする</button>
+                        <span>0円</span></div>
                 }
                 @if (Route.CanExpanseGauge())
                 {
-                    <button type="button" class="quiet-button" @onclick="() => Preview(Change.Widen)">標準軌にする</button>
+                    <div class="work-choice"><button type="button" class="quiet-button" @onclick="() => Preview(Change.Widen)">標準軌にする</button>
+                        <span>@GameText.Yen(Route.CalcExpanseGaugeCost(Game))</span></div>
                 }
                 @if (Route.CanNarrowGauge())
                 {
-                    <button type="button" class="quiet-button" @onclick="() => Preview(Change.Narrow)">狭軌にする</button>
+                    <div class="work-choice"><button type="button" class="quiet-button" @onclick="() => Preview(Change.Narrow)">狭軌にする</button>
+                        <span>0円</span></div>
                 }
             </div>
         }

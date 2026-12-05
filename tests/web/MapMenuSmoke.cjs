@@ -12,10 +12,14 @@ module.exports = async function testMapMenu(browser, url) {
         const discover = page.getByRole("button", { name: "地図メニュー", exact: true });
         const viewport = page.locator(".map-viewport");
         await viewport.scrollIntoViewIfNeeded();
+        const wheelDefault = await viewport.evaluate(element => [-100, 100].map(deltaY =>
+            element.dispatchEvent(new WheelEvent("wheel", { deltaY, bubbles: true, cancelable: true }))));
+        assert.deepEqual(wheelDefault, [false, false]);
+        await page.getByText("100%", { exact: true }).waitFor();
         const view = await viewport.boundingBox();
         await page.mouse.move(view.x + view.width * .4, view.y + view.height * .4);
         await page.mouse.wheel(0, -100);
-        await page.getByText("150%", { exact: true }).waitFor();
+        await page.getByText("120%", { exact: true }).waitFor();
         const mapPoint = await viewport.evaluate(element =>
             (element.scrollLeft + .4 * element.clientWidth) / element.firstElementChild.clientWidth);
         assert.ok(Math.abs(mapPoint - .4) < .02);
@@ -85,6 +89,14 @@ module.exports = async function testMapMenu(browser, url) {
     try {
         await mobile.goto(url);
         await mobile.getByRole("button", { name: "経営を始める" }).tap();
+        const sheet = mobile.getByRole("complementary", { name: "路線網" });
+        const search = sheet.getByRole("searchbox");
+        assert.equal(await search.isVisible(), false);
+        await sheet.getByRole("button", { name: "路線網パネルを広げる" }).tap();
+        await search.waitFor();
+        await sheet.getByRole("button", { name: "路線網パネルを広げる" }).tap();
+        await sheet.getByRole("button", { name: "路線網パネルを閉じる" }).tap();
+        await search.waitFor({ state: "hidden" });
         const viewport = mobile.locator(".map-viewport");
         await viewport.scrollIntoViewIfNeeded();
         const area = await viewport.boundingBox();
@@ -96,7 +108,7 @@ module.exports = async function testMapMenu(browser, url) {
         await gesture("touchStart", points(25));
         await gesture("touchMove", points(48));
         await gesture("touchEnd", []);
-        await mobile.getByText("150%", { exact: true }).waitFor();
+        await mobile.getByText("192%", { exact: true }).waitFor();
         await gesture("touchStart", points(48));
         await gesture("touchMove", points(25));
         await gesture("touchEnd", []);
@@ -208,8 +220,8 @@ async function testOverlappingTracks(page, menu) {
         assert.equal(await route(name).getAttribute("aria-description"), `敷設済み、${description}、${width}`);
     }
     assert.deepEqual(await stroke(route("First A〜B").locator("span")), ["rgb(255, 255, 255)", "2px"]);
-    assert.deepEqual(await stroke(route("Second C〜D").locator("span")), ["rgb(255, 255, 0)", "3px"]);
-    assert.deepEqual(await stroke(route("Linear G〜H").locator("span")), ["rgb(255, 57, 57)", "5px"]);
+    assert.deepEqual(await stroke(route("Second C〜D").locator("span")), ["rgb(255, 230, 106)", "3px"]);
+    assert.deepEqual(await stroke(route("Linear G〜H").locator("span")), ["rgb(255, 102, 102)", "5px"]);
     for (const [name, thickness] of [["Three", "4px"], ["Five", "6px"], ["Six", "6px"], ["Seven", "8px"]]) {
         assert.equal((await stroke(route(`${name} I〜J`).locator("span")))[1], thickness);
     }

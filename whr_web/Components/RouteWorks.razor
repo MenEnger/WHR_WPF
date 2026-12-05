@@ -11,12 +11,15 @@
         }
         else
         {
-            <div class="work-actions">
-                <button type="button" class="quiet-button" @onclick="EditConstruction">作り直す</button>
-                @if (Route.LaneNum == 1)
-                {
-                    <button type="button" class="quiet-button" @onclick="ConfirmSuspension">休止する</button>
-                }
+            <div class="work-consequences">
+                <div class="work-actions">
+                    <button type="button" class="quiet-button" @onclick="EditConstruction">作り直す</button>
+                    @if (Route.LaneNum == 1)
+                    {
+                        <button type="button" class="quiet-button" @onclick="ConfirmSuspension">休止する</button>
+                    }
+                </div>
+                <p>作り直しの費用は設定後に表示します。休止すると設備を保持したまま運行を終了します。</p>
             </div>
         }
     }
