@@ -193,11 +193,13 @@
             <p class="notice" role="status" tabindex="-1" @ref="batchFocus">@batchSummary</p>
         }
         <dl class="stats" aria-label="経営状況">
-            <div class="stat"><dt>現在の日付</dt><dd aria-live="polite">@GameText.Date(game)</dd></div>
-            <div class="stat"><dt>所持金</dt><dd>@GameText.Yen(game.Money)</dd></div>
-            <div class="stat"><dt>前週の収入</dt><dd>@(hasAdvanced ? GameText.Yen(game.income) : "—")</dd></div>
-            <div class="stat"><dt>前週の支出</dt><dd>@(hasAdvanced ? GameText.Yen(game.outlay) : "—")</dd></div>
-            <div class="stat"><dt>前週の差引収支</dt><dd>@(hasAdvanced ? GameText.Yen((long)game.income - game.outlay) : "—")</dd></div>
+            @foreach (var (label, value, live) in WeeklyStats(game))
+            {
+                <div class="stat">
+                    <dt>@label</dt>
+                    <dd aria-live="@live"><span class="weekly-stat-reels" aria-hidden="true"></span><span class="weekly-stat-value">@value</span></dd>
+                </div>
+            }
         </dl>
         @if (gameOver is { } failure)
         {
@@ -342,7 +344,7 @@
     private int modeIndex, filePickerKey, resumePickerKey, mapNumber = 1;
     private bool importing, resuming, saving, saveFailed, showStationNames = true;
     private string? saveNotice;
-    private bool animateWeeklyStats;
+    private string[]? previousWeeklyStats;
     private IReadOnlyList<Station> visibleStations = [];
     private IReadOnlyList<Line> visibleLines = [];
     private const string BuiltInMapUrl = "maps/coastal.png";
@@ -717,9 +719,19 @@
         await Js.InvokeVoidAsync("whrMapMenu.focusPanelTrigger", "semiautomatic-service-plan");
     }
 
+    private (string Label, string Value, string? Live)[] WeeklyStats(GameInfo current) =>
+    [
+        ("現在の日付", GameText.Date(current), "polite"),
+        ("所持金", GameText.Yen(current.Money), null),
+        ("前週の収入", hasAdvanced ? GameText.Yen(current.income) : "—", null),
+        ("前週の支出", hasAdvanced ? GameText.Yen(current.outlay) : "—", null),
+        ("前週の差引収支", hasAdvanced ? GameText.Yen((long)current.income - current.outlay) : "—", null),
+    ];
+
     private async Task AdvanceWeek()
     {
         if (game is null || ControlsLocked) return;
+        var before = WeeklyStats(game).Select(stat => stat.Value).ToArray();
         events.Clear();
         batchSummary = null;
         try
@@ -740,7 +752,7 @@
             gameOver = error.Failure;
         }
         hasAdvanced = true;
-        animateWeeklyStats = true;
+        previousWeeklyStats = before;
     }
 
     private Task AdvanceMonth() => RunWeeks(new WeekAdvanceOptions(4, null, false, false));
@@ -748,6 +760,7 @@
     private async Task RunWeeks(WeekAdvanceOptions options)
     {
         if (game is null || gameOver is not null || confirmExit || activeAdvance is not null || saving) return;
+        var before = WeeklyStats(game).Select(stat => stat.Value).ToArray();
         showWeeks = false;
         batchSummary = null;
         events.Clear();
@@ -779,7 +792,7 @@
             CaptureEvents(advance.Events);
             gameOver = advance.Failure;
             hasAdvanced |= advance.CompletedWeeks > 0 || gameOver is not null;
-            animateWeeklyStats = advance.CompletedWeeks > 0;
+            previousWeeklyStats = advance.CompletedWeeks > 0 ? before : null;
             activeAdvance = null;
             moveBatchFocus = true;
         }
@@ -801,7 +814,7 @@
         bool keepScenario = practice is not null && imported is not null;
         game = null;
         mobileMenuOpen = false;
-        animateWeeklyStats = false;
+        previousWeeklyStats = null;
         wideMap = false;
         DismissMapMenu();
         restoreMapMenuFocus = focusNetworkSelection = false;
@@ -870,10 +883,10 @@
             }
         }
 
-        if (animateWeeklyStats)
+        if (previousWeeklyStats is { } before)
         {
-            animateWeeklyStats = false;
-            await Js.InvokeVoidAsync("whrWeeklyStats.animate");
+            previousWeeklyStats = null;
+            await Js.InvokeVoidAsync("whrWeeklyStats.animate", (object)before);
         }
         if (moveBatchFocus)
         {
