@@ -12,11 +12,11 @@ module.exports = async function testPublicJapan(browser, url) {
         assert.equal(await choices.getByRole("button", { name: "日本鉄道網", exact: true }).count(), 0);
         await page.getByText("41駅・56路線", { exact: true }).waitFor();
         const mode = page.getByLabel("モード");
-        assert.deepEqual(await mode.locator("option").allTextContents(), ["港と幹線の復興", "列島物流の再編", "明治日本の鉄道開発"]);
+        assert.deepEqual(await mode.locator("option").allTextContents(), ["新幹線の時代", "高速網と路線整理", "明治日本の鉄道開発"]);
         await choices.getByRole("button", { name: "潮凪地方", exact: true }).click();
         await page.getByRole("button", { name: "練習を始める" }).waitFor();
         await japan.click();
-        await mode.selectOption({ label: "列島物流の再編" });
+        await mode.selectOption({ label: "高速網と路線整理" });
         await page.getByRole("button", { name: "経営を始める" }).click();
         await page.getByText("1985年1月・第1週").waitFor();
         const map = page.getByRole("group", { name: "鉄道路線図の地図" });
@@ -24,7 +24,7 @@ module.exports = async function testPublicJapan(browser, url) {
         await map.getByRole("button", { name: "山陽本線・鹿児島本線 下関〜小倉", exact: true }).waitFor();
         const mountainLink = map.getByRole("button", { name: "中央本線 甲府〜名古屋", exact: true });
         await mountainLink.waitFor();
-        assert.equal(await mountainLink.getAttribute("data-map-route"), "planned");
+        assert.equal(await mountainLink.getAttribute("data-map-route"), "built");
         const hokurikuLink = map.getByRole("button", { name: "北陸新幹線 金沢〜長野", exact: true });
         await hokurikuLink.waitFor();
         assert.equal(await hokurikuLink.getAttribute("data-map-route"), "planned");
@@ -32,7 +32,7 @@ module.exports = async function testPublicJapan(browser, url) {
         assert.equal(await map.getByRole("button", { name: /(?:長野〜名古屋|名古屋〜長野)$/ }).count(), 0);
         const senmoLink = map.getByRole("button", { name: "釧網本線 釧路〜網走", exact: true });
         await senmoLink.waitFor();
-        assert.equal(await senmoLink.getAttribute("data-map-route"), "planned");
+        assert.equal(await senmoLink.getAttribute("data-map-route"), "built");
         for (const station of ["高崎", "宮崎", "益田", "新宮", "網走"]) {
             await map.getByRole("button", { name: station, exact: true }).waitFor();
         }
@@ -76,12 +76,11 @@ module.exports = async function testPublicJapan(browser, url) {
         await japan.click();
         await mode.selectOption({ label: "明治日本の鉄道開発" });
         await page.getByRole("button", { name: "経営を始める" }).click();
-        await page.getByText("1880年1月・第1週").waitFor();
-        assert.equal(await map.locator('[data-map-route="built"]').count(), 2);
-        assert.equal(await map.getByRole("button", { name: "東海道本線 東京〜横浜", exact: true }).getAttribute("data-map-route"), "built");
-        assert.equal(await map.getByRole("button", { name: "東海道本線 京都〜大阪", exact: true }).getAttribute("data-map-route"), "built");
+        await page.getByText("1871年1月・第1週").waitFor();
+        assert.equal(await map.locator('[data-map-route="built"]').count(), 0);
+        assert.equal(await map.getByRole("button", { name: "東海道本線 東京〜横浜", exact: true }).getAttribute("data-map-route"), "planned");
         await page.getByRole("button", { name: "次の週へ" }).click();
-        await page.getByText("1880年1月・第2週").waitFor();
+        await page.getByText("1871年1月・第2週").waitFor();
     } finally {
         await page.close();
     }

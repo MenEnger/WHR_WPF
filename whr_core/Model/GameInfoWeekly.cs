@@ -568,12 +568,7 @@ namespace whr_wpf.Model
 			if (goalStatus)
 			{
 				events.Add(new GoalsAchievedEvent(MYear, BasicYear + 420));
-				//目標リセット
-				SelectedMode.goalLineMake = null;
-				SelectedMode.goalTechDevelop = new Dictionary<PowerEnum, int>();
-				SelectedMode.goalLineBestSpeed = (null, 0);
-				SelectedMode.goalLineManage = null;
-				SelectedMode.goalMoney = null;
+				SelectedMode.ClearGoals();
 				MYear = BasicYear + 420;
 			}
 		}

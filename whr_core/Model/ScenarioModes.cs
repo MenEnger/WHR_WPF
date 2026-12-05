@@ -29,6 +29,18 @@ namespace whr_wpf.Model
 
     public partial class Mode
     {
+        /// <summary>
+        /// すべての目標を解除する。目標達成後のフリーモードと、目標のない練習で使う。
+        /// </summary>
+        public void ClearGoals()
+        {
+            goalLineMake = null;
+            goalTechDevelop = new Dictionary<PowerEnum, int>();
+            goalLineBestSpeed = (null, 0);
+            goalLineManage = null;
+            goalMoney = null;
+        }
+
         internal Mode CopyForScenario()
         {
             if (goalTechDevelop is null || DefautltCompositions is null || LineSettings is null || KeitoDefaultSettings is null)

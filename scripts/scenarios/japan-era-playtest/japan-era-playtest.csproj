@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 列島幹線の年代別モードを画面なしで試遊する。ソリューションには含めない。 -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../../assets/scenarios/japan/*.mod;../../../assets/scenarios/japan/*.csv"
+          Link="japan/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\whr_scenario\whr_scenario.csproj" />
+  </ItemGroup>
+</Project>

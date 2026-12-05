@@ -38,7 +38,8 @@ internal sealed class LocalGameFiles(IJSRuntime js) : IAsyncDisposable
         var game = scenario.Game;
         var mode = game.Modes.Single(mode => mode.Name == "明治日本の鉄道開発");
         mode.Name = "列島幹線の練習";
-        mode.goalMoney = null;
+        // 練習は目標を持たない。明治モードの敷設目標も解除する。
+        mode.ClearGoals();
         game.Difficulty = DifficultyLevelEnum.Normal;
         game.StartMode(mode);
         var route = game.lines.Single(line => line.Start.Name == "千葉" && line.End.Name == "東京");
