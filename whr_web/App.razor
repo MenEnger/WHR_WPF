@@ -88,7 +88,7 @@
                     <button type="button" class="quiet-button" aria-pressed="@(imported?.Title == LocalGameFiles.PublicJapanTitle ? "true" : "false")"
                             disabled="@importing" @onclick="SelectPublicJapan">@LocalGameFiles.PublicJapanTitle</button>
                     <button type="button" class="quiet-button" aria-pressed="@(imported is null ? "true" : "false")"
-                            disabled="@importing" @onclick="ClearImport">@CoastalScenario.Name</button>
+                            disabled="@importing" @onclick="SelectCoastal">@CoastalScenario.Name</button>
                     @if (LocalGameFiles.HasBundledJnr)
                     {
                         <button type="button" class="quiet-button" aria-pressed="@(imported?.Title == LocalGameFiles.JnrTitle ? "true" : "false")"
@@ -451,12 +451,18 @@
     private Task SelectPublicJapan() => SelectScenario(files => files.LoadPublicJapanAsync());
 
     // タイトル画面の既定は列島幹線。起動時とタイトルへ戻ったときに選び、利用者の操作ではないのでフォーカスは動かさない。
-    private Task SelectDefaultScenario() => SelectScenario(files => files.LoadPublicJapanAsync(), moveFocusAfter: false);
+    private Task SelectDefaultScenario() => SelectScenario(files => files.LoadPublicJapanAsync(), byUser: false);
 
-    private async Task SelectScenario(Func<LocalGameFiles, Task<LocalScenario>> load, bool moveFocusAfter = true)
+    // 読込中は押せない表示だが、描画前の操作でも既定の読込結果と競合しないよう、ここでも止める。
+    private Task SelectCoastal() => importing ? Task.CompletedTask : ClearImport();
+
+    // byUser が false（既定の選択）のときは、フォーカスを動かさず、失敗しても潮凪地方のままにして記録だけ残す。
+    private async Task SelectScenario(Func<LocalGameFiles, Task<LocalScenario>> load, bool byUser = true)
     {
         if (importing || game is not null) return;
         importing = true;
+        // 描画後処理から呼ばれた場合も、読込中の表示（ボタンの無効化）を先に出す。
+        StateHasChanged();
         scenarioError = null;
         resumeError = null;
         try
@@ -480,7 +486,13 @@
         {
             importing = false;
             filePickerKey++;
-            if (moveFocusAfter) moveFocus = true;
+            if (byUser) moveFocus = true;
+            else if (scenarioError is not null)
+            {
+                // 利用者が選んでいない既定の読込では、ファイルを確認させる警告を出さず、潮凪地方のまま記録だけ残す。
+                Logger.LogWarning("既定のシナリオを読み込めず、潮凪地方を選んだままにしました：{Reason}", scenarioError);
+                scenarioError = null;
+            }
         }
     }
 
@@ -870,7 +882,8 @@
     private async Task ReturnToTitle()
     {
         if (saving || activeAdvance is not null) return;
-        bool keepScenario = practice is not null && imported is not null;
+        // 練習から戻るときは、練習したシナリオ（潮凪地方を含む）の選択を保つ。
+        bool keepScenario = practice is not null;
         game = null;
         mobileMenuOpen = false;
         showNetworkSide = false;

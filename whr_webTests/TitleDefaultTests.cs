@@ -28,4 +28,29 @@ public sealed class TitleDefaultTests
 
         screen.WaitForAssertion(() => Assert.AreEqual("列島幹線", screen.Find("#start-heading").TextContent), TimeSpan.FromSeconds(10));
     }
+
+    [TestMethod]
+    public void ReturningFromCoastalPracticeKeepsCoastalSelected()
+    {
+        using var ui = new BunitContext();
+        ui.JSInterop.Mode = JSRuntimeMode.Loose;
+        ui.Services.AddSingleton<Func<DifficultyLevelEnum, GameInfo>>(_ => new GameInfo());
+        var screen = ui.Render<App>();
+        screen.WaitForAssertion(() =>
+        {
+            Assert.AreEqual("列島幹線", screen.Find("#start-heading").TextContent);
+            Assert.IsFalse(screen.FindAll(".scenario-choices button").Any(button => button.HasAttribute("disabled")));
+        }, TimeSpan.FromSeconds(10));
+        screen.FindAll(".scenario-choices button").Single(button => button.TextContent == "潮凪地方").Click();
+        screen.WaitForAssertion(() => Assert.AreEqual("潮凪地方", screen.Find("#start-heading").TextContent));
+
+        screen.FindAll(".start-actions button").Single(button => button.TextContent == "練習を始める").Click();
+        screen.WaitForAssertion(() => Assert.AreEqual(1, screen.FindAll(".dispatch-strip").Count), TimeSpan.FromSeconds(10));
+        screen.FindAll(".system-actions button").Single(button => button.TextContent == "タイトルへ").Click();
+        screen.FindAll("[aria-label=終了確認] button.primary").SingleOrDefault()?.Click();
+
+        // 練習から戻ったときは、既定の列島幹線へ切り替えず、練習した潮凪地方の選択を保つ。
+        screen.WaitForAssertion(() => Assert.AreEqual("潮凪地方", screen.Find("#start-heading").TextContent), TimeSpan.FromSeconds(10));
+        Assert.AreEqual("true", screen.FindAll(".scenario-choices button").Single(button => button.TextContent == "潮凪地方").GetAttribute("aria-pressed"));
+    }
 }

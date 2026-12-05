@@ -228,17 +228,17 @@ whr-file-drop .file-drop-message:not(:empty) { margin-top: 4px; color: var(--act
 .financial-table td { text-align: right; font-variant-numeric: tabular-nums; }
 .financial-table th { text-align: start; }
 /* 列見出しは単位の前で折り返し、値の列幅を見出しの長さで広げない。 */
-.financial-table thead th { white-space: normal; word-break: keep-all; vertical-align: bottom; min-width: 4.5em; }
+.line-financial-table thead th { white-space: normal; word-break: keep-all; vertical-align: bottom; min-width: 4.5em; }
 /* ボタン共通の overflow-wrap: anywhere だと語の途中で切れるため、見出しでは戻す。 */
-.financial-table thead button { overflow-wrap: normal; padding-inline: 0; font-size: .78rem; }
-.financial-table thead th:first-child { min-width: 8em; }
+.line-financial-table thead button { overflow-wrap: normal; padding-inline: 0; font-size: .78rem; }
+.line-financial-table thead th:first-child { min-width: 8em; }
 /* 「東海道本線 名古屋～京都」のような長い路線名は、路線名と区間の間で折り返す。 */
-.financial-table tbody th { white-space: normal; word-break: keep-all; min-width: 9em; }
+.line-financial-table tbody th { white-space: normal; word-break: keep-all; min-width: 9em; }
 /* 横に送っても、どの路線の値かを見失わないよう路線の列を左に留める。 */
-.financial-table :is(thead, tbody) th:first-child {
+.line-financial-table :is(thead, tbody) th:first-child {
     position: sticky; left: 0; z-index: 1; background: var(--panel); box-shadow: inset -1px 0 0 var(--border);
 }
-.wide-table .financial-table :is(th, td) { padding-inline: 6px; }
+.wide-table .line-financial-table :is(th, td) { padding-inline: 6px; }
 .financial-table button { min-height: 44px; background: transparent; color: inherit; border: 0; font: inherit; text-align: start; }
 .financial-table button[aria-pressed=true] { color: var(--selection); font-weight: 700; }
 .vehicle-hint { margin: 10px 0; }
@@ -487,7 +487,7 @@ whr-file-drop .file-drop-message:not(:empty) { margin-top: 4px; color: var(--act
     /* 週次の3項目は欄が狭いため、符号付きの十億単位の金額まで収まる大きさにする。 */
     .dispatch-strip .stat:nth-child(n+3) { padding-inline: 4px; }
     /* 留めた路線の列が画面を取りすぎないよう、スマホでは狭める。 */
-    .financial-table tbody th, .financial-table thead th:first-child { min-width: 6.5em; }
+    .line-financial-table tbody th, .line-financial-table thead th:first-child { min-width: 6.5em; }
     .dispatch-strip .stat:nth-child(n+3) dd { font-size: .78rem; letter-spacing: -.02em; }
     .dispatch-strip .time-actions { justify-content: stretch; }
     .dispatch-strip .time-actions button { flex: 1; padding-inline: 4px; }

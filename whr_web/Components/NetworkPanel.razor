@@ -171,8 +171,16 @@
     [JSInvokable]
     public void SetSheet(string state)
     {
-        if (!Enum.TryParse<SheetState>(state, out var next) || !Enum.IsDefined(next) || next == sheet) return;
-        sheet = next;
+        // 段階の名前だけを受け付ける（Enum.TryParse は "1" や "Peek, Half" も通すため使わない）。
+        SheetState? next = state switch
+        {
+            nameof(SheetState.Peek) => SheetState.Peek,
+            nameof(SheetState.Half) => SheetState.Half,
+            nameof(SheetState.Full) => SheetState.Full,
+            _ => null
+        };
+        if (next is not { } value || value == sheet) return;
+        sheet = value;
         StateHasChanged();
     }
 

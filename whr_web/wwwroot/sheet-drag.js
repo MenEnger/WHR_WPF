@@ -5,7 +5,8 @@ const dragThreshold = 6;
 
 function sheetHeights() {
     // app.css の --sheet-handle-height・--sheet-half・Full の高さと同じ値。
-    const height = window.visualViewport?.height ?? innerHeight;
+    // CSSの dvh はソフトウェアキーボードで縮まないため、visualViewport ではなく innerHeight を基準にする。
+    const height = innerHeight;
     return { Peek: 52, Half: Math.min(height * .4, 320), Full: height * .85 };
 }
 
@@ -55,11 +56,15 @@ window.whrSheetDrag = {
 
         const finish = event => {
             if (drag?.id !== event.pointerId) return;
-            const { moved, velocity } = drag;
+            const { moved, lastTime } = drag;
+            // 止めてから離したときは払ったとみなさない。
+            const velocity = event.timeStamp - lastTime > 100 ? 0 : drag.velocity;
             drag = undefined;
             if (!moved) return;
             const state = nearestState(panel.getBoundingClientRect().height, velocity);
-            // 吸着後の高さはCSSの段階に任せる。ドラッグ直後のクリックで段階が進まないようにする。
+            // 吸着後の高さはCSSの段階に任せる。.NETの往復を待つ間に元の段階へ戻って見えないよう、先に段階を書く
+            // （Blazorの次の描画で同じ値になる）。ドラッグ直後のクリックで段階が進まないようにする。
+            if (event.type === "pointerup") panel.dataset.sheet = state;
             panel.style.height = "";
             delete panel.dataset.dragging;
             const suppress = click => {

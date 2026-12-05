@@ -44,6 +44,9 @@ public sealed class SheetDragTests
         // 段階以外の値や数値の文字列では変えない。
         panel.InvokeAsync(() => panel.Instance.SetSheet("Hidden"));
         panel.InvokeAsync(() => panel.Instance.SetSheet("7"));
+        panel.InvokeAsync(() => panel.Instance.SetSheet("1"));
+        panel.InvokeAsync(() => panel.Instance.SetSheet("Peek, Half"));
+        panel.InvokeAsync(() => panel.Instance.SetSheet("half"));
         Assert.AreEqual("Full", aside().GetAttribute("data-sheet"));
 
         panel.InvokeAsync(() => panel.Instance.SetSheet("Peek"));
