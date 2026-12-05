@@ -242,6 +242,60 @@ namespace whr_wpf.Model.Tests
         }
 
         [DataTestMethod]
+        [DataRow("assignedUnits", -1, true)]
+        [DataRow("dailyTrips", -1, true)]
+        [DataRow("dailyTrips", 3, false)]
+        [DataRow("dailyTrips", 3, true)]
+        public void RejectsInvalidServiceAllocationInOtherwiseReadableArchive(string field, int value, bool exists)
+        {
+            using var files = new ScenarioFiles();
+            string path = SavePath(files);
+            GameSaveArchive.Write(path, Start(files), [MapPng], 1, showStationNames: true);
+            Assert.IsTrue(GameSaveArchive.Read(path).Game.HasStarted);
+            var json = ReadStateJson(path);
+            var line = json["snapshot"]!["lines"]![0]!;
+            line["isExist"] = exists;
+            line["isSuspended"] = !exists;
+            line["composition"] = null;
+            line["assignedUnits"] = 0;
+            line["dailyTrips"] = 0;
+            line[field] = value;
+            WriteZip(path, ("state.json", Encoding.UTF8.GetBytes(json.ToJsonString())), ("map1.png", MapPng));
+            Assert.ThrowsException<InvalidDataException>(() => GameSaveArchive.Read(path));
+        }
+
+        [DataTestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void RejectsPositiveAssignmentToClosedTrackEvenWithRegisteredComposition(bool through)
+        {
+            using var files = new ScenarioFiles();
+            var (game, train) = StartWithOperationalStock(files);
+            var line = game.lines.Single();
+            var service = game.diagrams.Single();
+            if (through) service.SettingComposition(train, 3, game);
+            else line.ApplyServiceSetting(line.PreviewServiceSetting(train, 3, game), game);
+            var snapshot = game.CaptureSaveSnapshot();
+            snapshot.Lines[0] = snapshot.Lines[0] with { IsExist = false, IsSuspended = true };
+            Assert.ThrowsException<ArgumentException>(() => GameInfo.RestoreSaveSnapshot(snapshot));
+        }
+
+        [TestMethod]
+        public void ZeroTripsWithAssignedStockCanStillBeRestored()
+        {
+            using var files = new ScenarioFiles();
+            var (game, train) = StartWithOperationalStock(files);
+            var line = game.lines.Single();
+            line.ApplyServiceSetting(line.PreviewServiceSetting(train, 3, game), game);
+            var snapshot = game.CaptureSaveSnapshot();
+            // 貨物を優先する戦時の減便では、編成を保持して本数だけが0になることがある。
+            snapshot.Lines[0] = snapshot.Lines[0] with { DailyTrips = 0 };
+            var restored = GameInfo.RestoreSaveSnapshot(snapshot).lines.Single();
+            Assert.IsNotNull(restored.useComposition);
+            Assert.AreEqual((0, line.useCompositionNum), (restored.runningPerDay, restored.useCompositionNum));
+        }
+
+        [DataTestMethod]
         [DataRow("generatorState")]
         [DataRow("twentyYearPhase")]
         public void RejectsMissingRandomStateProperties(string property)
@@ -360,6 +414,16 @@ namespace whr_wpf.Model.Tests
             game.Difficulty = DifficultyLevelEnum.Normal;
             game.StartMode(game.Modes.Single());
             return game;
+        }
+
+        private static (GameInfo Game, IComposition Train) StartWithOperationalStock(ScenarioFiles files)
+        {
+            var game = Start(files);
+            game.Money += 1_000_000;
+            game.lines.Single().Construct(60, RailTypeEnum.Iron, false, RailGaugeEnum.Narrow, 1, TaihisenEnum.Every20km, game);
+            var train = CurrentBehaviorFixture.Stock(game);
+            train.Power = PowerEnum.Diesel;
+            return (game, train);
         }
 
         private static void WriteZip(string path, params (string Name, byte[] Data)[] entries)

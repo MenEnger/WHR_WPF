@@ -90,6 +90,78 @@ namespace whr_wpf.Model.Tests
         }
 
         [TestMethod]
+        public void ThroughChangeRejectsWhenNewDiagramWouldLeaveAnExistingDirectServiceShort()
+        {
+            var game = Game();
+            var line = Line(game);
+            line.Distance = 45;
+            var through = Through(game, line);
+            var train = Stock(game);
+            var replacement = Stock(game, 0);
+            var approval = through.PreviewServiceSetting(replacement, 60, game);
+            line.SettingComposition(train, 60, DiagramType.LimittedExpressPrior, game);
+            var before = (game.Money, train.HeldUnits, replacement.HeldUnits, line.diagram, line.useCompositionNum);
+
+            var midChange = Assert.ThrowsException<ServiceSettingRejectedException>(() => through.ApplyServiceSetting(approval, game));
+            var preview = Assert.ThrowsException<ServiceSettingRejectedException>(() => through.PreviewServiceSetting(replacement, 60, game));
+            Assert.AreEqual(midChange.Failure, preview.Failure);
+            Assert.AreEqual(ServiceSettingTarget.Direct, preview.Failure.Target);
+            Assert.AreEqual(ServiceSettingRejectionReason.StockUnavailable, preview.Failure.Reason);
+            Assert.AreEqual(before, (game.Money, train.HeldUnits, replacement.HeldUnits, line.diagram, line.useCompositionNum));
+            Assert.AreEqual(0, through.runningPerDay);
+
+            var together = game.PreviewServicePlan([new(through, replacement, 60), new(line, train, 60)]);
+            game.ApplyServicePlan(together);
+            Assert.AreEqual(60, through.runningPerDay);
+            Assert.AreEqual(line.CalcUseCompositionNum(train, 60, line.diagram), line.useCompositionNum);
+        }
+
+        [TestMethod]
+        public void DirectChangeRejectsWhenNewDiagramWouldLeaveAnExistingThroughServiceShort()
+        {
+            var game = Game();
+            var line = Line(game);
+            line.Distance = 45;
+            var through = Through(game, line);
+            var train = Stock(game);
+            var replacement = Stock(game);
+            through.SettingComposition(train, 60, game);
+            var before = (game.Money, train.HeldUnits, replacement.HeldUnits, line.diagram, through.useCompositionNum);
+
+            var rejected = Assert.ThrowsException<ServiceSettingRejectedException>(() => line.PreviewServiceSetting(replacement, 60, game));
+            Assert.AreEqual(ServiceSettingTarget.Through, rejected.Failure.Target);
+            Assert.AreEqual(ServiceSettingRejectionReason.StockUnavailable, rejected.Failure.Reason);
+            Assert.AreEqual(before, (game.Money, train.HeldUnits, replacement.HeldUnits, line.diagram, through.useCompositionNum));
+            Assert.AreEqual(0, line.runningPerDay);
+            var smaller = line.PreviewServiceSetting(replacement, 1, game);
+            line.ApplyServiceSetting(smaller, game);
+            Assert.AreEqual(1, line.runningPerDay);
+            Assert.AreEqual(before.Item5, through.useCompositionNum);
+        }
+
+        [TestMethod]
+        public void TwoThroughServicesSharingAnUpgradedDiagramCheckTheUneditedAllocation()
+        {
+            var game = Game();
+            var line = Line(game);
+            line.Distance = 45;
+            var retained = Through(game, line);
+            retained.Name = "既存系統";
+            var edited = Through(game, line);
+            var first = Stock(game);
+            var second = Stock(game);
+            retained.SettingComposition(first, 60, game);
+            var before = (game.Money, first.HeldUnits, second.HeldUnits, line.diagram, retained.useCompositionNum);
+
+            var rejected = Assert.ThrowsException<ServiceSettingRejectedException>(() => edited.SettingComposition(second, 60, game));
+            Assert.AreEqual("既存系統", rejected.Failure.TargetName);
+            Assert.AreEqual(ServiceSettingTarget.Through, rejected.Failure.Target);
+            Assert.AreEqual(ServiceSettingRejectionReason.StockUnavailable, rejected.Failure.Reason);
+            Assert.AreEqual(before, (game.Money, first.HeldUnits, second.HeldUnits, line.diagram, retained.useCompositionNum));
+            Assert.AreEqual(0, edited.runningPerDay);
+        }
+
+        [TestMethod]
         public void ThroughCapacityRejectionLeavesEarlierCandidateChangesUnapplied()
         {
             var game = Game();

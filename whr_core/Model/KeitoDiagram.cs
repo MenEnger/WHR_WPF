@@ -340,6 +340,7 @@ namespace whr_wpf.Model
 			ValidateCompositionAcceptable(newComposition, gameInfo);
 
 			int required = CalcUseCompositionNum(newComposition, runningPerDay, lineDiagramPairs);
+			gameInfo.CheckUneditedAllocations(lineDiagramPairs, _ => false, service => ReferenceEquals(service, this));
 			return (lineDiagramPairs, required, ServiceStockAvailability.For(required, newComposition, useComposition, useCompositionNum));
 		}
 
