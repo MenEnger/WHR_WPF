@@ -10,6 +10,16 @@ module.exports = async function testMapMenu(browser, url) {
         const menu = page.getByRole("region", { name: "地図の操作" });
         const detail = page.getByRole("region", { name: "選択した駅または路線" });
         const discover = page.getByRole("button", { name: "地図メニュー", exact: true });
+        const viewport = page.locator(".map-viewport");
+        await viewport.scrollIntoViewIfNeeded();
+        const view = await viewport.boundingBox();
+        await page.mouse.move(view.x + view.width * .4, view.y + view.height * .4);
+        await page.mouse.wheel(0, -100);
+        await page.getByText("150%", { exact: true }).waitFor();
+        const mapPoint = await viewport.evaluate(element =>
+            (element.scrollLeft + .4 * element.clientWidth) / element.firstElementChild.clientWidth);
+        assert.ok(Math.abs(mapPoint - .4) < .02);
+        await page.getByRole("button", { name: "全体表示", exact: true }).click();
         const technology = page.getByRole("button", { name: "技術投資", exact: true });
         await technology.focus();
         await technology.press("Shift+F10");
@@ -75,12 +85,41 @@ module.exports = async function testMapMenu(browser, url) {
     try {
         await mobile.goto(url);
         await mobile.getByRole("button", { name: "経営を始める" }).tap();
-        await mobile.getByRole("button", { name: "地図を拡大", exact: true }).tap();
         const viewport = mobile.locator(".map-viewport");
+        await viewport.scrollIntoViewIfNeeded();
+        const area = await viewport.boundingBox();
+        const session = await mobile.context().newCDPSession(mobile);
+        const points = gap => [-gap, gap].map(offset => ({
+            x: area.x + area.width / 2 + offset, y: area.y + area.height / 2
+        }));
+        const gesture = (type, touchPoints) => session.send("Input.dispatchTouchEvent", { type, touchPoints });
+        await gesture("touchStart", points(25));
+        await gesture("touchMove", points(48));
+        await gesture("touchEnd", []);
+        await mobile.getByText("150%", { exact: true }).waitFor();
+        await gesture("touchStart", points(48));
+        await gesture("touchMove", points(25));
+        await gesture("touchEnd", []);
+        await mobile.getByText("100%", { exact: true }).waitFor();
+        const outsideMovePrevented = await viewport.evaluate(element => {
+            const inside = new Touch({ identifier: 1, target: element, clientX: 30, clientY: 30 });
+            const second = new Touch({ identifier: 2, target: element, clientX: 70, clientY: 30 });
+            const outside = new Touch({ identifier: 3, target: document.body, clientX: 260, clientY: 30 });
+            const send = (target, type, touches) =>
+                target.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches }));
+            send(element, "touchstart", [inside, second]);
+            send(element, "touchend", [inside]);
+            send(document.body, "touchstart", [inside, outside]);
+            return !send(document.body, "touchmove", [inside, outside]);
+        });
+        assert.equal(outsideMovePrevented, false);
+        await mobile.getByText("100%", { exact: true }).waitFor();
+        await mobile.getByRole("group", { name: "鉄道路線図の地図" }).getByRole("button", { name: "白浦", exact: true }).tap();
+        await mobile.getByRole("heading", { name: "白浦 駅" }).waitFor();
+        await mobile.getByRole("button", { name: "地図を拡大", exact: true }).tap();
         await viewport.scrollIntoViewIfNeeded();
         const beforeSwipe = await viewport.evaluate(element => element.scrollLeft);
         const bounds = await viewport.boundingBox();
-        const session = await mobile.context().newCDPSession(mobile);
         const touch = (type, x) => session.send("Input.dispatchTouchEvent", {
             type, touchPoints: x == null ? [] : [{ x, y: bounds.y + bounds.height / 2 }]
         });

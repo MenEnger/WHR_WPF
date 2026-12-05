@@ -164,7 +164,7 @@ whr-file-drop .file-drop-message:not(:empty) { margin-top: 4px; color: var(--amb
 [data-track-lanes="3"] { --track-width: 4px; }
 [data-track-lanes="4"] { --track-width: 5px; }
 [data-track-lanes="5"], [data-track-lanes="6"] { --track-width: 6px; }
-.map-viewport { aspect-ratio: 980 / 684; overflow: hidden; }
+.map-viewport { aspect-ratio: 980 / 684; overflow: hidden; touch-action: pan-x pan-y; }
 .map-viewport[data-zoomed] { overflow: auto; user-select: none; }
 .map-viewport[data-dragging] { cursor: grabbing; }
 .map-viewport[data-dragging] button { cursor: grabbing; }
