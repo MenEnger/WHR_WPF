@@ -174,6 +174,17 @@ function scenarioFiles(project) {
                 opened.set(id, { car, frequency, speed, tracks, rail });
             }
         }
+        // others を持つモードは、unbuilt に挙げた区間を除く残りを同じ設備で開業済みにする。
+        assert.ok(!mode.unbuilt || mode.others, `${mode.name}: unbuilt は others と組で指定する`);
+        const unbuilt = new Set((mode.unbuilt ?? []).flatMap(route => routeIds(route).lines));
+        for (const id of unbuilt) assert.ok(!opened.has(id), `${mode.name}: ${lineRows[id][0]}は開業と未成の両方に指定されている`);
+        if (mode.others) {
+            const [car, frequency, speed, tracks, rail] = mode.others;
+            lineRows.forEach((_, id) => {
+                if (!opened.has(id) && !unbuilt.has(id)) opened.set(id, { car, frequency, speed, tracks, rail });
+            });
+        }
+        const goals = mode.goals ?? {};
         const settings = { ltn: "opened", lk: "rail", lbs: "speed", las: "tracks", ulc: "car", ulcr: "frequency" };
         return [`#mode:${mode.name}`, `year:${mode.year}`, `money:${mode.money}`, `message:${mode.message}`,
             ...(mode.basicYear ? [`modebasicyear:${mode.basicYear}`] : []),
@@ -181,7 +192,9 @@ function scenarioFiles(project) {
             ...mode.technology, ...mode.cars.map(car => `car:${car}`),
             ...Object.entries(settings).map(([key, field]) =>
                 `${key}:${lineRows.map((_, id) => field === "opened" ? Number(opened.has(id)) : (opened.get(id)?.[field] ?? 0)).join(",")}`),
-            `mmoney:${mode.goal}`, `myear:${mode.deadline}`, "#end"];
+            ...(goals.build ? [`mmake:${goals.build}`] : []),
+            ...(goals.speed ? [`mlbs:${goals.speed.join(",")}`] : []),
+            ...(goals.money ? [`mmoney:${goals.money}`] : []), `myear:${mode.deadline}`, "#end"];
     });
     const settings = ["version:3", "basicyear:1955", "season:3", "steamyear:2030", "kamotu:1", "km:13",
         "rpm:100", "linemc:100", "tecc:100", "infoh:1", "map:1", "hojo:1955,1965,150"];

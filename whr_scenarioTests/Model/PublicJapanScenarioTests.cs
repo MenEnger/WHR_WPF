@@ -5,128 +5,260 @@ namespace whr_wpf.Model.Tests
     [TestClass]
     public class PublicJapanScenarioTests
     {
-        [DataTestMethod]
-        [DataRow("港と幹線の復興", 1955, 6)]
-        [DataRow("列島物流の再編", 1985, 13)]
-        public void PublishedScenarioSupportsConstructionServiceAndWeeklyRevenue(string modeName, int year, int operatingLines)
+        private const string Postwar = "新幹線の時代";
+        private const string Reform = "高速網と路線整理";
+        private const string Meiji = "明治日本の鉄道開発";
+
+        // 最重要幹線は青森～東京～大阪～下関～博多の背骨とする（#151）。
+        private static readonly string[] Backbone =
+            ["青森 盛岡 仙台 福島 宇都宮 東京", "東京 横浜 静岡 名古屋 京都 大阪 岡山 広島 下関 小倉 博多"];
+
+        [TestMethod]
+        public void NetworkKeepsStationsRoutesAndPlannedConnections()
         {
-            var game = ScenerioLoadUtil.LoadFile(Path.Combine(AppContext.BaseDirectory, "japan"),
-                map => Assert.IsTrue(File.Exists(map)), new Random(73));
+            var game = Load();
             Assert.AreEqual(41, game.stations.Count);
             Assert.AreEqual(56, game.lines.Count);
             AssertConnectedNetwork(game);
-            Assert.AreEqual(3, game.Modes.Count);
+            CollectionAssert.AreEqual(new[] { Postwar, Reform, Meiji }, game.Modes.Select(mode => mode.Name).ToArray());
             Assert.AreEqual(8, game.longwayList.Count);
             Assert.AreEqual(4, game.diagrams.Count);
             foreach (var demand in game.longwayList) AssertRoute(demand.start, demand.end, demand.route);
             foreach (var diagram in game.diagrams) AssertRoute(diagram.start, diagram.end, diagram.route);
 
-            game.Difficulty = DifficultyLevelEnum.Normal;
-            game.StartMode(game.Modes.Single(mode => mode.Name == modeName));
-            Assert.AreEqual((year, 1, 1), (game.Year, game.Month, game.Week));
-            Assert.AreEqual(1955, game.BasicYear);
-            Assert.AreEqual(operatingLines, game.lines.Count(line => line.IsExist && line.runningPerDay > 0));
-            AssertPlannedConnections(game, "高崎", "東京", "新潟", "長野");
-            AssertPlannedConnections(game, "宮崎", "大分", "鹿児島");
-            AssertPlannedConnections(game, "益田", "鳥取", "下関");
-            Assert.AreEqual("山陰本線", game.lines.Single(line => line.Start.Name == "益田" && line.End.Name == "下関").Name);
+            AssertConnections(game, "高崎", "東京", "新潟", "長野");
+            AssertConnections(game, "宮崎", "大分", "鹿児島");
+            AssertConnections(game, "益田", "鳥取", "下関");
+            AssertConnections(game, "新宮", "大阪", "名古屋");
+            AssertConnections(game, "網走", "旭川", "釧路");
+            Assert.AreEqual("山陰本線", Section(game, "益田", "下関").Name);
+            Assert.AreEqual("釧網本線", Section(game, "釧路", "網走").Name);
+            Assert.AreEqual("総武本線", Section(game, "千葉", "東京").Name);
+            Assert.AreEqual("中央本線", Section(game, "甲府", "名古屋").Name);
+            Assert.AreEqual(LinePropertyType.Alpine, Section(game, "甲府", "名古屋").propertyType);
+            Assert.AreEqual("北陸新幹線", Section(game, "金沢", "長野").Name);
+            Assert.AreEqual(LinePropertyType.Alpine, Section(game, "金沢", "長野").propertyType);
             Assert.IsTrue(game.lines.Any(line => line.Start.Name == "下関" && line.End.Name == "小倉"));
-            AssertPlannedConnections(game, "新宮", "大阪", "名古屋");
-            AssertPlannedConnections(game, "網走", "旭川", "釧路");
-            Assert.AreEqual("釧網本線", game.lines.Single(line => line.Start.Name == "釧路" && line.End.Name == "網走").Name);
-            var branch = game.lines.Single(line => line.Start.Name == "千葉" && line.End.Name == "東京");
-            Assert.AreEqual("総武本線", branch.Name);
-            Assert.IsFalse(branch.IsExist);
+            Assert.IsFalse(game.lines.Any(line => (line.Start.Name, line.End.Name) is ("長野", "名古屋") or ("名古屋", "長野")));
+
+            CollectionAssert.AreEquivalent(BackboneLines(game).ToArray(),
+                game.lines.Where(line => line.grade == LineGrade.MostImportant).ToArray());
+            CollectionAssert.AreEquivalent(new[]
+            {
+                "旭川-稚内", "帯広-釧路", "秋田-盛岡", "長野-新潟", "鳥取-広島", "鳥取-岡山", "高知-松山", "大分-熊本",
+                "大分-宮崎", "宮崎-鹿児島", "旭川-網走", "鳥取-益田", "益田-下関", "大阪-新宮", "新宮-名古屋", "釧路-網走"
+            }, game.lines.Where(line => line.grade == LineGrade.Local).Select(line => $"{line.Start.Name}-{line.End.Name}").ToArray());
+        }
+
+        [DataTestMethod]
+        [DataRow(Postwar, 1955, 1985, 51, 150, null)]
+        [DataRow(Reform, 1985, 2015, 51, 200, 5000000L)]
+        public void PostwarModesStartFromBuiltNetworkWithSpeedGoals(string modeName, int year, int deadline,
+            int operating, int speedGoal, long? moneyGoal)
+        {
+            var game = Start(modeName);
+            Assert.AreEqual((year, 1, 1, 1955, deadline), (game.Year, game.Month, game.Week, game.BasicYear, game.MYear));
+            Assert.AreEqual(operating, game.lines.Count(line => line.IsExist && line.runningPerDay > 0));
+            Assert.AreEqual(operating, game.lines.Count(line => line.IsExist));
+            Assert.AreEqual((LineGoalTargetEnum.MostImportant, speedGoal), game.SelectedMode.goalLineBestSpeed);
+            Assert.AreEqual(moneyGoal, game.SelectedMode.goalMoney);
+            Assert.IsNull(game.SelectedMode.goalLineMake);
+            Assert.IsTrue(BackboneLines(game).All(line => line.IsExist && line.CalcHyokaSpeed() < speedGoal));
+            foreach (var route in new[] { "函館 青森", "岡山 高松", "金沢 長野", "鳥取 広島", "高知 松山" })
+                Assert.IsFalse(Section(game, route.Split(' ')[0], route.Split(' ')[1]).IsExist, route);
+
+            // 未成区間を建設して既存の初期編成で運行できる。需要の少ない区間なので収入は開業済みの幹線で確かめる。
+            var planned = Section(game, "金沢", "長野");
             long budget = game.Money;
-            branch.Construct(60, RailTypeEnum.Iron, false, RailGaugeEnum.Narrow, 1, TaihisenEnum.Every20km, game);
+            planned.Construct(90, RailTypeEnum.Iron, false, RailGaugeEnum.Narrow, 1, TaihisenEnum.Every20km, game);
             Assert.IsTrue(game.Money < budget);
-            var stock = game.compositions.Single(composition => composition.Name == (year == 1955 ? "予備客車" : "地域気動車"));
-            var service = branch.PreviewServiceSetting(stock, 2, game);
-            Assert.AreEqual(0, service.MissingUnits);
-            branch.ApplyServiceSetting(service, game);
-
-            var through = game.diagrams.Single(diagram => diagram.Name == "太平洋連絡急行");
-            var throughStock = game.compositions.Single(composition => composition.Name == (year == 1955 ? "復興形客車" : "沿岸交流形"));
-            var throughService = through.PreviewServiceSetting(throughStock, 1, game);
-            Assert.AreEqual(0, throughService.MissingUnits);
-            through.ApplyServiceSetting(throughService, game);
-
+            var local = game.compositions.Single(composition => composition.Power == PowerEnum.Diesel);
+            planned.ApplyServiceSetting(planned.PreviewServiceSetting(local, 2, game), game);
             game.NextWeek();
             Assert.AreEqual((year, 1, 2), (game.Year, game.Month, game.Week));
-            Assert.AreEqual(2, branch.runningPerDay);
-            Assert.IsTrue(branch.incomeLastWeek > 0);
-            Assert.AreEqual(1, through.runningPerDay);
-
-            var mountainLink = game.lines.Single(line => line.Start.Name == "甲府" && line.End.Name == "名古屋");
-            Assert.AreEqual("中央本線", mountainLink.Name);
-            Assert.IsFalse(mountainLink.IsExist);
-            Assert.AreEqual(LinePropertyType.Alpine, mountainLink.propertyType);
-            mountainLink.Construct(60, RailTypeEnum.Iron, false, RailGaugeEnum.Narrow, 1, TaihisenEnum.Every20km, game);
-            Assert.IsTrue(mountainLink.IsExist);
-            Assert.IsTrue(game.lines.Any(line => line.Start.Name == "甲府" && line.End.Name == "長野"));
-            Assert.IsFalse(game.lines.Any(line => (line.Start.Name == "長野" && line.End.Name == "名古屋") ||
-                (line.Start.Name == "名古屋" && line.End.Name == "長野")));
-
-            var hokurikuLink = game.lines.Single(line => line.Start.Name == "金沢" && line.End.Name == "長野");
-            Assert.AreEqual("北陸新幹線", hokurikuLink.Name);
-            Assert.IsFalse(hokurikuLink.IsExist);
-            Assert.AreEqual(LinePropertyType.Alpine, hokurikuLink.propertyType);
-            Assert.IsTrue(game.lines.Any(line => line.Start.Name == "新潟" && line.End.Name == "金沢"));
-            Assert.IsTrue(game.lines.Any(line => line.Start.Name == "長野" && line.End.Name == "新潟"));
+            Assert.AreEqual(2, planned.runningPerDay);
+            Assert.IsTrue(Section(game, "東京", "横浜").incomeLastWeek > 0);
         }
 
         [TestMethod]
-        public void MeijiStartsWithSteamAndCanExpandAndResume()
+        public void PostwarSpeedGoalNeedsEveryBackboneSection()
         {
-            var game = StartMeiji();
-            Assert.AreEqual((1880, 1880, 1912), (game.Year, game.BasicYear, game.MYear));
-            CollectionAssert.AreEquivalent(new[] { ("東京", "横浜"), ("京都", "大阪") },
-                game.lines.Where(line => line.IsExist).Select(line => (line.Start.Name, line.End.Name)).ToArray());
-            Assert.IsTrue(game.lines.Where(line => line.IsExist).All(line =>
-                !line.IsElectrified.GetValueOrDefault() && line.useComposition.Power == PowerEnum.Steam && line.runningPerDay > 0));
-            var branch = game.lines.Single(line => line.Start.Name == "千葉" && line.End.Name == "東京");
+            var game = Start(Postwar);
+            Assert.AreEqual(210, game.genkaiDenki);
+            var fast = DevelopFastTrain(game, 210);
+            var last = Section(game, "東京", "横浜");
+            RebuildBackbone(game, fast, 200, except: last);
+
+            Assert.IsFalse(game.NextWeek().OfType<GoalsAchievedEvent>().Any());
+            Assert.AreEqual(1985, game.MYear);
+
+            // 評価速度は区間の運行と直通系統の平均。遅い直通列車が残ると目標に届かない。
+            RebuildBackbone(game, fast, 200);
+            game.DevelopVehicle("試験在来電車", 120, PowerEnum.Electricity, CarGaugeEnum.Regular, SeatEnum.Rotatable, CarTiltEnum.None);
+            var slow = game.CreateComposition("試験在来電車", [new KeyValuePair<Car, int>(game.vehicles.Single(car => car.Name == "試験在来電車"), 12)]);
+            var through = game.diagrams.Single(diagram => diagram.Name == "太平洋連絡急行");
+            through.ApplyServiceSetting(through.PreviewServiceSetting(slow, 2, game), game);
+            Assert.IsTrue(Section(game, "東京", "横浜").CalcHyokaSpeed() < 150);
+            Assert.IsFalse(game.NextWeek().OfType<GoalsAchievedEvent>().Any());
+
+            through.ApplyServiceSetting(through.PreviewServiceSetting(fast, 2, game), game);
+            Assert.IsTrue(BackboneLines(game).All(line => line.CalcHyokaSpeed() >= 150));
+
+            // 直通列車の通らない背骨の区間を運行しない週も未達になる。
+            var northEnd = Section(game, "盛岡", "青森");
+            northEnd.ApplyServiceSetting(northEnd.PreviewServiceSetting(fast, 0, game), game);
+            Assert.AreEqual(0, northEnd.TotalNumberTrips(false));
+            Assert.IsFalse(game.NextWeek().OfType<GoalsAchievedEvent>().Any());
+            northEnd.ApplyServiceSetting(northEnd.PreviewServiceSetting(fast, 2, game), game);
+            var achieved = game.NextWeek().OfType<GoalsAchievedEvent>().Single();
+            Assert.AreEqual((1985, 1955 + 420), (achieved.PreviousDeadline, achieved.FreeModeDeadline));
+        }
+
+        [TestMethod]
+        public void ReformGoalNeedsSpeedAndRemainingMoney()
+        {
+            var game = Start(Reform);
+            Assert.AreEqual((270, 400), (game.genkaiDenki, game.genkaiLinear));
+            var fast = DevelopFastTrain(game, 270);
+            RebuildBackbone(game, fast, 270);
+            Assert.IsTrue(BackboneLines(game).All(line => line.CalcHyokaSpeed() >= 200));
+
+            // 週次収支の後で判定するため、境界の差を十分に取る。
+            game.Money = game.SelectedMode.goalMoney!.Value - 100000;
+            Assert.IsFalse(game.NextWeek().OfType<GoalsAchievedEvent>().Any());
+            game.Money = game.SelectedMode.goalMoney!.Value + 100000;
+            Assert.IsTrue(game.NextWeek().OfType<GoalsAchievedEvent>().Any());
+        }
+
+        [TestMethod]
+        public void ReformCanCloseLocalLinesAndBuildLinear()
+        {
+            var game = Start(Reform);
+            var local = Section(game, "旭川", "稚内");
+            Assert.AreEqual(LineGrade.Local, local.grade);
+            local.ReduceOrRemoveLane(game);
+            Assert.IsTrue(local.IsSuspended);
+            Assert.AreEqual(0, local.runningPerDay);
+
+            game.Money += 100000000;
+            game.DevelopVehicle("試験リニア", 400, PowerEnum.LinearMotor, CarGaugeEnum.Regular, SeatEnum.Rotatable, CarTiltEnum.None);
+            var maglev = game.CreateComposition("試験リニア", [new KeyValuePair<Car, int>(game.vehicles.Single(car => car.Name == "試験リニア"), 8)]);
+            var section = Section(game, "東京", "横浜");
+            section.Construct(400, RailTypeEnum.LinearMotor, null, null, 2, TaihisenEnum.Every20km, game);
+            section.ApplyServiceSetting(section.PreviewServiceSetting(maglev, 2, game), game);
+            game.NextWeek();
+            Assert.AreEqual(RailTypeEnum.LinearMotor, section.Type);
+            Assert.IsTrue(section.incomeLastWeek > 0);
+        }
+
+        [TestMethod]
+        public void MeijiStartsWithoutRailwaysAndCanExpandAndResume()
+        {
+            var game = Start(Meiji);
+            Assert.AreEqual((1871, 1871, 1901), (game.Year, game.BasicYear, game.MYear));
+            Assert.AreEqual(0, game.lines.Count(line => line.IsExist));
+            Assert.AreEqual(LineGoalTargetEnum.MostImportant, game.SelectedMode.goalLineMake);
+            Assert.IsNull(game.SelectedMode.goalMoney);
+            Assert.AreEqual(PowerEnum.Steam, game.compositions.Single().Power);
+
+            // 練習（ADR 0099）は、この開始状態の総武本線と唯一の初期編成を使う。
+            var branch = Section(game, "千葉", "東京");
             branch.Construct(45, RailTypeEnum.Iron, false, RailGaugeEnum.Narrow, 1, TaihisenEnum.Every20km, game);
-            var service = branch.PreviewServiceSetting(game.compositions.Single(), 2, game);
-            Assert.AreEqual(0, service.MissingUnits);
-            branch.ApplyServiceSetting(service, game);
+            branch.ApplyServiceSetting(branch.PreviewServiceSetting(game.compositions.Single(), 2, game), game);
             game.NextWeek();
             Assert.IsTrue(branch.incomeLastWeek > 0);
 
             var restored = GameInfo.RestoreSaveSnapshot(game.CaptureSaveSnapshot());
-            Assert.AreEqual((1880, 1880, 1, 2, 1912), (restored.BasicYear, restored.Year, restored.Month, restored.Week, restored.MYear));
+            Assert.AreEqual((1871, 1871, 1, 2, 1901), (restored.BasicYear, restored.Year, restored.Month, restored.Week, restored.MYear));
             Assert.AreEqual(2, restored.lines.Single(line => line.Name == "総武本線").runningPerDay);
+            Assert.AreEqual(LineGoalTargetEnum.MostImportant, restored.SelectedMode.goalLineMake);
         }
 
         [TestMethod]
-        public void MeijiGoalMovesToFreeModeAndUnmetTargetStillExpires()
+        public void MeijiPracticeHasNoGoals()
         {
-            var reached = StartMeiji();
-            reached.Money = reached.SelectedMode.goalMoney!.Value + 10000;
-            Assert.IsTrue(reached.NextWeek().OfType<GoalsAchievedEvent>().Any());
-            Assert.AreEqual(2300, reached.MYear);
-            Assert.AreEqual(1880, GameInfo.RestoreSaveSnapshot(reached.CaptureSaveSnapshot()).BasicYear);
+            // Web版の練習（LocalGameFiles.StartJapanPracticeAsync）と同じく、明治モードの目標を解除して開始する。
+            var game = Load();
+            var mode = game.Modes.Single(mode => mode.Name == Meiji);
+            mode.ClearGoals();
+            game.Difficulty = DifficultyLevelEnum.Normal;
+            game.StartMode(mode);
+            Assert.AreEqual((null, null, (LineGoalTargetEnum?)null, 0, null, 0),
+                (game.SelectedMode.goalLineMake, game.SelectedMode.goalLineManage, game.SelectedMode.goalLineBestSpeed.Item1,
+                    game.SelectedMode.goalLineBestSpeed.Item2, game.SelectedMode.goalMoney, game.SelectedMode.goalTechDevelop.Count));
 
-            var expired = StartMeiji();
-            expired.Year = 1912;
+            game.Money += 100000000;
+            foreach (var line in BackboneLines(game))
+                line.Construct(45, RailTypeEnum.Iron, false, RailGaugeEnum.Narrow, 1, TaihisenEnum.Every20km, game);
+            Assert.IsFalse(game.NextWeek().OfType<GoalsAchievedEvent>().Any());
+        }
+
+        [TestMethod]
+        public void MeijiGoalNeedsWholeBackboneAndUnmetTargetStillExpires()
+        {
+            var reached = Start(Meiji);
+            var last = Section(reached, "小倉", "博多");
+            reached.Money += 100000000;
+            foreach (var line in BackboneLines(reached).Where(line => line != last))
+                line.Construct(45, RailTypeEnum.Iron, false, RailGaugeEnum.Narrow, 1, TaihisenEnum.Every20km, reached);
+            Assert.IsFalse(reached.NextWeek().OfType<GoalsAchievedEvent>().Any());
+            last.Construct(45, RailTypeEnum.Iron, false, RailGaugeEnum.Narrow, 1, TaihisenEnum.Every20km, reached);
+            Assert.IsTrue(reached.NextWeek().OfType<GoalsAchievedEvent>().Any());
+            Assert.AreEqual(1871 + 420, reached.MYear);
+            Assert.AreEqual(1871, GameInfo.RestoreSaveSnapshot(reached.CaptureSaveSnapshot()).BasicYear);
+
+            var expired = Start(Meiji);
+            expired.Year = 1901;
             expired.Month = 12;
             expired.Week = 4;
             var error = Assert.ThrowsException<GameOverException>(() => expired.NextWeek());
-            Assert.AreEqual(new GameOverFailure(GameOverReason.DeadlineExceeded, 1913, 1912), error.Failure);
+            Assert.AreEqual(new GameOverFailure(GameOverReason.DeadlineExceeded, 1902, 1901), error.Failure);
         }
 
-        private static GameInfo StartMeiji()
+        private static GameInfo Load() =>
+            ScenerioLoadUtil.LoadFile(Path.Combine(AppContext.BaseDirectory, "japan"),
+                map => Assert.IsTrue(File.Exists(map)));
+
+        private static GameInfo Start(string modeName)
         {
-            var game = ScenerioLoadUtil.LoadFile(Path.Combine(AppContext.BaseDirectory, "japan"));
+            var game = Load();
             game.Difficulty = DifficultyLevelEnum.Normal;
-            game.StartMode(game.Modes.Single(mode => mode.Name == "明治日本の鉄道開発"));
+            game.StartMode(game.Modes.Single(mode => mode.Name == modeName));
             return game;
         }
 
-        private static void AssertPlannedConnections(GameInfo game, string stationName, params string[] expected)
+        private static Composition DevelopFastTrain(GameInfo game, int speed)
+        {
+            game.Money += 100000000;
+            game.DevelopVehicle("試験高速電車", speed, PowerEnum.Electricity, CarGaugeEnum.Regular, SeatEnum.Rotatable, CarTiltEnum.None);
+            return game.CreateComposition("試験高速電車", [new KeyValuePair<Car, int>(game.vehicles.Single(car => car.Name == "試験高速電車"), 12)]);
+        }
+
+        // 最重要幹線を標準軌・電化・複線で作り直し、高速電車を1日2本走らせる。
+        private static void RebuildBackbone(GameInfo game, Composition fast, int speed, Line? except = null)
+        {
+            game.Money += 100000000;
+            foreach (var line in BackboneLines(game).Where(line => line != except && (line.gauge != RailGaugeEnum.Regular || line.bestSpeed < speed)))
+            {
+                line.Construct(speed, RailTypeEnum.Iron, true, RailGaugeEnum.Regular, 2, TaihisenEnum.Every20km, game);
+                line.ApplyServiceSetting(line.PreviewServiceSetting(fast, 2, game), game);
+            }
+        }
+
+        private static IEnumerable<Line> BackboneLines(GameInfo game)
+        {
+            foreach (var stops in Backbone.Select(route => route.Split(' ')))
+                for (int i = 1; i < stops.Length; i++)
+                    yield return Section(game, stops[i - 1], stops[i]);
+        }
+
+        private static Line Section(GameInfo game, string a, string b) =>
+            game.lines.Single(line => (line.Start.Name, line.End.Name) == (a, b) || (line.Start.Name, line.End.Name) == (b, a));
+
+        private static void AssertConnections(GameInfo game, string stationName, params string[] expected)
         {
             var station = game.stations.Single(item => item.Name == stationName);
-            var connections = game.lines.Where(line => line.Start == station || line.End == station).ToArray();
-            Assert.IsTrue(connections.All(line => !line.IsExist));
+            var connections = game.lines.Where(line => line.Start == station || line.End == station);
             CollectionAssert.AreEquivalent(expected, connections.Select(line =>
                 (line.Start == station ? line.End : line.Start).Name).ToArray());
         }

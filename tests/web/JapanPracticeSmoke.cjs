@@ -8,7 +8,7 @@ module.exports = async function testJapanPractice(browser, url) {
         assert.equal(await choices.getByRole("button").first().textContent(), "列島幹線");
         await choices.getByRole("button", { name: "列島幹線", exact: true }).click();
         const mode = page.getByLabel("モード");
-        await mode.selectOption({ label: "列島物流の再編" });
+        await mode.selectOption({ label: "高速網と路線整理" });
         await page.getByRole("button", { name: "練習を始める" }).click();
         await page.getByRole("heading", { name: "列島幹線の練習" }).waitFor();
         assert.equal(await page.getByRole("button", { name: "セーブ", exact: true }).isDisabled(), true);
@@ -50,11 +50,11 @@ module.exports = async function testJapanPractice(browser, url) {
         await page.getByRole("button", { name: "練習を終了する" }).click();
         await page.getByRole("button", { name: "タイトルに戻る" }).click();
         await page.getByRole("heading", { name: "列島幹線", exact: true }).waitFor();
-        assert.equal(await mode.evaluate(select => select.selectedOptions[0].textContent), "列島物流の再編");
+        assert.equal(await mode.evaluate(select => select.selectedOptions[0].textContent), "高速網と路線整理");
         await page.getByRole("button", { name: "経営を始める" }).click();
         await page.getByText("1985年1月・第1週").waitFor();
         const map = page.getByRole("group", { name: "鉄道路線図の地図" });
-        assert.equal(await map.getByRole("button", { name: "総武本線 千葉〜東京", exact: true }).getAttribute("data-map-route"), "planned");
+        assert.equal(await map.getByRole("button", { name: "北陸新幹線 金沢〜長野", exact: true }).getAttribute("data-map-route"), "planned");
     } finally {
         await page.close();
     }

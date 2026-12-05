@@ -1,0 +1,121 @@
+using whr_wpf.Model;
+using whr_wpf.Util;
+
+// 使い方: dotnet run -c Release --project scripts/scenarios/japan-era-playtest -- [難易度] [シード...]
+// ソリューション外のため、Coreの公開APIを変えたときは手動でビルドを確認する。
+// 各モードを「放置」と、想定攻略を機械的に行う「操作」で期限まで進め、達成時期を出力する。
+// csproj で出力先へコピーした生成済みシナリオを読む。
+var scenario = Path.Combine(AppContext.BaseDirectory, "japan");
+var difficulty = args.Length > 0 ? Enum.Parse<DifficultyLevelEnum>(args[0]) : DifficultyLevelEnum.Normal;
+int[] seeds = args.Length > 1 ? args.Skip(1).Select(int.Parse).ToArray() : [73, 211, 5, 17, 99];
+var modes = ScenerioLoadUtil.LoadFile(scenario, null, new Random(1)).Modes.Select(mode => mode.Name).ToArray();
+
+foreach (var modeName in modes)
+foreach (var play in new[] { false, true })
+foreach (var seed in seeds)
+{
+    var game = ScenerioLoadUtil.LoadFile(scenario, null, new Random(seed));
+    game.Difficulty = difficulty;
+    game.StartMode(game.Modes.Single(mode => mode.Name == modeName));
+    var strategy = play ? Strategy.For(modeName) : null;
+    string result = "未達";
+    try
+    {
+        while (true)
+        {
+            strategy?.Invoke(game);
+            if (game.NextWeek().OfType<GoalsAchievedEvent>().Any()) { result = $"{game.Year}年{game.Month}月に達成"; break; }
+        }
+    }
+    catch (GameOverException error) { result = $"{error.Failure.Year}年に終了（{error.Failure.Reason}）"; }
+    var backbone = game.lines.Where(line => line.grade == LineGrade.MostImportant).ToArray();
+    Console.WriteLine($"{modeName}\t{(play ? "操作" : "放置")}\tシード{seed}\t{result}\t所持金{game.Money / 1000}億円\t" +
+        $"最重要幹線{backbone.Count(line => line.IsExist)}/{backbone.Length}区間\t最低評価速度{backbone.Min(line => line.CalcHyokaSpeed())} km/h");
+}
+
+/// <summary>想定攻略を単純化した操作。上手な遊び方ではなく、達成可能性の下限を見る。</summary>
+static class Strategy
+{
+    // 最重要幹線を、東海道→東北→山陽・鹿児島の順に扱う。
+    private static readonly string[] Backbone =
+        ["東京 横浜 静岡 名古屋 京都 大阪", "東京 宇都宮 福島 仙台 盛岡 青森", "大阪 岡山 広島 下関 小倉 博多"];
+
+    public static Action<GameInfo> For(string mode) => mode switch
+    {
+        "明治日本の鉄道開発" => game => { Extend(game); if (BackboneLines(game).Take(5).All(line => line.IsExist)) Plan(game); },
+        "新幹線の時代" => game => { Rebuild(game, 210, 150); Plan(game); },
+        "高速網と路線整理" => game => { Rebuild(game, 270, 200); CloseLocalDeficits(game); Plan(game); },
+        _ => throw new ArgumentException(mode)
+    };
+
+    private static IEnumerable<Line> BackboneLines(GameInfo game)
+    {
+        foreach (var stops in Backbone.Select(route => route.Split(' ')))
+            for (int i = 1; i < stops.Length; i++)
+                yield return game.lines.Single(line => (line.Start.Name, line.End.Name) == (stops[i - 1], stops[i])
+                    || (line.Start.Name, line.End.Name) == (stops[i], stops[i - 1]));
+    }
+
+    // 毎月、自動ダイヤ案の購入額が所持金の半分以下なら適用する。
+    private static void Plan(GameInfo game)
+    {
+        if (game.Week != 1) return;
+        try
+        {
+            var quote = game.PreviewAutomaticServicePlan();
+            if (quote.Cost <= game.Money / 2) game.ApplyServicePlan(quote);
+        }
+        catch (ServiceSettingRejectedException) { }
+    }
+
+    // 明治: 東海道から順に、45 km/hの非電化狭軌単線で敷設する。東海道の全通までは運行しない。
+    private static void Extend(GameInfo game)
+    {
+        var next = BackboneLines(game).FirstOrDefault(line => !line.IsExist);
+        if (next is null) return;
+        long cost = next.CalcConstructCost(45, 1, RailTypeEnum.Iron, RailGaugeEnum.Narrow, false, TaihisenEnum.Every20km, game);
+        if (game.Money > cost + 5000)
+            next.Construct(45, RailTypeEnum.Iron, false, RailGaugeEnum.Narrow, 1, TaihisenEnum.Every20km, game);
+    }
+
+    // 戦後: 標準軌電車を開発し、最重要幹線を標準軌・電化・複線で作り直す。
+    // 速度目標に届かない区間は高速編成へ差し替え、必要なら線増する。
+    private static void Rebuild(GameInfo game, int speed, int goal)
+    {
+        string name = $"高速{speed}";
+        if (!game.vehicles.Any(vehicle => vehicle.Name == name))
+        {
+            game.DevelopVehicle(name, speed, PowerEnum.Electricity, CarGaugeEnum.Regular, SeatEnum.Rotatable, CarTiltEnum.None);
+            game.CreateComposition(name, [new KeyValuePair<Car, int>(game.vehicles.Single(vehicle => vehicle.Name == name), 12)]);
+        }
+        var target = BackboneLines(game).FirstOrDefault(line => !(line.gauge == RailGaugeEnum.Regular && line.bestSpeed >= speed));
+        if (target is not null)
+        {
+            long cost = target.CalcConstructCost(speed, 2, RailTypeEnum.Iron, RailGaugeEnum.Regular, true, TaihisenEnum.Every20km, game);
+            if (game.Money > cost + 50000)
+                target.Construct(speed, RailTypeEnum.Iron, true, RailGaugeEnum.Regular, 2, TaihisenEnum.Every20km, game);
+        }
+        if (game.Week != 3) return;
+        var fast = game.compositions.Single(composition => composition.Name == name);
+        foreach (var line in BackboneLines(game).Where(line => line.gauge == RailGaugeEnum.Regular && line.bestSpeed >= speed && line.CalcHyokaSpeed() < goal))
+        {
+            try
+            {
+                if (line.LaneNum < 4 && line.CanAddLane() && game.Money > line.CalcAddLaneCost(game) + 50000) line.AddLane(game);
+                int trips = Math.Max(1, Math.Min(line.runningPerDay, line.GenkaiHonsuuUnderCurrent(game.genkaikyoyo)));
+                var quote = line.PreviewServiceSetting(fast, trips, game);
+                if (quote.Cost < game.Money / 4) line.ApplyServiceSetting(quote, game);
+            }
+            catch (ServiceSettingRejectedException) { }
+        }
+    }
+
+    // 1985: 毎年6月、前週が赤字の地方線を休止する。
+    private static void CloseLocalDeficits(GameInfo game)
+    {
+        if (game.Month != 6 || game.Week != 1) return;
+        foreach (var line in game.lines.Where(line => line.IsExist && line.grade == LineGrade.Local
+            && line.incomeLastWeek - line.outlayLastWeek < 0).ToList())
+            while (line.IsExist && line.CanReduceOrRemoveLane()) line.ReduceOrRemoveLane(game);
+    }
+}
