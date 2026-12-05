@@ -93,6 +93,10 @@
                     <div><dt>累計収支</dt><dd>@GameText.Yen(routeDetails.totalBalance)</dd></div>
                 }
             </dl>
+            @if (History is not null)
+            {
+                <WeeklyTrends @key="(routeDetails, typeof(WeeklyTrends))" Observations="History.ForLine(routeDetails)" />
+            }
             @if (CanOperate)
             {
                 <RouteWorks @key="routeDetails" Game="Game" Route="routeDetails" Applied="Applied" />
@@ -120,6 +124,7 @@
     [Parameter, EditorRequired] public IReadOnlyList<Line> Lines { get; set; } = [];
     [Parameter, EditorRequired] public GameInfo Game { get; set; } = default!;
     [Parameter] public bool CanOperate { get; set; }
+    [Parameter] public WeeklyHistory? History { get; set; }
     [Parameter] public EventCallback Applied { get; set; }
     [Parameter] public Station? SelectedStation { get; set; }
     [Parameter] public Line? SelectedLine { get; set; }

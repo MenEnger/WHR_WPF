@@ -36,12 +36,17 @@
             <p>@(FreeMode ? "目標なし（フリーモード）" : GameText.Goals(Game.SelectedMode, Game.MYear))</p>
         </div>
     </div>
+    @if (History is not null)
+    {
+        <WeeklyTrends Observations="History.ForNetwork()" Network="true" />
+    }
 </section>
 
 @code {
     [Parameter] public EventCallback Close { get; set; }
     [Parameter, EditorRequired] public GameInfo Game { get; set; } = default!;
     [Parameter] public bool FreeMode { get; set; }
+    [Parameter] public WeeklyHistory? History { get; set; }
 
     private SpecialTechnology[] Developed
     {

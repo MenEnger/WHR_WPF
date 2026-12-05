@@ -214,7 +214,8 @@
         }
         @if (showGameOverview)
         {
-            <GameOverview Game="game" FreeMode="freeMode" Close='() => ClosePanel(() => showGameOverview = false, "game-overview")' />
+            <GameOverview Game="game" FreeMode="freeMode" History="weeklyHistory"
+                Close='() => ClosePanel(() => showGameOverview = false, "game-overview")' />
         }
         <TechnologyInvestment Game="game" Visible="showTechnology" Locked="ControlsLocked"
             Close='() => ClosePanel(() => showTechnology = false, "technology-investment")' />
@@ -297,7 +298,7 @@
                     BackgroundUrl="@CurrentMapUrl" ShowStationNames="showStationNames"
                     SelectStation="ChooseStation" SelectLine="ChooseLine" OpenMenu="OpenMapMenu" />
             </section>
-            <NetworkPanel @ref="networkPanel" Game="game" Stations="visibleStations" Lines="game.lines" SelectedStation="selectedStation" SelectedLine="selectedLine"
+            <NetworkPanel @ref="networkPanel" Game="game" History="weeklyHistory" Stations="visibleStations" Lines="game.lines" SelectedStation="selectedStation" SelectedLine="selectedLine"
                 ShowRoutes="showRoutes" ChangeList="ChangeList" SelectStation="ChooseStationFromList" SelectLine="ChooseLineFromList"
                 CanOperate="@(!ControlsLocked)" Applied="StateHasChanged" />
         </div>
@@ -326,6 +327,7 @@
     private string? mapActionPanel, panelTriggerFocus;
     private bool mobileMenuOpen;
     private NetworkPanel? networkPanel;
+    private readonly WeeklyHistory weeklyHistory = new();
     private string? servicePlanNotice;
     private MultiWeekAdvance? activeAdvance;
     private string? batchSummary;
@@ -722,7 +724,11 @@
         batchSummary = null;
         try
         {
-            CaptureEvents(game.NextWeek());
+            var date = GameText.Date(game);
+            int economy = game.CalcEconomicIndex();
+            var received = game.NextWeek();
+            weeklyHistory.Record(game, date, economy);
+            CaptureEvents(received);
         }
         catch (GameOverException error)
         {
@@ -754,7 +760,11 @@
             {
                 // 週の境界でブラウザに制御を返し、中断操作や描画を処理する。
                 await Task.Delay(1);
+                var date = GameText.Date(game);
+                int economy = game.CalcEconomicIndex();
+                int completed = advance.CompletedWeeks;
                 advance.AdvanceOneWeek();
+                if (advance.CompletedWeeks > completed) weeklyHistory.Record(game, date, economy);
                 if (advance.CompletedWeeks % 8 == 0) StateHasChanged();
             }
             batchSummary = $"{advance.CompletedWeeks}週完了。{GameText.StopMessage(advance.StopReason.Value)}";
@@ -805,6 +815,7 @@
         saveNotice = null;
         saveFailed = false;
         events.Clear();
+        weeklyHistory.Clear();
         hasAdvanced = freeMode = confirmExit = false;
         mapNumber = 1;
         showStationNames = true;

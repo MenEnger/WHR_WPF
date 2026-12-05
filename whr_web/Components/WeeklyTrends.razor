@@ -1,0 +1,43 @@
+<details class="route-works weekly-trends">
+    <summary>週次の推移</summary>
+    <p class="vehicle-hint">このプレイで進めた直近48週を表示します。セーブを読み込むと記録を開始し直します。</p>
+    @if (Observations.Count == 0)
+    {
+        <p>週送り後に実績が表示されます。</p>
+    }
+    else
+    {
+        <p class="vehicle-hint">@Observations[0].Date から @Observations[^1].Date（グラフは左から右）</p>
+        <TrendBars Title="差引収支" Values="Observations.Select(item => item.Balance).ToArray()" />
+        <TrendBars Title="延べ乗車数" Values="Observations.Select(item => (decimal?)item.Passengers).ToArray()" />
+        @if (Network)
+        {
+            <TrendBars Title="経済動向指数" Values="Observations.Select(item => (decimal?)item.Economy).ToArray()" />
+        }
+        <details>
+            <summary>週別の数値</summary>
+            <div class="financial-scroll" tabindex="0" role="region" aria-label="週別の数値">
+                <table class="financial-table">
+                    <thead><tr><th scope="col">週</th><th scope="col">差引収支</th><th scope="col">延べ乗車数</th>
+                        @if (Network) { <th scope="col">経済動向指数</th> }
+                    </tr></thead>
+                    <tbody>
+                    @foreach (var week in Observations)
+                    {
+                        <tr><th scope="row">@week.Date</th>
+                            <td>@(week.Balance is { } balance ? GameText.Yen(balance) : "—")</td>
+                            <td>@(week.Passengers is { } passengers ? $"{passengers:N0} 人" : "—")</td>
+                            @if (Network) { <td>@week.Economy</td> }
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </details>
+    }
+</details>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<WeeklyHistory.Observation> Observations { get; set; } = [];
+    [Parameter] public bool Network { get; set; }
+}

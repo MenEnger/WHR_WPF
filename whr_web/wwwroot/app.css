@@ -290,6 +290,12 @@ whr-file-drop .file-drop-message:not(:empty) { margin-top: 4px; color: var(--amb
 .notice div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .notice.error { color: #ffe0c0; border-color: #976244; background: #422c2b; }
 .notice.events { list-style-position: inside; }
+.weekly-trends { margin-top: 14px; }
+.trend-chart { margin: 8px 0; max-width: 520px; }
+.trend-chart svg { display: block; width: 100%; background: #101e29; border-radius: 6px; }
+.trend-axis { stroke: var(--muted); stroke-width: .7; }
+.trend-gain { fill: var(--accent); }
+.trend-loss { fill: var(--amber); }
 .boot { padding: 2rem; color: var(--muted); }
 #blazor-error-ui { display: none; position: fixed; inset: auto 0 0; z-index: 5; background: #592f2a; padding: 12px; }
 #blazor-error-ui a { margin-left: 8px; color: #fff; }

@@ -1,0 +1,33 @@
+<figure class="trend-chart">
+    <figcaption>@Title</figcaption>
+    @if (Values.All(value => !value.HasValue))
+    {
+        <p>この区間の開業後の記録はありません。</p>
+    }
+    else
+    {
+        var minimum = Math.Min(0m, Values.Min() ?? 0m);
+        var maximum = Math.Max(0m, Values.Max() ?? 0m);
+        var height = Math.Max(1m, maximum - minimum);
+        var baseline = 64m - 60m * (0m - minimum) / height;
+        var barStep = 312m / Values.Length;
+        <svg viewBox="0 0 320 68" role="img" aria-label="@(Title + "の推移。数値は下の表にあります。")">
+            <line x1="4" x2="316" y1="@Number(baseline)" y2="@Number(baseline)" class="trend-axis" />
+            @for (int index = 0; index < Values.Length; index++)
+            {
+                if (Values[index] is not { } value) continue;
+                decimal position = 64m - 60m * (value - minimum) / height;
+                <rect x="@Number(4m + index * barStep)" y="@Number(Math.Min(position, baseline))"
+                      width="@Number(Math.Max(1m, barStep - 2m))" height="@Number(Math.Max(1m, Math.Abs(position - baseline)))"
+                      class="@(value < 0 ? "trend-loss" : "trend-gain")" />
+            }
+        </svg>
+    }
+</figure>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public decimal?[] Values { get; set; } = [];
+
+    private static string Number(decimal number) => number.ToString("0.##", CultureInfo.InvariantCulture);
+}
