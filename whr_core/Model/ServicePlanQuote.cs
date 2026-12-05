@@ -15,7 +15,8 @@ namespace whr_wpf.Model
     {
         internal ServicePlanQuote(GameInfo game, ImmutableArray<ServicePlanAssignment> assignments,
             ImmutableArray<(ServicePlanChange Change, Line Line)> sections, ImmutableArray<(Line Line, DiagramType Diagram)> diagrams,
-            ImmutableArray<ServicePlanStock> stock, long cost, bool includeRetainedFreight)
+            ImmutableArray<ServicePlanStock> stock, long cost, bool includeRetainedFreight,
+            ImmutableArray<ServiceSettingFailure> skippedThroughServices)
         {
             Game = game;
             Assignments = assignments;
@@ -24,12 +25,15 @@ namespace whr_wpf.Model
             Stock = stock;
             Cost = cost;
             IncludeRetainedFreight = includeRetainedFreight;
+            SkippedThroughServices = skippedThroughServices.IsDefault ? [] : skippedThroughServices;
             Purchases = stock.Where(item => item.PurchaseQuantity > 0)
                 .Select(item => new ServicePlanPurchase(item.Composition, item.PurchaseQuantity, item.Cost)).ToImmutableArray();
         }
 
         public ImmutableArray<ServicePlanAssignment> Assignments { get; }
         public ImmutableArray<ServicePlanPurchase> Purchases { get; }
+        /// <summary>経路全体に合う編成候補がなく、自動見積もりで変更対象から外した系統。</summary>
+        public ImmutableArray<ServiceSettingFailure> SkippedThroughServices { get; }
         public long Cost { get; }
 
         internal GameInfo Game { get; }

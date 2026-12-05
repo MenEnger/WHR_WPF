@@ -2,6 +2,16 @@
     <header class="panel-title"><h2 id="automatic-service-heading" tabindex="-1" @ref="heading">自動ダイヤ設定</h2>
         <PanelCloseButton PanelName="自動ダイヤ設定" Close="Close" /></header>
     <ServicePlanReview Quote="quote" AvailableMoney="Game.Money" />
+    @if (quote is { SkippedThroughServices.Length: > 0 } proposal)
+    {
+        <p>経路全体に合う編成候補がないため、次の系統は変更しません。</p>
+        <ul aria-label="自動見積もりの対象外の系統">
+            @foreach (var service in proposal.SkippedThroughServices)
+            {
+                <li>@service.TargetName</li>
+            }
+        </ul>
+    }
     @if (error is not null || NeedsFunds)
     {
         <p class="notice error" role="alert">@(error ?? "追加編成を購入する資金が不足しています。")</p>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
 using System.Numerics;
 using whr_wpf.Util;
@@ -18,7 +19,12 @@ namespace whr_wpf.Model
             var services = diagrams.Where(through => through.route is { Count: > 0 } && through.route.All(demand.ContainsKey))
                 .Select(through => new AutomaticService(null, through, through.route))
                 .Concat(lines.Where(demand.ContainsKey).Select(line => new AutomaticService(line, null, [line]))).ToArray();
-            var targets = services.Where(target => target.Sections.Keys.Any(section => demand[section] > 0)).ToArray();
+            var candidates = services.Where(target => target.Sections.Keys.Any(section => demand[section] > 0))
+                .ToDictionary(target => target, target => compositions.Where(composition => IsAutomaticCandidate(target, composition)).ToArray());
+            var skipped = candidates.Where(pair => pair.Key.Line is null && pair.Value.Length == 0)
+                .Select(pair => pair.Key.Failure(ServiceSettingRejectionReason.NoCompatibleComposition)).ToImmutableArray();
+            var targets = candidates.Where(pair => pair.Key.Line is not null || pair.Value.Length > 0)
+                .Select(pair => pair.Key).ToArray();
             foreach (var retained in services.Except(targets).Where(item => item.PreviousTrips > 0 && item.PreviousComposition is not null))
             {
                 retained.IsRetained = true;
@@ -32,7 +38,7 @@ namespace whr_wpf.Model
                     released[previous] = released.GetValueOrDefault(previous) + target.PreviousUnits;
             }
             foreach (var target in targets)
-                target.Composition = SelectAutomaticComposition(target, demand, released);
+                target.Composition = SelectAutomaticComposition(target, demand, released, candidates[target]);
 
             var trips = demand.Keys.ToDictionary(line => line,
                 line => (long)line.runningPerDay + line.belongingKeitoDiagrams.Sum(through => (long)through.runningPerDay));
@@ -75,7 +81,7 @@ namespace whr_wpf.Model
             }
 
             var quote = PreviewServicePlan(targets.Where(target => target.Trips > 0).Select(target => target.ToChange()),
-                includeRetainedFreight: true);
+                includeRetainedFreight: true, skippedThroughServices: skipped);
             foreach (var assignment in quote.Assignments)
             {
                 int limit = assignment.Change.Line is null ? AutomaticThroughUnitLimit : AutomaticDirectUnitLimit;
@@ -205,8 +211,20 @@ namespace whr_wpf.Model
             return (int)BigInteger.Clamp(estimate * multiplier, 0, int.MaxValue);
         }
 
+        private bool IsAutomaticCandidate(AutomaticService target, IComposition composition)
+        {
+            if (composition.BestSpeed < 2 || Capacity(composition, 1) <= 0
+                || composition.Power == PowerEnum.Steam && !IsSteamAvailable()) return false;
+            try
+            {
+                foreach (var line in target.Sections.Keys) line.ValidateCompositionAcceptable(composition, this);
+                return true;
+            }
+            catch (CompositionNotAppliedException) { return false; }
+        }
+
         private IComposition SelectAutomaticComposition(AutomaticService target, Dictionary<Line, int> demand,
-            Dictionary<IComposition, long> released)
+            Dictionary<IComposition, long> released, IComposition[] candidates)
         {
             int nominalCapacity = Math.Max(1, target.Sections.Keys.Min(line => line.CalcGenkaiHonsuu(
                 line.LaneNum < 4 ? DiagramType.LimittedExpressPrior : DiagramType.Parallel, genkaikyoyo)));
@@ -214,16 +232,8 @@ namespace whr_wpf.Model
             int trackSpeed = target.Sections.Keys.Min(line => line.bestSpeed);
             IComposition selected = null;
             int bestPenalty = int.MaxValue;
-            foreach (var composition in compositions)
+            foreach (var composition in candidates)
             {
-                if (composition.BestSpeed < 2 || Capacity(composition, 1) <= 0
-                    || composition.Power == PowerEnum.Steam && !IsSteamAvailable()) continue;
-                try
-                {
-                    foreach (var line in target.Sections.Keys) line.ValidateCompositionAcceptable(composition, this);
-                }
-                catch (CompositionNotAppliedException) { continue; }
-
                 long available = composition.HeldUnits + released.GetValueOrDefault(composition);
                 int penalty = AutomaticCompositionPenalty(composition, available, trackSpeed, desiredCapacity);
                 if (penalty <= bestPenalty)
@@ -273,9 +283,11 @@ namespace whr_wpf.Model
 
             internal ServicePlanChange ToChange() => Line is null ? new(through, Composition, Trips) : new(Line, Composition, Trips);
 
-            internal ServiceSettingRejectedException Reject(ServiceSettingRejectionReason reason) =>
-                new(new(Line is null ? ServiceSettingTarget.Through : ServiceSettingTarget.Direct, reason,
-                    Line is null ? through.Name : Line.Name, Trips));
+            internal ServiceSettingFailure Failure(ServiceSettingRejectionReason reason) =>
+                new(Line is null ? ServiceSettingTarget.Through : ServiceSettingTarget.Direct, reason,
+                    Line is null ? through.Name : Line.Name, Trips);
+
+            internal ServiceSettingRejectedException Reject(ServiceSettingRejectionReason reason) => new(Failure(reason));
         }
     }
 }

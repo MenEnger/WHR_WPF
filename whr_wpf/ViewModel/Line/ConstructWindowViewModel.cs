@@ -163,9 +163,11 @@ namespace whr_wpf.ViewModel
 									gameInfo);
 		}
 
-		public void Construct()
+		public void Construct() => ConstructWithServiceSuspensions();
+
+		private LineConstructionServiceImpact ConstructWithServiceSuspensions()
 		{
-			Line.Construct(
+			return Line.ConstructWithServiceSuspensions(
 						BestSpeed,
 						RailType.RailType,
 						RailType.IsElectrified,
@@ -321,16 +323,28 @@ namespace whr_wpf.ViewModel
 			override public void Execute(object parameter)
 			{
 				//確認
-				MessageBoxResult constructConfirm = MessageBox.Show($"{MoneyDisplayFormatter.Format(vm.CalcCost())}の資金が必要です。建造しますか？", "路線建造", MessageBoxButton.YesNo);
+				var confirmation = $"{MoneyDisplayFormatter.Format(vm.CalcCost())}の資金が必要です。建造しますか？";
+				if (vm.Line.IsExist) confirmation += "\n新しい設備に合わない運行は運休し、編成を返却します。";
+				MessageBoxResult constructConfirm = MessageBox.Show(confirmation, "路線建造", MessageBoxButton.YesNo);
 				if (constructConfirm == MessageBoxResult.Yes)
 				{
 					try
 					{
-						vm.Construct();
+						var impact = vm.ConstructWithServiceSuspensions();
+						if (impact.DirectSuspended || impact.SuspendedThroughNames.Length > 0)
+						{
+							var suspended = impact.SuspendedThroughNames.Select(name => $"系統「{name}」");
+							if (impact.DirectSuspended) suspended = suspended.Prepend("この区間の直接運行");
+							MessageBox.Show($"設備との不一致で、{string.Join("、", suspended)}を運休し、編成を返却しました。");
+						}
 					}
 					catch (MoneyShortException e)
 					{
 						MessageBox.Show(GameFailureFormatter.Format(e.Failure));
+					}
+					catch (Exception failure) when (failure is InvalidOperationException or OverflowException)
+					{
+						MessageBox.Show("現在の条件では工事できません。設備と編成の在庫を確認してください。");
 					}
 					vm.Window.Close();
 				}

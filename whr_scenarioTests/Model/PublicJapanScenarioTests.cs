@@ -215,6 +215,96 @@ namespace whr_wpf.Model.Tests
             Assert.AreEqual(new GameOverFailure(GameOverReason.DeadlineExceeded, 1902, 1901), error.Failure);
         }
 
+        [TestMethod]
+        public void GaugeReconstructionSuspendsIncompatibleDirectAndThroughOperations()
+        {
+            var game = Start(Postwar);
+            var line = Section(game, "小倉", "博多");
+            var through = game.diagrams.Single(item => item.Name == "九州連絡");
+            var diesel = game.compositions.Single(item => item.Name == "地方気動車");
+            game.Money += 100000000;
+            through.ApplyServiceSetting(through.PreviewServiceSetting(diesel, 2, game), game);
+            var direct = line.useComposition;
+            int directHeld = direct.HeldUnits + line.useCompositionNum;
+            int throughHeld = diesel.HeldUnits + through.useCompositionNum;
+            var unaffected = Section(game, "東京", "横浜");
+            var unaffectedState = (unaffected.useComposition, unaffected.runningPerDay, unaffected.useCompositionNum);
+
+            var impact = line.ConstructWithServiceSuspensions(210, RailTypeEnum.Iron, true, RailGaugeEnum.Regular, 2, TaihisenEnum.Every20km, game);
+
+            Assert.IsTrue(impact.DirectSuspended);
+            CollectionAssert.AreEqual(new[] { "九州連絡" }, impact.SuspendedThroughNames.ToArray());
+            Assert.AreEqual((null, 0, 0), (line.useComposition, line.runningPerDay, line.useCompositionNum));
+            Assert.AreEqual((null, 0, 0), (through.useComposition, through.runningPerDay, through.useCompositionNum));
+            Assert.AreEqual(directHeld, direct.HeldUnits);
+            Assert.AreEqual(throughHeld, diesel.HeldUnits);
+            Assert.AreEqual(unaffectedState, (unaffected.useComposition, unaffected.runningPerDay, unaffected.useCompositionNum));
+            Assert.AreEqual(0, line.CalcHyokaSpeed());
+            line.CalcAndReflectIncome(game);
+            Assert.AreEqual(0, line.incomeLastWeek);
+            game.NextWeek();
+            Assert.AreEqual(0, line.CalcHyokaSpeed());
+        }
+
+        [TestMethod]
+        public void AutomaticPlanContinuesAfterBackboneSectionChangesGauge()
+        {
+            var game = Start(Postwar);
+            var fast = DevelopFastTrain(game, 210);
+            Assert.IsTrue(game.PreviewAutomaticServicePlan().Assignments.Length > 0);
+            var line = Section(game, "東京", "横浜");
+            line.Construct(210, RailTypeEnum.Iron, true, RailGaugeEnum.Regular, 2, TaihisenEnum.Every20km, game);
+            long money = game.Money;
+
+            var quote = game.PreviewAutomaticServicePlan();
+
+            Assert.AreEqual(money, game.Money);
+            Assert.AreEqual(0, line.runningPerDay);
+            Assert.IsTrue(quote.SkippedThroughServices.Any(item => item.TargetName == "太平洋連絡急行"
+                && item.Reason == ServiceSettingRejectionReason.NoCompatibleComposition));
+            Assert.AreSame(fast, quote.Assignments.Single(item => item.Change.Line == line).Change.Composition);
+            game.ApplyServicePlan(quote);
+            Assert.AreSame(fast, line.useComposition);
+        }
+
+        [TestMethod]
+        public void RestoreClearsOldIncompatibleAssignmentsAndReturnsThroughStockOnlyOnce()
+        {
+            var game = Start(Postwar);
+            var line = Section(game, "小倉", "博多");
+            var through = game.diagrams.Single(item => item.Name == "九州連絡");
+            var diesel = game.compositions.Single(item => item.Name == "地方気動車");
+            through.ApplyServiceSetting(through.PreviewServiceSetting(diesel, 2, game), game);
+            var direct = line.useComposition;
+            var changed = through.route.Take(2).Append(line).Distinct().ToArray();
+            int directHeldAfterReturn = direct.HeldUnits + changed.Where(section => section.useComposition == direct)
+                .Sum(section => section.useCompositionNum);
+            int throughHeldAfterReturn = diesel.HeldUnits + through.useCompositionNum
+                + changed.Where(section => section.useComposition == diesel).Sum(section => section.useCompositionNum);
+            var saved = game.CaptureSaveSnapshot();
+            // 旧版で軌間を変更し、直接運行と二つの改築区間を通る系統の狭軌編成が残った状態。
+            foreach (var section in changed)
+            {
+                int index = game.lines.IndexOf(section);
+                saved.Lines[index] = saved.Lines[index] with { Gauge = RailGaugeEnum.Regular };
+            }
+
+            var restored = GameInfo.RestoreSaveSnapshot(saved);
+            var restoredLine = Section(restored, "小倉", "博多");
+            var restoredThrough = restored.diagrams.Single(item => item.Name == through.Name);
+            Assert.AreEqual((null, 0, 0), (restoredLine.useComposition, restoredLine.runningPerDay, restoredLine.useCompositionNum));
+            Assert.AreEqual((null, 0, 0), (restoredThrough.useComposition, restoredThrough.runningPerDay, restoredThrough.useCompositionNum));
+            Assert.AreEqual(directHeldAfterReturn, restored.compositions.Single(item => item.Name == line.useComposition.Name).HeldUnits);
+            Assert.AreEqual(throughHeldAfterReturn, restored.compositions.Single(item => item.Name == diesel.Name).HeldUnits);
+            Assert.AreEqual(game.Money, restored.Money);
+
+            int lineIndex = game.lines.IndexOf(line);
+            int throughIndex = game.diagrams.IndexOf(through);
+            saved.Lines[lineIndex] = saved.Lines[lineIndex] with { AssignedUnits = int.MaxValue };
+            saved.Diagrams[throughIndex] = saved.Diagrams[throughIndex] with { Composition = saved.Lines[lineIndex].Composition };
+            Assert.ThrowsException<ArgumentException>(() => GameInfo.RestoreSaveSnapshot(saved));
+        }
+
         private static GameInfo Load() =>
             ScenerioLoadUtil.LoadFile(Path.Combine(AppContext.BaseDirectory, "japan"),
                 map => Assert.IsTrue(File.Exists(map)));

@@ -78,3 +78,7 @@
 ## 2026-12-05：Webのブラウザ煙試験がmasterで失敗する
 
 再現条件と影響は [Issue #171](https://github.com/MenEnger/WHR_WPF/issues/171) を参照。横浜の駅名は1440×1000の全体表示で省略され、150%の拡大で配置された。試験の前提と調査結果は [ADR 0104](decisions/0104-web-smoke-scenario-and-map.md) に記録した。
+
+## 2026-12-05 #172 の試遊で見つかった改築後の運行と自動ダイヤの不整合
+
+再現条件と影響は [Issue #173](https://github.com/MenEnger/WHR_WPF/issues/173) を参照。設備変更後の運行、候補のない系統、自動見積もりと旧セーブの扱いを [ADR 0105](decisions/0105-reconstruction-service-compatibility.md) に記録した。
