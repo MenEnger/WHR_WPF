@@ -27,6 +27,7 @@ module.exports = async function testFullscreen(browser, url) {
         assert.equal(await page.evaluate(() => document.fullscreenElement === document.documentElement), true);
         assert.equal(await maxWidth(), "none");
         assert.equal(await message.count(), 0);
+        await page.getByRole("button", { name: "潮凪地方", exact: true }).click();
         await page.getByRole("button", { name: "経営を始める" }).click();
         const map = page.getByRole("group", { name: "鉄道路線図の地図" });
         const wide = page.getByRole("button", { name: "ワイド表示", exact: true });

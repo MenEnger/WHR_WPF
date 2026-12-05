@@ -7,8 +7,8 @@ module.exports = async function testPublicJapan(browser, url) {
         await page.goto(url);
         const choices = page.getByRole("group", { name: "同梱シナリオ" });
         const japan = choices.getByRole("button", { name: "列島幹線", exact: true });
-        await japan.click();
         await page.getByRole("heading", { name: "列島幹線", exact: true }).waitFor();
+        assert.equal(await japan.getAttribute("aria-pressed"), "true");
         assert.equal(await choices.getByRole("button", { name: "日本鉄道網", exact: true }).count(), 0);
         await page.getByText("41駅・56路線", { exact: true }).waitFor();
         const mode = page.getByLabel("モード");
@@ -45,12 +45,15 @@ module.exports = async function testPublicJapan(browser, url) {
         }
         await map.getByRole("button", { name: "稚内", exact: true }).click();
         await page.getByRole("heading", { name: "稚内 駅" }).waitFor();
+        // 全体表示では密集した駅のラベルが省略されるため、拡大してから駅名を操作する。
+        await page.getByRole("button", { name: "地図を拡大", exact: true }).click();
         const yokohamaLabel = map.getByRole("button", { name: "横浜", exact: true }).locator(".station-label[data-placed]");
         await yokohamaLabel.click();
         await page.getByRole("heading", { name: "横浜 駅" }).waitFor();
         await yokohamaLabel.click({ button: "right" });
         await page.getByRole("button", { name: "この駅の都市情報" }).waitFor();
         await page.keyboard.press("Escape");
+        await page.getByRole("button", { name: "全体表示", exact: true }).click();
         const dimensions = await map.locator("img.map-image").evaluate(async image => {
             await image.decode();
             return [image.naturalWidth, image.naturalHeight];
@@ -65,6 +68,7 @@ module.exports = async function testPublicJapan(browser, url) {
         const buffer = await readFile(await download.path());
         await page.getByRole("button", { name: "タイトルへ", exact: true }).click();
         await page.getByRole("button", { name: "タイトルに戻る" }).click();
+        await page.getByRole("button", { name: "列島幹線", exact: true, pressed: true }).waitFor();
         await page.getByRole("button", { name: "セーブから再開", exact: true }).setInputFiles({
             name: download.suggestedFilename(), mimeType: "application/octet-stream", buffer
         });

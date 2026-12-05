@@ -18,6 +18,7 @@ module.exports = async function testWeeklyAnimation(browser, url) {
                 window.weeklyAnimationCancels = () => cancelled;
             });
             await page.goto(url);
+            await page.getByRole("button", { name: "潮凪地方", exact: true }).click();
             await page.getByRole("button", { name: "経営を始める" }).click();
             await page.getByText("1880年1月・第1週").waitFor();
             const reels = page.locator(".weekly-stat-reel");
@@ -127,6 +128,9 @@ async function checkMoneyWithNewUnit(page) {
     await page.setViewportSize({ width: 320, height: 800 });
     const wideLoss = "−9,223,372,036,854,775億8,080万円";
     const lines = await value.evaluate((element, amount) => {
+        // 折り返し時のアニメーション抑制は、通常の折り返さない表示と独立して確認する。
+        element.parentElement.style.whiteSpace = "normal";
+        element.parentElement.style.overflowWrap = "anywhere";
         element.textContent = amount;
         window.whrWeeklyStats.animate([null, { text: "9,500万円", direction: -1 }]);
         return element.getClientRects().length;

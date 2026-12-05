@@ -51,6 +51,7 @@ module.exports = async function testCacheRefresh(browser, root, prefix, servePub
         await playing.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration())?.active),
             null, { timeout: 10000 });
         assert.equal(await playing.evaluate(async () => (await navigator.serviceWorker.ready).scope), url);
+        await playing.getByRole("button", { name: "潮凪地方", exact: true }).click();
         await playing.getByRole("button", { name: "経営を始める" }).click();
         const next = playing.getByRole("button", { name: "次の週へ", exact: true });
         await next.click();
