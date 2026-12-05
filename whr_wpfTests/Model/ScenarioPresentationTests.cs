@@ -47,7 +47,7 @@ namespace whr_wpf.Model.Tests
         }
 
         [TestMethod]
-        public void PublicJapanButtonOpensBothBundledModes()
+        public void PublicJapanButtonOpensAllBundledModes()
         {
             OnStaThread(() =>
             {
@@ -65,6 +65,9 @@ namespace whr_wpf.Model.Tests
                 modes.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
                 Assert.AreEqual("港と幹線の復興", ((Button)modes.FindName("mode0")).Content);
                 Assert.AreEqual("列島物流の再編", ((Button)modes.FindName("mode1")).Content);
+                var meiji = (Button)modes.FindName("mode2");
+                Assert.IsTrue(meiji.IsEnabled);
+                Assert.AreEqual("明治日本の鉄道開発", meiji.Content);
             });
         }
 

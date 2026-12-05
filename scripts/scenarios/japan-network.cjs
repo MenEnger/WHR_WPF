@@ -111,6 +111,14 @@ const modes = [
         technology: ["steam:105", "elect:180", "diesel:180", "tecno:130"],
         cars: ["沿岸交流形,110,9,5,160,550,1", "地域気動車,90,17,3,90,420,1"],
         operating: [[electricCoast, 1, 5, 110, 2, 2], [north, 1, 4, 105, 2, 2], [hokkaido, 2, 4, 90, 1, 0], [westernPort, 2, 5, 90, 1, 0]]
+    },
+    {
+        name: "明治日本の鉄道開発", year: 1880, basicYear: 1880, money: 450000, goal: 500000, deadline: 1912,
+        message: "東京～横浜、京都～大阪を走る蒸気列車から出発します。東海道の未敷設区間を延ばしながら、1912年末までに所持金500億円を目指しましょう。",
+        technology: ["steam:50"],
+        cars: ["明治形蒸気編成,45,5,4,40,180,1"],
+        operating: [["東京 横浜", 1, 4, 45, 1, 0], ["京都 大阪", 1, 3, 45, 1, 0]],
+        population: "1,2"
     }
 ];
 

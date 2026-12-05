@@ -45,6 +45,8 @@ namespace whr_wpf.Model.Tests
             var stock = Stock(game);
             game.compositions.Clear();
             var mode = Mode(stock, 1000);
+            game.BasicYear = 1880;
+            mode.BasicYearOverride = 1900;
             game.Modes.Add(mode);
             var populationBefore = game.Ap;
             var exception = Assert.ThrowsException<CannotContinueException>(() => game.StartMode(mode));
@@ -52,6 +54,7 @@ namespace whr_wpf.Model.Tests
             // エラー時にも選択モード・日時・資金・人口・運行設定は途中まで変更される。
             Assert.AreSame(mode, game.SelectedMode);
             Assert.IsFalse(game.HasStarted);
+            Assert.AreEqual(1880, game.BasicYear);
             Assert.AreEqual((1920, 1960, 200000L, populationBefore), (game.Year, game.MYear, game.Money, game.Ap));
             CollectionAssert.AreEqual(new[] { 200, 300 }, game.stations.Select(town => town.Population).ToArray());
             Assert.AreEqual((true, 1000, 1000, 0, 0), (line.IsExist, line.runningPerDay, through.runningPerDay, line.useCompositionNum, through.useCompositionNum));
@@ -65,6 +68,7 @@ namespace whr_wpf.Model.Tests
             mode.KeitoDefaultSettings[0].runningPerDay = 30;
             game.StartMode(mode);
             Assert.IsTrue(game.HasStarted);
+            Assert.AreEqual(1900, game.BasicYear);
             Assert.AreSame(stock, game.compositions.Single());
             CollectionAssert.AreEqual(new[] { 400, 600 }, game.stations.Select(town => town.Population).ToArray());
             Assert.ThrowsException<InvalidOperationException>(() => game.StartMode(mode));

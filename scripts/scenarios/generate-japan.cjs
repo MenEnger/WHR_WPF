@@ -176,6 +176,8 @@ function scenarioFiles(project) {
         }
         const settings = { ltn: "opened", lk: "rail", lbs: "speed", las: "tracks", ulc: "car", ulcr: "frequency" };
         return [`#mode:${mode.name}`, `year:${mode.year}`, `money:${mode.money}`, `message:${mode.message}`,
+            ...(mode.basicYear ? [`modebasicyear:${mode.basicYear}`] : []),
+            ...(mode.population ? [`people:${mode.population}`] : []),
             ...mode.technology, ...mode.cars.map(car => `car:${car}`),
             ...Object.entries(settings).map(([key, field]) =>
                 `${key}:${lineRows.map((_, id) => field === "opened" ? Number(opened.has(id)) : (opened.get(id)?.[field] ?? 0)).join(",")}`),

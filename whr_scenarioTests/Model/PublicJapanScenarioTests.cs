@@ -15,7 +15,7 @@ namespace whr_wpf.Model.Tests
             Assert.AreEqual(41, game.stations.Count);
             Assert.AreEqual(56, game.lines.Count);
             AssertConnectedNetwork(game);
-            Assert.AreEqual(2, game.Modes.Count);
+            Assert.AreEqual(3, game.Modes.Count);
             Assert.AreEqual(8, game.longwayList.Count);
             Assert.AreEqual(4, game.diagrams.Count);
             foreach (var demand in game.longwayList) AssertRoute(demand.start, demand.end, demand.route);
@@ -24,6 +24,7 @@ namespace whr_wpf.Model.Tests
             game.Difficulty = DifficultyLevelEnum.Normal;
             game.StartMode(game.Modes.Single(mode => mode.Name == modeName));
             Assert.AreEqual((year, 1, 1), (game.Year, game.Month, game.Week));
+            Assert.AreEqual(1955, game.BasicYear);
             Assert.AreEqual(operatingLines, game.lines.Count(line => line.IsExist && line.runningPerDay > 0));
             AssertPlannedConnections(game, "高崎", "東京", "新潟", "長野");
             AssertPlannedConnections(game, "宮崎", "大分", "鹿児島");
@@ -70,6 +71,53 @@ namespace whr_wpf.Model.Tests
             Assert.AreEqual(LinePropertyType.Alpine, hokurikuLink.propertyType);
             Assert.IsTrue(game.lines.Any(line => line.Start.Name == "新潟" && line.End.Name == "金沢"));
             Assert.IsTrue(game.lines.Any(line => line.Start.Name == "長野" && line.End.Name == "新潟"));
+        }
+
+        [TestMethod]
+        public void MeijiStartsWithSteamAndCanExpandAndResume()
+        {
+            var game = StartMeiji();
+            Assert.AreEqual((1880, 1880, 1912), (game.Year, game.BasicYear, game.MYear));
+            CollectionAssert.AreEquivalent(new[] { ("東京", "横浜"), ("京都", "大阪") },
+                game.lines.Where(line => line.IsExist).Select(line => (line.Start.Name, line.End.Name)).ToArray());
+            Assert.IsTrue(game.lines.Where(line => line.IsExist).All(line =>
+                !line.IsElectrified.GetValueOrDefault() && line.useComposition.Power == PowerEnum.Steam && line.runningPerDay > 0));
+            var branch = game.lines.Single(line => line.Start.Name == "千葉" && line.End.Name == "東京");
+            branch.Construct(45, RailTypeEnum.Iron, false, RailGaugeEnum.Narrow, 1, TaihisenEnum.Every20km, game);
+            var service = branch.PreviewServiceSetting(game.compositions.Single(), 2, game);
+            Assert.AreEqual(0, service.MissingUnits);
+            branch.ApplyServiceSetting(service, game);
+            game.NextWeek();
+            Assert.IsTrue(branch.incomeLastWeek > 0);
+
+            var restored = GameInfo.RestoreSaveSnapshot(game.CaptureSaveSnapshot());
+            Assert.AreEqual((1880, 1880, 1, 2, 1912), (restored.BasicYear, restored.Year, restored.Month, restored.Week, restored.MYear));
+            Assert.AreEqual(2, restored.lines.Single(line => line.Name == "総武本線").runningPerDay);
+        }
+
+        [TestMethod]
+        public void MeijiGoalMovesToFreeModeAndUnmetTargetStillExpires()
+        {
+            var reached = StartMeiji();
+            reached.Money = reached.SelectedMode.goalMoney!.Value + 10000;
+            Assert.IsTrue(reached.NextWeek().OfType<GoalsAchievedEvent>().Any());
+            Assert.AreEqual(2300, reached.MYear);
+            Assert.AreEqual(1880, GameInfo.RestoreSaveSnapshot(reached.CaptureSaveSnapshot()).BasicYear);
+
+            var expired = StartMeiji();
+            expired.Year = 1912;
+            expired.Month = 12;
+            expired.Week = 4;
+            var error = Assert.ThrowsException<GameOverException>(() => expired.NextWeek());
+            Assert.AreEqual(new GameOverFailure(GameOverReason.DeadlineExceeded, 1913, 1912), error.Failure);
+        }
+
+        private static GameInfo StartMeiji()
+        {
+            var game = ScenerioLoadUtil.LoadFile(Path.Combine(AppContext.BaseDirectory, "japan"));
+            game.Difficulty = DifficultyLevelEnum.Normal;
+            game.StartMode(game.Modes.Single(mode => mode.Name == "明治日本の鉄道開発"));
+            return game;
         }
 
         private static void AssertPlannedConnections(GameInfo game, string stationName, params string[] expected)
