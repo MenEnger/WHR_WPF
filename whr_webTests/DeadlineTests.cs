@@ -39,6 +39,7 @@ public sealed class DeadlineTests
         StringAssert.Contains(screen.Markup, "1880年1月・第1週");
         screen.Find(".advance").Click();
         StringAssert.Contains(screen.Markup, "1880年1月・第2週");
+        Assert.AreEqual("0円", screen.Find(".stat:last-child dd").TextContent);
     }
 
     [TestMethod]

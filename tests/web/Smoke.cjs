@@ -33,6 +33,7 @@ function servePublishedFiles(root, writeOverride) {
 }
 
 function tenThousandYen(text) {
+    if (text.startsWith("−")) return -tenThousandYen(text.slice(1));
     const parts = /^(?:(\d+)億)?(?:(\d+)万)?円$/.exec(text.replaceAll(",", ""));
     if (text === "0円") return 0;
     if (!parts || (!parts[1] && !parts[2])) throw new Error(`金額を読めません: ${text}`);
@@ -94,6 +95,8 @@ async function main() {
         assert.equal(await routeList.getByRole("button", { name: /朝峰線/ }).getAttribute("aria-pressed"), "true");
 
         await desktop.getByText("1880年1月・第1週").waitFor();
+        const weeklyValue = label => desktop.locator(".stat").filter({ hasText: label }).locator("dd");
+        assert.equal(await weeklyValue("前週の差引収支").textContent(), "—");
         const overviewButton = desktop.getByRole("button", { name: "全体情報", exact: true });
         await overviewButton.focus();
         await overviewButton.press("Enter");
@@ -117,6 +120,10 @@ async function main() {
         assert.equal(await desktop.locator(".stat").filter({ hasText: "所持金" }).locator("dd").textContent(), cashBeforeInvestment);
         await desktop.getByRole("button", { name: "次の週へ" }).click();
         await desktop.getByText("1880年1月・第2週").waitFor();
+        const net = tenThousandYen(await weeklyValue("前週の差引収支").textContent());
+        assert.equal(net, tenThousandYen(await weeklyValue("前週の収入").textContent()) -
+            tenThousandYen(await weeklyValue("前週の支出").textContent()));
+        assert.ok(net < 0);
         assert.equal(await steamPaid.textContent(), "2,000万円");
         assert.equal(await planPaid.textContent(), "2,000万円");
         await overview.getByText("経済動向指数", { exact: true }).waitFor();

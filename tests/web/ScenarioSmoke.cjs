@@ -357,6 +357,9 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         const savedBalance = await balance.textContent();
         const savedIncome = await income.textContent();
         const savedExpense = await expense.textContent();
+        const net = page.locator(".stat").filter({ hasText: "前週の差引収支" }).locator("dd");
+        const savedNet = await net.textContent();
+        assert.equal(tenThousandYen(savedNet), tenThousandYen(savedIncome) - tenThousandYen(savedExpense));
         const downloadEvent = page.waitForEvent("download");
         await page.getByRole("button", { name: "セーブ", exact: true }).tap();
         const download = await downloadEvent;
@@ -407,6 +410,7 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         await openThrough.tap();
         assert.equal(await income.textContent(), savedIncome);
         assert.equal(await expense.textContent(), savedExpense);
+        assert.equal(await net.textContent(), savedNet);
         assert.equal(await page.getByLabel("駅名表示").isChecked(), false);
         await map.getByRole("button", { name: "京都", exact: true }).waitFor();
         assert.deepEqual(await pixel(map), [20, 70, 40]);

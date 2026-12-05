@@ -28,7 +28,9 @@ namespace whr_wpf.Model.Tests
             Assert.AreEqual(operatingLines, game.lines.Count(line => line.IsExist && line.runningPerDay > 0));
             AssertPlannedConnections(game, "高崎", "東京", "新潟", "長野");
             AssertPlannedConnections(game, "宮崎", "大分", "鹿児島");
-            AssertPlannedConnections(game, "益田", "鳥取", "小倉");
+            AssertPlannedConnections(game, "益田", "鳥取", "下関");
+            Assert.AreEqual("山陰本線", game.lines.Single(line => line.Start.Name == "益田" && line.End.Name == "下関").Name);
+            Assert.IsTrue(game.lines.Any(line => line.Start.Name == "下関" && line.End.Name == "小倉"));
             AssertPlannedConnections(game, "新宮", "大阪", "名古屋");
             AssertPlannedConnections(game, "網走", "旭川", "釧路");
             Assert.AreEqual("釧網本線", game.lines.Single(line => line.Start.Name == "釧路" && line.End.Name == "網走").Name);

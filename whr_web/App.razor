@@ -190,6 +190,7 @@
             <div class="stat"><dt>所持金</dt><dd>@GameText.Yen(game.Money)</dd></div>
             <div class="stat"><dt>前週の収入</dt><dd>@(hasAdvanced ? GameText.Yen(game.income) : "—")</dd></div>
             <div class="stat"><dt>前週の支出</dt><dd>@(hasAdvanced ? GameText.Yen(game.outlay) : "—")</dd></div>
+            <div class="stat"><dt>前週の差引収支</dt><dd>@(hasAdvanced ? GameText.Yen((long)game.income - game.outlay) : "—")</dd></div>
         </dl>
         @if (gameOver is { } failure)
         {
