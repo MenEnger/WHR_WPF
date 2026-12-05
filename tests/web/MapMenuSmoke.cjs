@@ -12,10 +12,14 @@ module.exports = async function testMapMenu(browser, url) {
         const discover = page.getByRole("button", { name: "地図メニュー", exact: true });
         const viewport = page.locator(".map-viewport");
         await viewport.scrollIntoViewIfNeeded();
+        const wheelDefault = await viewport.evaluate(element => [-100, 100].map(deltaY =>
+            element.dispatchEvent(new WheelEvent("wheel", { deltaY, bubbles: true, cancelable: true }))));
+        assert.deepEqual(wheelDefault, [false, false]);
+        await page.getByText("100%", { exact: true }).waitFor();
         const view = await viewport.boundingBox();
         await page.mouse.move(view.x + view.width * .4, view.y + view.height * .4);
         await page.mouse.wheel(0, -100);
-        await page.getByText("150%", { exact: true }).waitFor();
+        await page.getByText("120%", { exact: true }).waitFor();
         const mapPoint = await viewport.evaluate(element =>
             (element.scrollLeft + .4 * element.clientWidth) / element.firstElementChild.clientWidth);
         assert.ok(Math.abs(mapPoint - .4) < .02);
@@ -85,6 +89,14 @@ module.exports = async function testMapMenu(browser, url) {
     try {
         await mobile.goto(url);
         await mobile.getByRole("button", { name: "経営を始める" }).tap();
+        const sheet = mobile.getByRole("complementary", { name: "路線網" });
+        const search = sheet.getByRole("searchbox");
+        assert.equal(await search.isVisible(), false);
+        await sheet.getByRole("button", { name: "路線網パネルを広げる" }).tap();
+        await search.waitFor();
+        await sheet.getByRole("button", { name: "路線網パネルを広げる" }).tap();
+        await sheet.getByRole("button", { name: "路線網パネルを閉じる" }).tap();
+        await search.waitFor({ state: "hidden" });
         const viewport = mobile.locator(".map-viewport");
         await viewport.scrollIntoViewIfNeeded();
         const area = await viewport.boundingBox();
@@ -96,7 +108,7 @@ module.exports = async function testMapMenu(browser, url) {
         await gesture("touchStart", points(25));
         await gesture("touchMove", points(48));
         await gesture("touchEnd", []);
-        await mobile.getByText("150%", { exact: true }).waitFor();
+        await mobile.getByText("192%", { exact: true }).waitFor();
         await gesture("touchStart", points(48));
         await gesture("touchMove", points(25));
         await gesture("touchEnd", []);
@@ -116,7 +128,15 @@ module.exports = async function testMapMenu(browser, url) {
         await mobile.getByText("100%", { exact: true }).waitFor();
         await mobile.getByRole("group", { name: "鉄道路線図の地図" }).getByRole("button", { name: "白浦", exact: true }).tap();
         await mobile.getByRole("heading", { name: "白浦 駅" }).waitFor();
-        await mobile.getByRole("button", { name: "地図を拡大", exact: true }).tap();
+        await mobile.waitForFunction(() => {
+            const station = document.querySelector(".map-station.selected .station-dot").getBoundingClientRect();
+            const sheet = document.querySelector(".network-panel[data-sheet='Half']").getBoundingClientRect();
+            const zoom = document.querySelector(".map-zoom-controls").getBoundingClientRect();
+            return station.bottom <= sheet.top && zoom.bottom <= sheet.top;
+        });
+        const zoomIn = mobile.getByRole("button", { name: "地図を拡大", exact: true });
+        await zoomIn.tap();
+        await zoomIn.tap();
         await viewport.scrollIntoViewIfNeeded();
         const beforeSwipe = await viewport.evaluate(element => element.scrollLeft);
         const bounds = await viewport.boundingBox();
@@ -208,8 +228,8 @@ async function testOverlappingTracks(page, menu) {
         assert.equal(await route(name).getAttribute("aria-description"), `敷設済み、${description}、${width}`);
     }
     assert.deepEqual(await stroke(route("First A〜B").locator("span")), ["rgb(255, 255, 255)", "2px"]);
-    assert.deepEqual(await stroke(route("Second C〜D").locator("span")), ["rgb(255, 255, 0)", "3px"]);
-    assert.deepEqual(await stroke(route("Linear G〜H").locator("span")), ["rgb(255, 57, 57)", "5px"]);
+    assert.deepEqual(await stroke(route("Second C〜D").locator("span")), ["rgb(255, 230, 106)", "3px"]);
+    assert.deepEqual(await stroke(route("Linear G〜H").locator("span")), ["rgb(255, 102, 102)", "5px"]);
     for (const [name, thickness] of [["Three", "4px"], ["Five", "6px"], ["Six", "6px"], ["Seven", "8px"]]) {
         assert.equal((await stroke(route(`${name} I〜J`).locator("span")))[1], thickness);
     }
@@ -222,6 +242,9 @@ async function testOverlappingTracks(page, menu) {
     await menu.getByRole("button", { name: "この路線の情報" }).click();
     await detail.getByRole("heading", { name: /^First/ }).waitFor();
     assert.deepEqual(await stroke(route("First A〜B").locator("span")), ["rgb(255, 255, 255)", "2px"]);
+    // 選択中の路線がないときは、拡張範囲の重なりを通常の描画順で解決する。
+    await map.getByRole("button", { name: "G", exact: true }).click();
+    await detail.getByRole("heading", { name: "G 駅", exact: true }).waitFor();
     await map.scrollIntoViewIfNeeded();
     const nextBounds = await map.boundingBox();
     await page.mouse.click(nextBounds.x + bounds.width * 470 / 980, nextBounds.y + bounds.height * 196 / 684);
@@ -302,4 +325,29 @@ async function testOverlappingTracks(page, menu) {
     await layout.getByText("線路設備を変更しました。").waitFor();
     assert.deepEqual(await stroke(route("First A〜B").locator("span")), ["rgb(255, 255, 255)", "3px"]);
     assert.equal(await route("First A〜B").getAttribute("aria-description"), "敷設済み、非電化標準軌、複線");
+
+    await search.fill("Three");
+    await results.getByRole("button", { name: /^Three/ }).click();
+    await detail.getByRole("heading", { name: /^Three/ }).waitFor();
+    await map.scrollIntoViewIfNeeded();
+    const overlap = await routePoint(450);
+    assert.equal(await page.evaluate(({ x, y }) =>
+        document.elementFromPoint(x, y)?.closest("[data-map-route]")?.getAttribute("aria-label"), overlap), "Three I〜J");
+    await page.mouse.click(overlap.x, overlap.y, { button: "right" });
+    await menu.getByRole("button", { name: "この路線の情報" }).click();
+    await detail.getByRole("heading", { name: /^Three/ }).waitFor();
+
+    const clickPoint = await routePoint(450);
+    await page.mouse.click(clickPoint.x, clickPoint.y);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await route("Three I〜J").getAttribute("aria-pressed"), "true");
+
+    await page.mouse.click(clickPoint.x, clickPoint.y + 9, { button: "right" });
+    await menu.getByRole("button", { name: "この路線の情報" }).click();
+    await detail.getByRole("heading", { name: /^Three/ }).waitFor();
+
+    // 選択路線の拡張範囲と別の路線の実線が重なる位置では、実線を優先する。
+    const tracePoint = await routePoint(450);
+    await page.mouse.click(tracePoint.x, tracePoint.y + 3);
+    await detail.getByRole("heading", { name: /^Seven/ }).waitFor();
 }

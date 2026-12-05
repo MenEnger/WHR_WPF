@@ -8,115 +8,129 @@
             line.End.Name.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray() : Lines;
 }
 
-<aside class="network-panel panel" aria-labelledby="network-heading">
-    <h2 id="network-heading">路線網</h2>
-    <div class="segments" role="group" aria-label="一覧の表示対象">
-        <button type="button" aria-pressed="@(ShowRoutes ? "false" : "true")" @onclick="() => ChangeList.InvokeAsync(false)">駅 <span>@Stations.Count</span></button>
-        <button type="button" aria-pressed="@(ShowRoutes ? "true" : "false")" @onclick="() => ChangeList.InvokeAsync(true)">路線 <span>@Lines.Count</span></button>
+<aside class="network-panel panel" aria-labelledby="network-heading" data-sheet="@sheet">
+    <div class="sheet-toolbar">
+        <button type="button" class="sheet-handle" aria-controls="network-sheet-content" aria-expanded="@(sheet == SheetState.Peek ? "false" : "true")"
+                aria-label="@(sheet == SheetState.Full ? "路線網パネルを閉じる" : "路線網パネルを広げる")" @onclick="CycleSheet">
+            <span class="sheet-grip" aria-hidden="true"></span>
+            <span class="sheet-summary" aria-hidden="true">@SheetSummary</span>
+        </button>
+        @if (CanReturnToManagement)
+        {
+            <button type="button" class="quiet-button return-to-management" @onclick="ReturnToManagement">管理画面に戻る</button>
+        }
     </div>
-    <label class="network-search">
-        @(ShowRoutes ? "路線名・両端の駅名で検索" : "この地図の駅名で検索")
-        <input type="search" @bind="search" @bind:event="oninput">
-    </label>
-    @if (query.Length > 0 && (ShowRoutes ? matchingLines.Count : matchingStations.Count) == 0)
-    {
-        <p class="network-no-results" role="status">該当する@(ShowRoutes ? "路線" : "駅")はありません。</p>
-    }
-    <ul class="network-list" aria-label="@(ShowRoutes ? "路線一覧" : "駅一覧")">
-        @if (ShowRoutes)
+    <div class="sheet-content" id="network-sheet-content">
+        <h2 id="network-heading">路線網</h2>
+        <div class="segments" role="group" aria-label="一覧の表示対象">
+            <button type="button" aria-pressed="@(ShowRoutes ? "false" : "true")" @onclick="() => ChangeList.InvokeAsync(false)">駅 <span>@Stations.Count</span></button>
+            <button type="button" aria-pressed="@(ShowRoutes ? "true" : "false")" @onclick="() => ChangeList.InvokeAsync(true)">路線 <span>@Lines.Count</span></button>
+        </div>
+        <label class="network-search" @onfocusin="ExpandSheetForSearch">
+            @(ShowRoutes ? "路線名・両端の駅名で検索" : "この地図の駅名で検索")
+            <input type="search" @bind="search" @bind:event="oninput"
+                   @onkeydown="args => SelectSingleResult(args, matchingStations, matchingLines)">
+        </label>
+        @if (query.Length > 0 && (ShowRoutes ? matchingLines.Count : matchingStations.Count) == 0)
         {
-            @foreach (var line in matchingLines)
-            {
-                <li @key="line"><button type="button" aria-pressed="@(line == SelectedLine ? "true" : "false")" @onclick="() => SelectLine.InvokeAsync(line)">
-                    <span class="list-symbol @(line.IsExist ? "active-rail" : line.IsSuspended ? "suspended-rail" : "planned-rail")" aria-hidden="true"></span>
-                    <span><strong>@line.Name</strong><small>@line.Start.Name〜@line.End.Name</small></span>
-                    <span class="chevron" aria-hidden="true">›</span>
-                </button></li>
-            }
+            <p class="network-no-results" role="status">該当する@(ShowRoutes ? "路線" : "駅")はありません。</p>
         }
-        else
-        {
-            @foreach (var station in matchingStations)
+        <ul class="network-list" aria-label="@(ShowRoutes ? "路線一覧" : "駅一覧")">
+            @if (ShowRoutes)
             {
-                <li @key="station"><button type="button" aria-pressed="@(station == SelectedStation ? "true" : "false")" @onclick="() => SelectStation.InvokeAsync(station)">
-                    <span class="list-symbol station-symbol" aria-hidden="true"></span>
-                    <span><strong>@station.Name</strong><small>接続 @station.BelongingLines.Count 路線</small></span>
-                    <span class="chevron" aria-hidden="true">›</span>
-                </button></li>
-            }
-        }
-    </ul>
-
-    <section class="selected-info" aria-label="選択した駅または路線" aria-live="polite" tabindex="-1" @ref="selection">
-        @if (SelectedStation is { } stationDetails)
-        {
-            <h3>@stationDetails.Name <small>駅</small></h3>
-            <dl><div><dt>人口</dt><dd>@stationDetails.Population.ToString("N0") 万人</dd></div>
-                <div><dt>接続路線</dt><dd>@stationDetails.BelongingLines.Count 本</dd></div></dl>
-            @if (stationDetails.BelongingLines.Count > 0)
-            {
-                <ul class="network-list station-connections" aria-label="接続路線">
-                    @foreach (var connected in stationDetails.BelongingLines)
-                    {
-                        <li><button type="button" @onclick="() => OpenConnection(connected)">
-                            <span class="list-symbol @(connected.IsExist ? "active-rail" : connected.IsSuspended ? "suspended-rail" : "planned-rail")" aria-hidden="true"></span>
-                            <span><strong>@connected.Name</strong><small>@connected.Start.Name〜@connected.End.Name</small></span>
-                            <span class="chevron" aria-hidden="true">›</span>
-                        </button></li>
-                    }
-                </ul>
-            }
-        }
-        else if (SelectedLine is { } routeDetails)
-        {
-            <h3>@routeDetails.Name <small>@GameText.NetworkStatus(routeDetails)</small></h3>
-            <p>@routeDetails.Start.Name〜@routeDetails.End.Name</p>
-            @if (routeDetails.Start.MapNumber != routeDetails.End.MapNumber)
-            {
-                <p>地図間の路線</p>
-            }
-            <dl><div><dt>距離</dt><dd>@routeDetails.Distance km</dd></div>
-                <div><dt>種別</dt><dd>@GameText.LineGradeName(routeDetails.grade)・@GameText.LinePropertyName(routeDetails.propertyType)</dd></div>
-                @if (routeDetails.IsExist || routeDetails.IsSuspended)
+                @foreach (var line in matchingLines)
                 {
-                    <div><dt>軌道規格</dt><dd>@GameText.TrackStandard(routeDetails)</dd></div>
-                    <div><dt>最高速度</dt><dd>@routeDetails.bestSpeed km/h</dd></div>
-                    <div><dt>線数</dt><dd>@GameText.TrackCount(routeDetails.LaneNum)</dd></div>
-                    <div><dt>待避線</dt><dd>@GameText.PassingLoops(routeDetails.taihisen)</dd></div>
-                    <div><dt>ダイヤ</dt><dd>@GameText.DiagramName(routeDetails.diagram)</dd></div>
-                    <div><dt>旅客列車</dt><dd>@routeDetails.TotalNumberTrips(false) 本/日</dd></div>
-                    <div><dt>貨物列車</dt><dd>@routeDetails.kamotsuNumLastWeek 本/日</dd></div>
-                    <div><dt>限界本数</dt><dd>@routeDetails.GenkaiHonsuuUnderCurrent(Game.genkaikyoyo) 本/日</dd></div>
-                    <div><dt>前週の乗車数</dt><dd>@((routeDetails.passengersLastWeek * 100L).ToString("N0")) 人</dd></div>
-                    <div><dt>乗車率</dt><dd>@routeDetails.Josharitsu %</dd></div>
-                    <div><dt>前週収支</dt><dd>@GameText.Yen((decimal)routeDetails.incomeLastWeek - routeDetails.outlayLastWeek)</dd></div>
-                    <div><dt>累計収支</dt><dd>@GameText.Yen(routeDetails.totalBalance)</dd></div>
+                    <li @key="line"><button type="button" aria-pressed="@(line == SelectedLine ? "true" : "false")" @onclick="() => SelectLine.InvokeAsync(line)">
+                        <span class="list-symbol @(line.IsExist ? "active-rail" : line.IsSuspended ? "suspended-rail" : "planned-rail")" aria-hidden="true"></span>
+                        <span><strong>@line.Name</strong><small>@line.Start.Name〜@line.End.Name</small></span>
+                        <span class="chevron" aria-hidden="true">›</span>
+                    </button></li>
                 }
-            </dl>
-            @if (History is not null)
-            {
-                <WeeklyTrends @key="(routeDetails, typeof(WeeklyTrends))" Observations="History.ForLine(routeDetails)" />
             }
-            @if (CanOperate)
+            else
             {
-                <RouteWorks @key="routeDetails" Game="Game" Route="routeDetails" Applied="Applied" />
+                @foreach (var station in matchingStations)
+                {
+                    <li @key="station"><button type="button" aria-pressed="@(station == SelectedStation ? "true" : "false")" @onclick="() => SelectStation.InvokeAsync(station)">
+                        <span class="list-symbol station-symbol" aria-hidden="true"></span>
+                        <span><strong>@station.Name</strong><small>接続 @station.BelongingLines.Count 路線</small></span>
+                        <span class="chevron" aria-hidden="true">›</span>
+                    </button></li>
+                }
+            }
+        </ul>
+
+        <section class="selected-info" aria-label="選択した駅または路線" aria-live="polite" tabindex="-1" @ref="selection">
+            @if (SelectedStation is { } stationDetails)
+            {
+                <h3 class="station-sign">@stationDetails.Name <small>駅</small></h3>
+                <dl><div><dt>人口</dt><dd>@stationDetails.Population.ToString("N0") 万人</dd></div>
+                    <div><dt>接続路線</dt><dd>@stationDetails.BelongingLines.Count 本</dd></div></dl>
+                @if (stationDetails.BelongingLines.Count > 0)
+                {
+                    <ul class="network-list station-connections" aria-label="接続路線">
+                        @foreach (var connected in stationDetails.BelongingLines)
+                        {
+                            <li><button type="button" @onclick="() => OpenConnection(connected)">
+                                <span class="list-symbol @(connected.IsExist ? "active-rail" : connected.IsSuspended ? "suspended-rail" : "planned-rail")" aria-hidden="true"></span>
+                                <span><strong>@connected.Name</strong><small>@connected.Start.Name〜@connected.End.Name</small></span>
+                                <span class="chevron" aria-hidden="true">›</span>
+                            </button></li>
+                        }
+                    </ul>
+                }
+            }
+            else if (SelectedLine is { } routeDetails)
+            {
+                <h3>@routeDetails.Name <small>@GameText.NetworkStatus(routeDetails)</small></h3>
+                <p>@routeDetails.Start.Name〜@routeDetails.End.Name</p>
+                @if (routeDetails.Start.MapNumber != routeDetails.End.MapNumber)
+                {
+                    <p>地図間の路線</p>
+                }
+                <dl><div><dt>距離</dt><dd>@routeDetails.Distance km</dd></div>
+                    <div><dt>種別</dt><dd>@GameText.LineGradeName(routeDetails.grade)・@GameText.LinePropertyName(routeDetails.propertyType)</dd></div>
+                    @if (routeDetails.IsExist || routeDetails.IsSuspended)
+                    {
+                        <div><dt>軌道規格</dt><dd>@GameText.TrackStandard(routeDetails)</dd></div>
+                        <div><dt>最高速度</dt><dd>@routeDetails.bestSpeed km/h</dd></div>
+                        <div><dt>線数</dt><dd>@GameText.TrackCount(routeDetails.LaneNum)</dd></div>
+                        <div><dt>待避線</dt><dd>@GameText.PassingLoops(routeDetails.taihisen)</dd></div>
+                        <div><dt>ダイヤ</dt><dd>@GameText.DiagramName(routeDetails.diagram)</dd></div>
+                        <div><dt>旅客列車</dt><dd>@routeDetails.TotalNumberTrips(false) 本/日</dd></div>
+                        <div><dt>貨物列車</dt><dd>@routeDetails.kamotsuNumLastWeek 本/日</dd></div>
+                        <div><dt>限界本数</dt><dd>@routeDetails.GenkaiHonsuuUnderCurrent(Game.genkaikyoyo) 本/日</dd></div>
+                        <div><dt>前週の乗車数</dt><dd>@((routeDetails.passengersLastWeek * 100L).ToString("N0")) 人</dd></div>
+                        <div><dt>乗車率</dt><dd>@routeDetails.Josharitsu %</dd></div>
+                        <div><dt>前週収支</dt><dd>@GameText.Yen((decimal)routeDetails.incomeLastWeek - routeDetails.outlayLastWeek)</dd></div>
+                        <div><dt>累計収支</dt><dd>@GameText.Yen(routeDetails.totalBalance)</dd></div>
+                    }
+                </dl>
+                @if (History is not null)
+                {
+                    <WeeklyTrends @key="(routeDetails, typeof(WeeklyTrends))" Observations="History.ForLine(routeDetails)" />
+                }
+                @if (CanOperate)
+                {
+                    @if (routeDetails.IsExist)
+                    {
+                        <DirectSpeedUpgrade @key="(Game, routeDetails, typeof(DirectSpeedUpgrade))" Game="Game" Route="routeDetails" Applied="Applied" />
+                        <TrackStandardUpgrades @key="(Game, routeDetails, typeof(TrackStandardUpgrades))" Game="Game" Route="routeDetails" Applied="Applied" />
+                        <TrackLayoutUpgrades @key="(Game, routeDetails, typeof(TrackLayoutUpgrades))" Game="Game" Route="routeDetails" Applied="Applied" />
+                        <CapacityUpgrade @key="(Game, routeDetails, typeof(CapacityUpgrade))" Game="Game" Route="routeDetails" Applied="Applied" />
+                    }
+                    <RouteWorks @key="routeDetails" Game="Game" Route="routeDetails" Applied="Applied" />
+                }
                 @if (routeDetails.IsExist)
                 {
-                    <DirectSpeedUpgrade @key="(Game, routeDetails, typeof(DirectSpeedUpgrade))" Game="Game" Route="routeDetails" Applied="Applied" />
-                    <TrackStandardUpgrades @key="(Game, routeDetails, typeof(TrackStandardUpgrades))" Game="Game" Route="routeDetails" Applied="Applied" />
-                    <TrackLayoutUpgrades @key="(Game, routeDetails, typeof(TrackLayoutUpgrades))" Game="Game" Route="routeDetails" Applied="Applied" />
-                    <CapacityUpgrade @key="(Game, routeDetails, typeof(CapacityUpgrade))" Game="Game" Route="routeDetails" Applied="Applied" />
+                    <details class="route-works direct-service">
+                        <summary>直接ダイヤ設定</summary>
+                        <ServiceEditor @key="(Game, routeDetails)" Game="Game" Route="routeDetails" Locked="@(!CanOperate)" Applied="Applied" />
+                    </details>
                 }
             }
-            @if (routeDetails.IsExist)
-            {
-                <details class="route-works direct-service">
-                    <summary>直接ダイヤ設定</summary>
-                    <ServiceEditor @key="(Game, routeDetails)" Game="Game" Route="routeDetails" Locked="@(!CanOperate)" Applied="Applied" />
-                </details>
-            }
-        }
-    </section>
+        </section>
+    </div>
 </aside>
 
 @code {
@@ -124,6 +138,8 @@
     [Parameter, EditorRequired] public IReadOnlyList<Line> Lines { get; set; } = [];
     [Parameter, EditorRequired] public GameInfo Game { get; set; } = default!;
     [Parameter] public bool CanOperate { get; set; }
+    [Parameter] public bool CanReturnToManagement { get; set; }
+    [Parameter] public EventCallback ReturnToManagement { get; set; }
     [Parameter] public WeeklyHistory? History { get; set; }
     [Parameter] public EventCallback Applied { get; set; }
     [Parameter] public Station? SelectedStation { get; set; }
@@ -135,6 +151,35 @@
 
     private ElementReference selection;
     private string search = "";
+
+    private enum SheetState { Peek, Half, Full }
+    private SheetState sheet = SheetState.Peek;
+
+    private string SheetSummary => SelectedStation is { } station ? $"{station.Name}駅"
+        : SelectedLine is { } line ? $"{line.Name}（{line.Start.Name}〜{line.End.Name}）" : "駅・路線を探す";
+
+    public void OpenSelection()
+    {
+        sheet = SheetState.Half;
+    }
+
+    private Task SelectSingleResult(KeyboardEventArgs args, IReadOnlyList<Station> stations, IReadOnlyList<Line> lines)
+    {
+        if (args.Key != "Enter" || search.Trim().Length == 0) return Task.CompletedTask;
+        if (ShowRoutes && lines.Count == 1) return SelectLine.InvokeAsync(lines[0]);
+        if (!ShowRoutes && stations.Count == 1) return SelectStation.InvokeAsync(stations[0]);
+        return Task.CompletedTask;
+    }
+
+    private void CycleSheet() => sheet = sheet switch
+    {
+        SheetState.Peek => SheetState.Half,
+        SheetState.Half => SheetState.Full,
+        _ => SheetState.Peek
+    };
+
+    // 検索中はソフトウェアキーボードで画面が狭くなるため、一覧が見える高さまで広げる。
+    private void ExpandSheetForSearch() => sheet = SheetState.Full;
     public ValueTask FocusSelectionAsync() => selection.FocusAsync();
 
     private async Task OpenConnection(Line line)

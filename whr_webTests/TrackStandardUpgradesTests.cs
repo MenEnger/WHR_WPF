@@ -43,16 +43,21 @@ public sealed class TrackStandardUpgradesTests
             "電化する" => route.CalcElectrifyCost(game), "標準軌にする" => route.CalcExpanseGaugeCost(game),
             "狭軌にする" => route.CalcNarrowGaugeCost(game), _ => 0
         };
+        if (action == "狭軌にする") Assert.IsTrue(cost > 0);
         game.Money = action == "非電化にする" ? -1 : cost;
         long moneyBefore = game.Money;
         var panel = ui.Render<TrackStandardUpgrades>(parameters => parameters.Add(view => view.Game, game).Add(view => view.Route, route));
 
+        string listedCost = panel.FindAll(".work-choice").Single(choice => choice.QuerySelector("button")!.TextContent == action)
+            .QuerySelector("span")!.TextContent;
         Click(action);
+        Assert.AreEqual(panel.FindAll(".work-quote dd")[^1].TextContent, listedCost);
         var affected = panel.Find("[aria-label='解除される運行']");
         StringAssert.Contains(affected.TextContent, "直接・試験線");
         StringAssert.Contains(affected.TextContent, "系統・試験系統");
         Click("取り消す");
         Assert.AreEqual((trips, trips, moneyBefore, unitsBefore), (route.runningPerDay, through.runningPerDay, game.Money, train.HeldUnits));
+        Assert.AreEqual(gaugeBefore, route.gauge);
 
         Click(action);
         through.runningPerDay = 2;

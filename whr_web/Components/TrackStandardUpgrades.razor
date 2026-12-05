@@ -28,19 +28,23 @@
             <div class="work-actions">
                 @if (Route.CanElectrify())
                 {
-                    <button type="button" class="quiet-button" @onclick="() => Preview(Change.Electrify)">電化する</button>
+                    <div class="work-choice"><button type="button" class="quiet-button" @onclick="() => Preview(Change.Electrify)">電化する</button>
+                        <span>@GameText.Yen(CalculateCost(Change.Electrify))</span></div>
                 }
                 @if (Route.CanUnElectrify())
                 {
-                    <button type="button" class="quiet-button" @onclick="() => Preview(Change.UnElectrify)">非電化にする</button>
+                    <div class="work-choice"><button type="button" class="quiet-button" @onclick="() => Preview(Change.UnElectrify)">非電化にする</button>
+                        <span>@GameText.Yen(CalculateCost(Change.UnElectrify))</span></div>
                 }
                 @if (Route.CanExpanseGauge())
                 {
-                    <button type="button" class="quiet-button" @onclick="() => Preview(Change.Widen)">標準軌にする</button>
+                    <div class="work-choice"><button type="button" class="quiet-button" @onclick="() => Preview(Change.Widen)">標準軌にする</button>
+                        <span>@GameText.Yen(CalculateCost(Change.Widen))</span></div>
                 }
                 @if (Route.CanNarrowGauge())
                 {
-                    <button type="button" class="quiet-button" @onclick="() => Preview(Change.Narrow)">狭軌にする</button>
+                    <div class="work-choice"><button type="button" class="quiet-button" @onclick="() => Preview(Change.Narrow)">狭軌にする</button>
+                        <span>@GameText.Yen(CalculateCost(Change.Narrow))</span></div>
                 }
             </div>
         }
@@ -67,18 +71,26 @@
     private TrackQuote? GetQuote(Change change)
     {
         var before = new Track(Route.Type, Route.IsElectrified, Route.gauge, Route.bestSpeed, Route.LaneNum, Route.taihisen);
-        (Track After, long Cost)? terms = change switch
+        var after = change switch
         {
-            Change.Electrify when Route.CanElectrify() => (before with { Electrified = true }, Route.CalcElectrifyCost(Game)),
-            Change.UnElectrify when Route.CanUnElectrify() => (before with { Electrified = false }, 0),
-            Change.Widen when Route.CanExpanseGauge() => (before with { Gauge = RailGaugeEnum.Regular }, Route.CalcExpanseGaugeCost(Game)),
-            Change.Narrow when Route.CanNarrowGauge() => (before with { Gauge = RailGaugeEnum.Narrow }, Route.CalcNarrowGaugeCost(Game)),
+            Change.Electrify when Route.CanElectrify() => before with { Electrified = true },
+            Change.UnElectrify when Route.CanUnElectrify() => before with { Electrified = false },
+            Change.Widen when Route.CanExpanseGauge() => before with { Gauge = RailGaugeEnum.Regular },
+            Change.Narrow when Route.CanNarrowGauge() => before with { Gauge = RailGaugeEnum.Narrow },
             _ => null
         };
-        if (terms is not { } valid) return null;
-
-        return new(change, before, valid.After, valid.Cost, ServiceRelease.For(Route));
+        if (after is null) return null;
+        return new(change, before, after, CalculateCost(change), ServiceRelease.For(Route));
     }
+
+    private long CalculateCost(Change change) => change switch
+    {
+        Change.Electrify => Route.CalcElectrifyCost(Game),
+        Change.UnElectrify => 0,
+        Change.Widen => Route.CalcExpanseGaugeCost(Game),
+        Change.Narrow => Route.CalcNarrowGaugeCost(Game),
+        _ => throw new ArgumentOutOfRangeException(nameof(change))
+    };
 
     private bool InsufficientFunds(TrackQuote quote) => quote.Change != Change.UnElectrify && Game.Money < quote.Cost;
 
