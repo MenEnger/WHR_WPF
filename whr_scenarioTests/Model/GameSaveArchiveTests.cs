@@ -270,11 +270,8 @@ namespace whr_wpf.Model.Tests
         public void RejectsPositiveAssignmentToClosedTrackEvenWithRegisteredComposition(bool through)
         {
             using var files = new ScenarioFiles();
-            var game = Start(files);
+            var (game, train) = StartWithOperationalStock(files);
             var line = game.lines.Single();
-            line.Construct(60, RailTypeEnum.Iron, false, RailGaugeEnum.Narrow, 1, TaihisenEnum.Every20km, game);
-            var train = CurrentBehaviorFixture.Stock(game);
-            train.Power = PowerEnum.Diesel;
             var service = game.diagrams.Single();
             if (through) service.SettingComposition(train, 3, game);
             else line.ApplyServiceSetting(line.PreviewServiceSetting(train, 3, game), game);
@@ -287,11 +284,8 @@ namespace whr_wpf.Model.Tests
         public void ZeroTripsWithAssignedStockCanStillBeRestored()
         {
             using var files = new ScenarioFiles();
-            var game = Start(files);
+            var (game, train) = StartWithOperationalStock(files);
             var line = game.lines.Single();
-            line.Construct(60, RailTypeEnum.Iron, false, RailGaugeEnum.Narrow, 1, TaihisenEnum.Every20km, game);
-            var train = CurrentBehaviorFixture.Stock(game);
-            train.Power = PowerEnum.Diesel;
             line.ApplyServiceSetting(line.PreviewServiceSetting(train, 3, game), game);
             var snapshot = game.CaptureSaveSnapshot();
             // 貨物を優先する戦時の減便では、編成を保持して本数だけが0になることがある。
@@ -420,6 +414,16 @@ namespace whr_wpf.Model.Tests
             game.Difficulty = DifficultyLevelEnum.Normal;
             game.StartMode(game.Modes.Single());
             return game;
+        }
+
+        private static (GameInfo Game, IComposition Train) StartWithOperationalStock(ScenarioFiles files)
+        {
+            var game = Start(files);
+            game.Money += 1_000_000;
+            game.lines.Single().Construct(60, RailTypeEnum.Iron, false, RailGaugeEnum.Narrow, 1, TaihisenEnum.Every20km, game);
+            var train = CurrentBehaviorFixture.Stock(game);
+            train.Power = PowerEnum.Diesel;
+            return (game, train);
         }
 
         private static void WriteZip(string path, params (string Name, byte[] Data)[] entries)
