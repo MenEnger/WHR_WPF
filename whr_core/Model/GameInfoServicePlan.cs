@@ -43,7 +43,7 @@ namespace whr_wpf.Model
             var ordered = diagrams.Where(through.ContainsKey).Select(item => through[item])
                 .Concat(lines.Where(direct.ContainsKey).Select(item => direct[item])).ToArray();
             var projectedDiagrams = ChooseServicePlanDiagrams(ordered, direct, through, includeRetainedFreight);
-            CheckUneditedAllocations(projectedDiagrams, direct, through);
+            CheckUneditedAllocations(projectedDiagrams, direct.ContainsKey, through.ContainsKey);
 
             var assignments = ordered.Select(change =>
             {
@@ -139,13 +139,13 @@ namespace whr_wpf.Model
             return DiagramType.None;
         }
 
-        private void CheckUneditedAllocations(Dictionary<Line, DiagramType> projected,
-            Dictionary<Line, ServicePlanChange> direct, Dictionary<KeitoDiagram, ServicePlanChange> through)
+        internal void CheckUneditedAllocations(IReadOnlyDictionary<Line, DiagramType> projected,
+            Func<Line, bool> editsDirect, Func<KeitoDiagram, bool> editsThrough)
         {
             var changed = projected.Where(item => item.Value != item.Key.diagram).Select(item => item.Key).ToHashSet();
             foreach (var line in changed)
             {
-                if (line.useComposition is not null && line.runningPerDay > 0 && !direct.ContainsKey(line))
+                if (line.useComposition is not null && line.runningPerDay > 0 && !editsDirect(line))
                 {
                     var retained = new ServicePlanChange(line, line.useComposition, line.runningPerDay);
                     CheckRetainedStock(retained, line.useCompositionNum);
@@ -153,7 +153,7 @@ namespace whr_wpf.Model
             }
             foreach (var keito in diagrams)
             {
-                if (keito.useComposition is not null && keito.runningPerDay > 0 && !through.ContainsKey(keito)
+                if (keito.useComposition is not null && keito.runningPerDay > 0 && !editsThrough(keito)
                     && keito.route.Any(changed.Contains))
                 {
                     var retained = new ServicePlanChange(keito, keito.useComposition, keito.runningPerDay);
@@ -177,7 +177,7 @@ namespace whr_wpf.Model
             => change.Line is { } line ? (line.useComposition, line.runningPerDay, line.useCompositionNum)
                 : (change.Through.useComposition, change.Through.runningPerDay, change.Through.useCompositionNum);
 
-        private static int CalculateServicePlanUnits(ServicePlanChange change, Dictionary<Line, DiagramType> projected)
+        private static int CalculateServicePlanUnits(ServicePlanChange change, IReadOnlyDictionary<Line, DiagramType> projected)
         {
             long minutes = 0;
             foreach (var section in change.Sections)

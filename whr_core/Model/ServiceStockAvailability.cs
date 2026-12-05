@@ -19,5 +19,12 @@ namespace whr_wpf.Model
                 throw new InvalidOperationException("返却後の余剰編成数が有効範囲を超えています。");
             return (int)available;
         }
+
+        internal static void CheckPurchaseCapacity(IComposition composition, int quantity)
+        {
+            int available = composition.HeldUnits;
+            if (available < 0 || (long)available + quantity > int.MaxValue)
+                throw new InvalidOperationException("購入後の余剰編成数が有効範囲を超えています。");
+        }
     }
 }

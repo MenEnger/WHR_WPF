@@ -82,3 +82,11 @@
 ## 2026-12-05 #172 の試遊で見つかった改築後の運行と自動ダイヤの不整合
 
 再現条件と影響は [Issue #173](https://github.com/MenEnger/WHR_WPF/issues/173) を参照。設備変更後の運行、候補のない系統、自動見積もりと旧セーブの扱いを [ADR 0105](decisions/0105-reconstruction-service-compatibility.md) に記録した。
+
+## 2026-12-06 #174 の Core 契約レビュー
+
+- 高。45 km 複線の直接便60本に直通60本を手動追加すると既存便の必要編成数が6から7に増え、配備は6のまま。一括は同条件を拒否する。確認済み。[Issue #176](https://github.com/MenEnger/WHR_WPF/issues/176)
+- 中。余剰1に最大整数の個数を購入すると、支払い後に在庫が負になる。初期・自作編成の購入APIで確認済み。[Issue #178](https://github.com/MenEnger/WHR_WPF/issues/178)
+- 中。休止区間を負の使用編成数と正の本数に書き換えたセーブを復元できる。潮凪地方と列島幹線3モードで確認済み。[Issue #177](https://github.com/MenEnger/WHR_WPF/issues/177)
+
+操作順、影響、再現試験の参照を [調査記録](design/core-contract-audit-174.md) にまとめた。

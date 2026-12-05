@@ -134,6 +134,8 @@ namespace whr_wpf.Model
             lines.AddRange(restoredLines);
             foreach (var line in restoredLines)
             {
+                ValidateSavedService(line.Name, line.useComposition, line.useCompositionNum, line.runningPerDay,
+                    line.IsExist && !line.IsSuspended);
                 line.Start.BelongingLines.Add(line);
                 line.End.BelongingLines.Add(line);
             }
@@ -151,6 +153,8 @@ namespace whr_wpf.Model
             diagrams.AddRange(restoredDiagrams);
             foreach (var diagram in restoredDiagrams)
             {
+                ValidateSavedService(diagram.Name, diagram.useComposition, diagram.useCompositionNum, diagram.runningPerDay,
+                    diagram.route.Count > 0 && diagram.route.All(line => line.IsExist && !line.IsSuspended));
                 foreach (var line in diagram.route) line.belongingKeitoDiagrams.Add(diagram);
             }
 
@@ -174,6 +178,12 @@ namespace whr_wpf.Model
             }).ToList();
             lastSeenLine = OptionalSaveReference(restoredLines, snapshot.Play.LastSeenLine);
             lastSeenKeito = OptionalSaveReference(restoredDiagrams, snapshot.Play.LastSeenDiagram);
+        }
+
+        private static void ValidateSavedService(string name, IComposition composition, int units, int trips, bool canRun)
+        {
+            if (units < 0 || trips < 0 || (units > 0 || trips > 0) && (!canRun || composition is null))
+                throw new ArgumentException($"保存された運行「{name}」の編成数または本数が無効です。");
         }
 
         private static List<Line> SaveRoute(Line[] lines, int[] route)

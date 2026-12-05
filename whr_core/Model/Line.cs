@@ -1079,6 +1079,9 @@ namespace whr_wpf.Model
 			ValidateCompositionAcceptable(newComposition, gameInfo);
 
 			int required = CalcUseCompositionNum(newComposition, runningPerDay, newDiagramType);
+			if (newDiagramType != diagram)
+				gameInfo.CheckUneditedAllocations(new Dictionary<Line, DiagramType> { [this] = newDiagramType },
+					line => ReferenceEquals(line, this), _ => false);
 			return (required, ServiceStockAvailability.For(required, newComposition, useComposition, useCompositionNum));
 		}
 
