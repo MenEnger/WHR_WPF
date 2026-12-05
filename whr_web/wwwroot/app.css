@@ -115,8 +115,16 @@ whr-file-drop .file-drop-message:not(:empty) { margin-top: 4px; color: var(--amb
 .stats { display: grid; grid-template-columns: 1.15fr repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 16px; }
 .stat { min-width: 0; padding: 12px 15px; border: 1px solid var(--border); border-radius: 10px; background: #172732; }
 .stat dt { font-size: .78rem; color: var(--muted); margin-bottom: 4px; }
-.stat dd { font-size: clamp(.9rem, 2vw, 1.22rem); font-weight: 740; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stat dd { position: relative; font-size: clamp(.9rem, 2vw, 1.22rem); font-weight: 740; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .stat:nth-child(2) dd { color: var(--accent); }
+.weekly-stat-reels { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+    .weekly-stat-reels:not(:empty) { display: block; position: absolute; inset: 0; pointer-events: none; user-select: none; }
+    .weekly-stat-reels:not(:empty) + .weekly-stat-value { opacity: 0; }
+    .weekly-stat-reel { display: inline-block; width: 1ch; height: 1lh; overflow: hidden; vertical-align: top; }
+    .weekly-stat-wheel, .weekly-stat-digit { display: block; }
+    .weekly-stat-digit::before, .weekly-stat-text::before { content: attr(data-text); }
+}
 .technology-panel { padding: 14px clamp(10px, 3vw, 20px); margin: 0 0 16px; }
 .technology-panel table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: .86rem; }
 .technology-panel th, .technology-panel td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
