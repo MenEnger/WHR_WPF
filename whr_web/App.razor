@@ -340,6 +340,7 @@
     private int modeIndex, filePickerKey, resumePickerKey, mapNumber = 1;
     private bool importing, resuming, saving, saveFailed, showStationNames = true;
     private string? saveNotice;
+    private bool animateWeeklyStats;
     private IReadOnlyList<Station> visibleStations = [];
     private IReadOnlyList<Line> visibleLines = [];
     private const string BuiltInMapUrl = "maps/coastal.png";
@@ -733,6 +734,7 @@
             gameOver = error.Failure;
         }
         hasAdvanced = true;
+        animateWeeklyStats = true;
     }
 
     private Task AdvanceMonth() => RunWeeks(new WeekAdvanceOptions(4, null, false, false));
@@ -767,6 +769,7 @@
             CaptureEvents(advance.Events);
             gameOver = advance.Failure;
             hasAdvanced |= advance.CompletedWeeks > 0 || gameOver is not null;
+            animateWeeklyStats = advance.CompletedWeeks > 0;
             activeAdvance = null;
             moveBatchFocus = true;
         }
@@ -788,6 +791,7 @@
         bool keepScenario = practice is not null && imported is not null;
         game = null;
         mobileMenuOpen = false;
+        animateWeeklyStats = false;
         wideMap = false;
         DismissMapMenu();
         restoreMapMenuFocus = focusNetworkSelection = false;
@@ -855,6 +859,11 @@
             }
         }
 
+        if (animateWeeklyStats)
+        {
+            animateWeeklyStats = false;
+            await Js.InvokeVoidAsync("whrWeeklyStats.animate");
+        }
         if (moveBatchFocus)
         {
             moveBatchFocus = false;

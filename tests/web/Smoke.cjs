@@ -7,6 +7,7 @@ const { chromium } = require("playwright");
 const testScenario = require("./ScenarioSmoke.cjs");
 const testPublicJapan = require("./PublicJapanSmoke.cjs");
 const testJapanPractice = require("./JapanPracticeSmoke.cjs");
+const testWeeklyAnimation = require("./WeeklyAnimationSmoke.cjs");
 const testPractice = require("./PracticeSmoke.cjs");
 const testMapMenu = require("./MapMenuSmoke.cjs");
 const testFullscreen = require("./FullscreenSmoke.cjs");
@@ -344,6 +345,7 @@ async function main() {
         await testScenario(browser, url, tenThousandYen);
         await testPublicJapan(browser, url);
         await testJapanPractice(browser, url);
+        await testWeeklyAnimation(browser, url);
         await testPractice(browser, url);
         await testMapMenu(browser, url);
         await testFullscreen(browser, url);
