@@ -6,6 +6,7 @@ const path = require("node:path");
 const { chromium } = require("playwright");
 const testScenario = require("./ScenarioSmoke.cjs");
 const testPublicJapan = require("./PublicJapanSmoke.cjs");
+const testJapanPractice = require("./JapanPracticeSmoke.cjs");
 const testPractice = require("./PracticeSmoke.cjs");
 const testMapMenu = require("./MapMenuSmoke.cjs");
 const testFullscreen = require("./FullscreenSmoke.cjs");
@@ -342,6 +343,7 @@ async function main() {
         if (process.env.WHR_WEB_MOBILE_SCREENSHOT) await mobile.screenshot({ path: process.env.WHR_WEB_MOBILE_SCREENSHOT, fullPage: true });
         await testScenario(browser, url, tenThousandYen);
         await testPublicJapan(browser, url);
+        await testJapanPractice(browser, url);
         await testPractice(browser, url);
         await testMapMenu(browser, url);
         await testFullscreen(browser, url);

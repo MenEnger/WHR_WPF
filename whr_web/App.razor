@@ -56,10 +56,10 @@
             <div class="start-content">
                 <h1 id="start-heading" tabindex="-1" @ref="title">@(imported is null ? CoastalScenario.Name : imported.Title ?? "読み込んだシナリオ")</h1>
                 <div class="scenario-choices" role="group" aria-label="同梱シナリオ">
-                    <button type="button" class="quiet-button" aria-pressed="@(imported is null ? "true" : "false")"
-                            disabled="@importing" @onclick="ClearImport">@CoastalScenario.Name</button>
                     <button type="button" class="quiet-button" aria-pressed="@(imported?.Title == LocalGameFiles.PublicJapanTitle ? "true" : "false")"
                             disabled="@importing" @onclick="SelectPublicJapan">@LocalGameFiles.PublicJapanTitle</button>
+                    <button type="button" class="quiet-button" aria-pressed="@(imported is null ? "true" : "false")"
+                            disabled="@importing" @onclick="ClearImport">@CoastalScenario.Name</button>
                     @if (LocalGameFiles.HasBundledJnr)
                     {
                         <button type="button" class="quiet-button" aria-pressed="@(imported?.Title == LocalGameFiles.JnrTitle ? "true" : "false")"
@@ -102,7 +102,7 @@
                         }
                     </select></label>
                     <button type="button" class="primary" @onclick="Start" disabled="@importing">経営を始める <span aria-hidden="true">→</span></button>
-                    @if (imported is null)
+                    @if (imported is null || imported.Title == LocalGameFiles.PublicJapanTitle)
                     {
                         <button type="button" class="quiet-button" @onclick="StartPractice" disabled="@importing">練習を始める</button>
                     }
@@ -384,10 +384,29 @@
         moveFocus = true;
     }
 
-    private void StartPractice()
+    private async Task StartPractice()
     {
-        if (importing || game is not null || imported is not null) return;
-        (game, practice) = CoastalScenario.StartPractice();
+        if (importing || game is not null) return;
+        if (imported is null) (game, practice) = CoastalScenario.StartPractice();
+        else
+        {
+            if (imported.Title != LocalGameFiles.PublicJapanTitle) return;
+            importing = true;
+            scenarioError = null;
+            try
+            {
+                localFiles ??= new LocalGameFiles(Js);
+                (game, practice) = await localFiles.StartJapanPracticeAsync();
+            }
+            catch (Exception error) when (error is ScenarioReadException or ScenarioValidationException or
+                IOException or InvalidDataException or ArgumentException or InvalidOperationException)
+            {
+                Logger.LogWarning(error, "列島幹線の練習を開始できませんでした。");
+                scenarioError = "列島幹線の練習を開始できませんでした。";
+                return;
+            }
+            finally { importing = false; }
+        }
         practiceEndNotice = null;
         UpdateMapTargets();
         moveFocus = true;
@@ -766,6 +785,7 @@
     private async Task ReturnToTitle()
     {
         if (saving || activeAdvance is not null) return;
+        bool keepScenario = practice is not null && imported is not null;
         game = null;
         mobileMenuOpen = false;
         wideMap = false;
@@ -797,7 +817,7 @@
         visibleLines = [];
         visibleStations = [];
         moveFocus = true;
-        await ClearImport();
+        if (!keepScenario) await ClearImport();
     }
 
     private async Task EndPracticeAfterGameOver(GameOverFailure failure)

@@ -25,7 +25,7 @@
     private bool incomplete;
     private string Instruction => Progress.Step switch
     {
-        0 => $"地図または路線一覧から{Progress.Route.Name}を選びます。「建設する」で非電化狭軌・単線に変更し、建設を確定します。速度は初期値のままで進められます。",
+        0 => $"地図または路線一覧から{GameText.Route(Progress.Route)}を選びます。「建設する」で非電化狭軌・単線に変更し、建設を確定します。速度は初期値のままで進められます。",
         1 => $"「編成管理」で{Progress.Train.Name}を選び、1編成を購入します。",
         2 => $"{Progress.Route.Name}の「直接ダイヤ設定」で{Progress.Train.Name}を選び、1本/日を設定します。週送りの前に、この段階を確認してください。",
         3 => $"「次の週へ」で日付を進め、{Progress.Route.Name}の詳細で「前週の乗車数」を確認します。",

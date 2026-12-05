@@ -31,7 +31,21 @@ internal sealed class LocalGameFiles(IJSRuntime js) : IAsyncDisposable
 
     public Task<LocalScenario> LoadPublicJapanAsync() => LoadEmbeddedScenarioAsync("PublicJapan", PublicJapanTitle);
 
-    private async Task<LocalScenario> LoadEmbeddedScenarioAsync(string prefix, string title)
+    public async Task<(GameInfo Game, PracticeProgress Progress)> StartJapanPracticeAsync()
+    {
+        // タイトルに戻って選択中のモードから始められるよう、練習用のゲームを別に読み込む。
+        var scenario = await LoadEmbeddedScenarioAsync("PublicJapan", PublicJapanTitle, loadMapImages: false);
+        var game = scenario.Game;
+        var mode = game.Modes.Single(mode => mode.Name == "明治日本の鉄道開発");
+        mode.Name = "列島幹線の練習";
+        mode.goalMoney = null;
+        game.Difficulty = DifficultyLevelEnum.Normal;
+        game.StartMode(mode);
+        var route = game.lines.Single(line => line.Start.Name == "千葉" && line.End.Name == "東京");
+        return (game, new PracticeProgress(game, route, game.compositions.Single()));
+    }
+
+    private async Task<LocalScenario> LoadEmbeddedScenarioAsync(string prefix, string title, bool loadMapImages = true)
     {
         var scenario = await PrepareScenarioAsync(async directory =>
         {
@@ -43,7 +57,7 @@ internal sealed class LocalGameFiles(IJSRuntime js) : IAsyncDisposable
                 await using var target = File.Create(Path.Combine(directory.FullName, name));
                 await source.CopyToAsync(target);
             }
-        });
+        }, loadMapImages);
         return scenario with { Title = title };
     }
 
@@ -102,7 +116,7 @@ internal sealed class LocalGameFiles(IJSRuntime js) : IAsyncDisposable
         });
     }
 
-    private async Task<LocalScenario> PrepareScenarioAsync(Func<DirectoryInfo, Task> copyFiles)
+    private async Task<LocalScenario> PrepareScenarioAsync(Func<DirectoryInfo, Task> copyFiles, bool loadMapImages = true)
     {
         // 入力はブラウザー内の一時ファイルシステムに配置し、共通の解析で読み込む。
         var directory = Directory.CreateTempSubdirectory("whr-scenario-");
@@ -114,7 +128,7 @@ internal sealed class LocalGameFiles(IJSRuntime js) : IAsyncDisposable
             var game = ScenerioLoadUtil.LoadFile(directory.FullName, map =>
             {
                 if (!File.Exists(map)) throw new InvalidDataException($"{Path.GetFileName(map)} が見つかりません。");
-                maps.Add(map);
+                if (loadMapImages) maps.Add(map);
             });
             if (game.Modes.Count == 0) throw new InvalidDataException("開始できるモードがありません。");
 
