@@ -317,9 +317,25 @@ async function main() {
         assert.notEqual(await desktop.locator(".stat dd[aria-live]").textContent(), previousDate);
         assert.deepEqual(errors, []);
 
-        const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+        const mobile = await browser.newPage({ viewport: { width: 320, height: 844 }, isMobile: true, hasTouch: true });
         await mobile.goto(url);
         await mobile.getByRole("button", { name: "経営を始める" }).tap();
+        const mobileMenu = mobile.getByRole("button", { name: "操作メニュー", exact: true });
+        assert.equal(await mobile.getByRole("button", { name: "車両開発", exact: true }).count(), 0);
+        await mobileMenu.tap();
+        await mobile.getByRole("button", { name: "車両開発", exact: true }).tap();
+        const mobileVehicles = mobile.getByRole("region", { name: "車両開発" });
+        await mobileVehicles.getByRole("button", { name: "車両開発を閉じる", exact: true }).tap();
+        await mobileVehicles.waitFor({ state: "hidden" });
+        assert.equal(await mobileMenu.getAttribute("aria-expanded"), "false");
+        assert.equal(await mobileMenu.evaluate(button => button === document.activeElement), true);
+        const mobileOverview = mobile.getByRole("region", { name: "全体情報" });
+        for (const visible of [true, false]) {
+            await mobileMenu.tap();
+            await mobile.getByRole("button", { name: "全体情報", exact: true }).tap();
+            await mobileOverview.waitFor({ state: visible ? "visible" : "hidden" });
+        }
+        assert.equal(await mobileMenu.evaluate(button => button === document.activeElement), true);
         await mobile.getByRole("list", { name: "駅一覧" }).getByRole("button", { name: /柊野/ }).tap();
         await mobile.getByRole("heading", { name: "柊野 駅" }).waitFor();
         assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);

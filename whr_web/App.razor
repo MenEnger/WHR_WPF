@@ -5,37 +5,44 @@
 @inject IJSRuntime Js
 @implements IAsyncDisposable
 
-<header class="topbar">
+<header class="topbar" @onkeydown="HandleActionMenuKey">
     <div class="brand">
         <span class="brand-mark" aria-hidden="true"><span></span><span></span></span>
         <div><span class="brand-name">世界鉄道網</span><span class="brand-subtitle">運行司令室</span></div>
     </div>
-    <div class="game-actions">
-        <whr-fullscreen-toggle hidden></whr-fullscreen-toggle>
+    <whr-fullscreen-toggle hidden></whr-fullscreen-toggle>
+    @if (game is not null)
+    {
+        <button type="button" class="quiet-button mobile-actions" id="mobile-actions-toggle"
+                aria-controls="game-actions" aria-expanded="@(mobileMenuOpen ? "true" : "false")"
+                aria-label="操作メニュー" title="操作メニュー"
+                @onclick="() => mobileMenuOpen = !mobileMenuOpen">☰</button>
+    }
+    <div class="game-actions @(mobileMenuOpen ? "actions-open" : null)" id="game-actions" @onclick="CollapseMobileMenu">
         @if (game is not null)
         {
-            <button type="button" class="quiet-button" aria-controls="@(showGameOverview ? "game-overview" : null)"
-                    aria-expanded="@(showGameOverview ? "true" : "false")" @onclick="() => showGameOverview = !showGameOverview">全体情報</button>
-            <button type="button" class="quiet-button" aria-controls="@(showLineFinancials ? "line-financial-overview" : null)"
+            <button type="button" class="quiet-button" data-panel-trigger="game-overview" aria-controls="@(showGameOverview ? "game-overview" : null)"
+                    aria-expanded="@(showGameOverview ? "true" : "false")" @onclick='() => showGameOverview = TogglePanel(showGameOverview, "game-overview")'>全体情報</button>
+            <button type="button" class="quiet-button" data-panel-trigger="line-financial-overview" aria-controls="@(showLineFinancials ? "line-financial-overview" : null)"
                     aria-expanded="@(showLineFinancials ? "true" : "false")" @onclick="ToggleLineFinancials">路線別収支</button>
             @if (game.diagrams.Count > 0)
             {
-                <button type="button" class="quiet-button" disabled="@ControlsLocked"
+                <button type="button" class="quiet-button" data-panel-trigger="through-services" disabled="@ControlsLocked"
                         aria-controls="@(showThroughServices ? "through-services" : null)" aria-expanded="@(showThroughServices ? "true" : "false")"
-                        @onclick="() => showThroughServices = !showThroughServices">系統ダイヤ</button>
+                        @onclick='() => showThroughServices = TogglePanel(showThroughServices, "through-services")'>系統ダイヤ</button>
             }
-            <button type="button" class="quiet-button" disabled="@(ControlsLocked || !game.lines.Any(line => line.IsExist))"
+            <button type="button" class="quiet-button" data-panel-trigger="automatic-service-plan" disabled="@(ControlsLocked || !game.lines.Any(line => line.IsExist))"
                     aria-controls="@(showAutomaticService ? "automatic-service-plan" : null)" aria-expanded="@(showAutomaticService ? "true" : "false")"
-                    @onclick="ToggleAutomaticService" @ref="automaticServiceButton">自動ダイヤ設定</button>
-            <button type="button" class="quiet-button" disabled="@(ExternalControlsLocked || !game.lines.Any(line => line.IsExist))"
+                    @onclick="ToggleAutomaticService">自動ダイヤ設定</button>
+            <button type="button" class="quiet-button" data-panel-trigger="semiautomatic-service-plan" disabled="@(ExternalControlsLocked || !game.lines.Any(line => line.IsExist))"
                     aria-controls="@(showSemiautomaticService ? "semiautomatic-service-plan" : null)" aria-expanded="@(showSemiautomaticService ? "true" : "false")"
-                    @onclick="ToggleSemiautomaticService" @ref="semiautomaticServiceButton">半自動ダイヤ設定</button>
-            <button type="button" class="quiet-button" aria-controls="@(showCompositions ? "composition-management" : null)"
-                    aria-expanded="@(showCompositions ? "true" : "false")" @onclick="() => showCompositions = !showCompositions">編成管理</button>
-            <button type="button" class="quiet-button" aria-controls="@(showVehicles ? "vehicle-development" : null)" aria-expanded="@(showVehicles ? "true" : "false")"
-                    @onclick="() => showVehicles = !showVehicles">車両開発</button>
-            <button type="button" class="quiet-button" aria-controls="technology-investment" aria-expanded="@(showTechnology ? "true" : "false")"
-                    @onclick="() => showTechnology = !showTechnology">技術投資</button>
+                    @onclick="ToggleSemiautomaticService">半自動ダイヤ設定</button>
+            <button type="button" class="quiet-button" data-panel-trigger="composition-management" aria-controls="@(showCompositions ? "composition-management" : null)"
+                    aria-expanded="@(showCompositions ? "true" : "false")" @onclick='() => showCompositions = TogglePanel(showCompositions, "composition-management")'>編成管理</button>
+            <button type="button" class="quiet-button" data-panel-trigger="vehicle-development" aria-controls="@(showVehicles ? "vehicle-development" : null)" aria-expanded="@(showVehicles ? "true" : "false")"
+                    @onclick='() => showVehicles = TogglePanel(showVehicles, "vehicle-development")'>車両開発</button>
+            <button type="button" class="quiet-button" data-panel-trigger="technology-investment" aria-controls="technology-investment" aria-expanded="@(showTechnology ? "true" : "false")"
+                    @onclick='() => showTechnology = TogglePanel(showTechnology, "technology-investment")'>技術投資</button>
             <button type="button" class="quiet-button" disabled="@(ControlsLocked || practice is not null)" @onclick="DownloadSave">セーブ</button>
             <button type="button" class="quiet-button" disabled="@(!CanExit)" @onclick="BeginExit">タイトルへ</button>
         }
@@ -207,21 +214,24 @@
         }
         @if (showGameOverview)
         {
-            <GameOverview Game="game" FreeMode="freeMode" />
+            <GameOverview Game="game" FreeMode="freeMode" Close='() => ClosePanel(() => showGameOverview = false, "game-overview")' />
         }
-        <TechnologyInvestment Game="game" Visible="showTechnology" Locked="ControlsLocked" />
+        <TechnologyInvestment Game="game" Visible="showTechnology" Locked="ControlsLocked"
+            Close='() => ClosePanel(() => showTechnology = false, "technology-investment")' />
         @if (showVehicles)
         {
-            <VehicleDevelopment @key="(game, typeof(VehicleDevelopment))" Game="game" Locked="ControlsLocked" Applied="StateHasChanged" />
+            <VehicleDevelopment @key="(game, typeof(VehicleDevelopment))" Game="game" Locked="ControlsLocked" Applied="StateHasChanged"
+                Close='() => ClosePanel(() => showVehicles = false, "vehicle-development")' />
         }
         @if (showCompositions)
         {
-            <CompositionManagement @key="(game, typeof(CompositionManagement))" Game="game" Locked="ControlsLocked" Applied="StateHasChanged" />
+            <CompositionManagement @key="(game, typeof(CompositionManagement))" Game="game" Locked="ControlsLocked" Applied="StateHasChanged"
+                Close='() => ClosePanel(() => showCompositions = false, "composition-management")' />
         }
         @if (showThroughServices)
         {
             <ThroughServices @key="(game, typeof(ThroughServices))" Game="game" Locked="ControlsLocked"
-                SelectLine="ChooseLine" Applied="StateHasChanged" />
+                SelectLine="ChooseLine" Applied="StateHasChanged" Close='() => ClosePanel(() => showThroughServices = false, "through-services")' />
         }
         @if (servicePlanNotice is not null)
         {
@@ -239,7 +249,8 @@
         }
         @if (openedLineFinancials)
         {
-            <LineFinancialOverview Game="game" Visible="showLineFinancials" SelectedLine="selectedLine" SelectLine="ChooseFinancialLine" />
+            <LineFinancialOverview Game="game" Visible="showLineFinancials" SelectedLine="selectedLine" SelectLine="ChooseFinancialLine"
+                Close='() => ClosePanel(() => showLineFinancials = false, "line-financial-overview")' />
         }
         <div class="workspace">
             <section class="map-panel panel" aria-labelledby="map-heading">
@@ -312,10 +323,10 @@
     private bool wideMap;
     private int mapMenuVersion;
     private object? mapMenuTarget;
-    private string? mapActionPanel;
+    private string? mapActionPanel, panelTriggerFocus;
+    private bool mobileMenuOpen;
     private NetworkPanel? networkPanel;
     private string? servicePlanNotice;
-    private ElementReference automaticServiceButton, semiautomaticServiceButton;
     private MultiWeekAdvance? activeAdvance;
     private string? batchSummary;
     private ElementReference title;
@@ -538,10 +549,39 @@
         revealNetworkSelection = true;
     }
 
+    private void CollapseMobileMenu()
+    {
+        if (mobileMenuOpen && mapActionPanel is null) panelTriggerFocus ??= "";
+        mobileMenuOpen = false;
+    }
+
+    private async Task HandleActionMenuKey(KeyboardEventArgs args)
+    {
+        if (!mobileMenuOpen || args.Key != "Escape") return;
+        CollapseMobileMenu();
+        await Js.InvokeVoidAsync("whrMapMenu.focusPanelTrigger", "");
+    }
+
+    private bool TogglePanel(bool visible, string panel)
+    {
+        if (mobileMenuOpen)
+        {
+            if (visible) panelTriggerFocus = panel;
+            else mapActionPanel = panel;
+        }
+        return !visible;
+    }
+
+    private async Task ClosePanel(Action dismiss, string panel)
+    {
+        dismiss();
+        await Js.InvokeVoidAsync("whrMapMenu.focusPanelTrigger", panel);
+    }
+
     private void ToggleLineFinancials()
     {
         openedLineFinancials = true;
-        showLineFinancials = !showLineFinancials;
+        showLineFinancials = TogglePanel(showLineFinancials, "line-financial-overview");
     }
 
     private void ChooseFinancialLine(Line line)
@@ -629,30 +669,30 @@
     {
         servicePlanNotice = null;
         showSemiautomaticService = false;
-        showAutomaticService = !showAutomaticService;
-        if (!showAutomaticService) await automaticServiceButton.FocusAsync();
+        showAutomaticService = TogglePanel(showAutomaticService, "automatic-service-plan");
+        if (!showAutomaticService) await Js.InvokeVoidAsync("whrMapMenu.focusPanelTrigger", "automatic-service-plan");
     }
 
     private async Task CompleteAutomaticService()
     {
         showAutomaticService = false;
         servicePlanNotice = "自動ダイヤを適用しました。";
-        await automaticServiceButton.FocusAsync();
+        await Js.InvokeVoidAsync("whrMapMenu.focusPanelTrigger", "automatic-service-plan");
     }
 
     private async Task ToggleSemiautomaticService()
     {
         servicePlanNotice = null;
         showAutomaticService = false;
-        showSemiautomaticService = !showSemiautomaticService;
-        if (!showSemiautomaticService) await semiautomaticServiceButton.FocusAsync();
+        showSemiautomaticService = TogglePanel(showSemiautomaticService, "semiautomatic-service-plan");
+        if (!showSemiautomaticService) await Js.InvokeVoidAsync("whrMapMenu.focusPanelTrigger", "semiautomatic-service-plan");
     }
 
     private async Task CompleteSemiautomaticService()
     {
         showSemiautomaticService = false;
         servicePlanNotice = "半自動ダイヤを適用しました。";
-        await semiautomaticServiceButton.FocusAsync();
+        await Js.InvokeVoidAsync("whrMapMenu.focusPanelTrigger", "semiautomatic-service-plan");
     }
 
     private async Task AdvanceWeek()
@@ -727,6 +767,7 @@
     {
         if (saving || activeAdvance is not null) return;
         game = null;
+        mobileMenuOpen = false;
         wideMap = false;
         DismissMapMenu();
         restoreMapMenuFocus = focusNetworkSelection = false;
@@ -813,6 +854,11 @@
         {
             mapActionPanel = null;
             await Js.InvokeVoidAsync("whrMapMenu.focusPanel", panel);
+        }
+        if (panelTriggerFocus is { } trigger)
+        {
+            panelTriggerFocus = null;
+            await Js.InvokeVoidAsync("whrMapMenu.focusPanelTrigger", trigger);
         }
         if (restoreMapMenuFocus)
         {

@@ -77,6 +77,7 @@ module.exports = async function testFullscreen(browser, url) {
         await unavailable.goto(url);
         await unavailable.getByRole("button", { name: "経営を始める" }).tap();
         await unavailable.getByRole("group", { name: "鉄道路線図の地図" }).waitFor();
+        await unavailable.getByRole("button", { name: "操作メニュー", exact: true }).tap();
         assert.equal(await unavailable.getByRole("button", { name: "全画面", exact: true }).count(), 0);
     } finally {
         await unavailable.close();

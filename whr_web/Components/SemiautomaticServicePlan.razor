@@ -1,5 +1,6 @@
 <section class="panel vehicle-panel service-plan" id="semiautomatic-service-plan" aria-labelledby="semiautomatic-service-heading">
-    <h2 id="semiautomatic-service-heading" tabindex="-1" @ref="heading">半自動ダイヤ設定</h2>
+    <header class="panel-title"><h2 id="semiautomatic-service-heading" tabindex="-1" @ref="heading">半自動ダイヤ設定</h2>
+        <PanelCloseButton PanelName="半自動ダイヤ設定" Close="Close" /></header>
     @if (!reviewing && Selected is { } target)
     {
         <fieldset class="plan-editor" disabled="@Locked">

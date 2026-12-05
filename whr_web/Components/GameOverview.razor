@@ -1,5 +1,6 @@
 <section class="panel vehicle-panel game-overview" id="game-overview" aria-labelledby="game-overview-heading">
-    <h2 id="game-overview-heading">全体情報</h2>
+    <header class="panel-title"><h2 id="game-overview-heading">全体情報</h2>
+        <PanelCloseButton PanelName="全体情報" Close="Close" /></header>
     <dl class="vehicle-costs">
         <div><dt>難易度</dt><dd>@GameText.DifficultyName(Game.Difficulty)</dd></div>
         <div><dt>経済動向指数</dt><dd>@Game.CalcEconomicIndex()</dd></div>
@@ -38,6 +39,7 @@
 </section>
 
 @code {
+    [Parameter] public EventCallback Close { get; set; }
     [Parameter, EditorRequired] public GameInfo Game { get; set; } = default!;
     [Parameter] public bool FreeMode { get; set; }
 

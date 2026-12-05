@@ -1,5 +1,6 @@
 <section class="panel vehicle-panel" id="composition-management" aria-labelledby="composition-heading">
-    <h2 id="composition-heading" tabindex="-1" @ref="heading">編成管理</h2>
+    <header class="panel-title"><h2 id="composition-heading" tabindex="-1" @ref="heading">編成管理</h2>
+        <PanelCloseButton PanelName="編成管理" Close="Close" /></header>
     @if (message is not null)
     {
         <p class="notice @(hasError ? "error" : "")" role="@(hasError ? "alert" : "status")">@message</p>
@@ -73,6 +74,7 @@
 </section>
 
 @code {
+    [Parameter] public EventCallback Close { get; set; }
     [Parameter, EditorRequired] public GameInfo Game { get; set; } = default!;
     [Parameter] public bool Locked { get; set; }
     [Parameter] public EventCallback Applied { get; set; }

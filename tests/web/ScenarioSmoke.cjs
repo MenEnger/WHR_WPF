@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { tapMobileAction } = require("./MobileActions.cjs");
 const { mkdir, mkdtemp, readFile, rm, writeFile } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const { dirname, join, resolve } = require("node:path");
@@ -199,29 +200,29 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         await page.getByRole("heading", { name: "内陸事業" }).waitFor();
         await page.getByText("1890年1月・第1週").waitFor();
         const openFinancials = page.getByRole("button", { name: "路線別収支", exact: true });
-        await openFinancials.tap();
+        await tapMobileAction(page, openFinancials);
         const financials = page.getByRole("region", { name: "路線別収支の表" });
         const totalSort = financials.getByRole("button", { name: /^累計収支（万円）/ });
         await totalSort.tap();
-        await openFinancials.tap();
+        await tapMobileAction(page, openFinancials);
         assert.equal(await financials.count(), 0);
-        await openFinancials.tap();
+        await tapMobileAction(page, openFinancials);
         assert.equal(await totalSort.locator("..").getAttribute("aria-sort"), "ascending");
         await financials.getByRole("button", { name: /^Inland / }).tap();
         const selectedDetails = page.getByRole("region", { name: "選択した駅または路線" });
         await selectedDetails.getByRole("heading", { name: /Inland/ }).waitFor();
         assert.equal(await selectedDetails.evaluate(element => element === document.activeElement), true);
-        await openFinancials.tap();
+        await tapMobileAction(page, openFinancials);
         assert.equal(await totalSort.locator("..").getAttribute("aria-sort"), "ascending");
-        await openFinancials.tap();
+        await tapMobileAction(page, openFinancials);
         const technologyButton = page.getByRole("button", { name: "技術投資", exact: true });
-        await technologyButton.tap();
+        await tapMobileAction(page, technologyButton);
         const technology = page.getByRole("region", { name: "技術投資" });
         const linear = technology.getByLabel("リニアモーターの週次投資額");
         assert.equal(await linear.getByRole("option").count(), 7);
         await linear.getByRole("option", { name: "500億円", exact: true }).waitFor({ state: "attached" });
         assert.equal(await technology.getByRole("row").filter({ hasText: "電気モーター" }).locator("td:last-child").textContent(), "0円");
-        await technologyButton.tap();
+        await tapMobileAction(page, technologyButton);
         await testVehicleDevelopment(page, tenThousandYen);
         await page.getByRole("group", { name: "一覧の表示対象" }).getByRole("button", { name: /^路線/ }).tap();
         await page.getByRole("list", { name: "路線一覧" }).getByRole("button", { name: /Inland/ }).tap();
@@ -230,7 +231,7 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         const directBeforeCreation = page.getByRole("group", { name: "直接ダイヤ設定" });
         await directBeforeCreation.getByText(/編成管理で編成を作成/).waitFor();
         const manage = page.getByRole("button", { name: "編成管理", exact: true });
-        await manage.tap();
+        await tapMobileAction(page, manage);
         const compositions = page.getByRole("region", { name: "編成管理" });
         const composeBalance = page.locator(".stat").filter({ hasText: "所持金" }).locator("dd");
         const cashBeforeComposition = await composeBalance.textContent();
@@ -269,7 +270,7 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         await buy.tap();
         await accept.tap();
         await composition.getByText("余剰 1 編成").waitFor();
-        await manage.tap();
+        await tapMobileAction(page, manage);
         const network = page.getByRole("group", { name: "一覧の表示対象" });
         await network.getByRole("button", { name: /^路線/ }).click();
         await page.getByRole("list", { name: "路線一覧" }).getByRole("button", { name: /Inland/ }).click();
@@ -288,7 +289,7 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         await direct.getByRole("button", { name: "ダイヤを設定" }).tap();
         await direct.getByLabel("使用する編成").getByRole("option", { name: /余剰 1/ }).waitFor({ state: "attached" });
         const openThrough = page.getByRole("button", { name: "系統ダイヤ", exact: true });
-        await openThrough.tap();
+        await tapMobileAction(page, openThrough);
         const throughPanel = page.getByRole("region", { name: "系統ダイヤ" });
         await throughPanel.getByLabel("系統を選ぶ").selectOption({ label: "連絡系統（京都〜Hill）" });
         const through = throughPanel.getByRole("group", { name: "系統の運行設定" });
@@ -316,10 +317,10 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         await through.getByLabel("系統運行（本/日）").fill("0");
         await through.getByRole("button", { name: "ダイヤを設定" }).tap();
         await through.getByLabel("使用する編成").getByRole("option", { name: /余剰 1/ }).waitFor({ state: "attached" });
-        await openThrough.tap();
-        await openThrough.tap();
+        await tapMobileAction(page, openThrough);
+        await tapMobileAction(page, openThrough);
         assert.equal(await throughPanel.getByLabel("系統を選ぶ").inputValue(), "1");
-        await openThrough.tap();
+        await tapMobileAction(page, openThrough);
         const map = page.getByRole("group", { name: "鉄道路線図の地図" });
         await map.getByRole("button", { name: "Bay", exact: true }).waitFor();
         await map.getByRole("button", { name: "Common", exact: true }).waitFor();
@@ -361,14 +362,14 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         const savedNet = await net.textContent();
         assert.equal(tenThousandYen(savedNet), tenThousandYen(savedIncome) - tenThousandYen(savedExpense));
         const downloadEvent = page.waitForEvent("download");
-        await page.getByRole("button", { name: "セーブ", exact: true }).tap();
+        await tapMobileAction(page, page.getByRole("button", { name: "セーブ", exact: true }));
         const download = await downloadEvent;
         assert.match(download.suggestedFilename(), /\.whrsave$/);
         const saved = await readFile(await download.path());
         if (process.env.WHR_WEB_SAVE_SAMPLE) await writeFile(process.env.WHR_WEB_SAVE_SAMPLE, saved);
         await page.getByText("セーブのダウンロードを開始しました。").waitFor();
 
-        await page.getByRole("button", { name: "タイトルへ", exact: true }).tap();
+        await tapMobileAction(page, page.getByRole("button", { name: "タイトルへ", exact: true }));
         await page.getByRole("button", { name: "タイトルに戻る" }).tap();
         await picker.setInputFiles(files);
         await mode.selectOption({ label: "内陸事業" });
@@ -378,7 +379,7 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         assert.equal(await mode.evaluate(select => select.selectedOptions[0].text), "内陸事業");
         await resume.setInputFiles(payload(download.suggestedFilename(), saved));
         await page.getByText("1890年1月・第2週").waitFor();
-        await page.getByRole("button", { name: "タイトルへ", exact: true }).tap();
+        await tapMobileAction(page, page.getByRole("button", { name: "タイトルへ", exact: true }));
         await page.getByRole("button", { name: "タイトルに戻る" }).tap();
         await picker.setInputFiles(files);
         await mode.selectOption({ label: "内陸事業" });
@@ -405,39 +406,39 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         await page.getByRole("heading", { name: "内陸事業" }).waitFor();
         await page.getByText("1890年1月・第2週").waitFor();
         assert.equal(await balance.textContent(), savedBalance);
-        await openThrough.tap();
+        await tapMobileAction(page, openThrough);
         assert.equal(await throughPanel.getByLabel("系統を選ぶ").inputValue(), "1");
-        await openThrough.tap();
+        await tapMobileAction(page, openThrough);
         assert.equal(await income.textContent(), savedIncome);
         assert.equal(await expense.textContent(), savedExpense);
         assert.equal(await net.textContent(), savedNet);
         assert.equal(await page.getByLabel("駅名表示").isChecked(), false);
         await map.getByRole("button", { name: "京都", exact: true }).waitFor();
         assert.deepEqual(await pixel(map), [20, 70, 40]);
-        await page.getByRole("button", { name: "車両開発", exact: true }).tap();
+        await tapMobileAction(page, page.getByRole("button", { name: "車両開発", exact: true }));
         await page.getByRole("list", { name: "開発済み車両" }).getByText("沿岸41形").waitFor();
-        await page.getByRole("button", { name: "車両開発", exact: true }).tap();
-        await manage.tap();
+        await tapMobileAction(page, page.getByRole("button", { name: "車両開発", exact: true }));
+        await tapMobileAction(page, manage);
         await page.getByRole("list", { name: "登録済み編成" }).getByText("沿岸連絡編成").waitFor();
-        await manage.tap();
+        await tapMobileAction(page, manage);
         await page.getByRole("button", { name: "次の週へ" }).tap();
         await page.getByText("1890年1月・第3週").waitFor();
         const auto = page.getByRole("button", { name: "自動ダイヤ設定", exact: true });
         const autoPanel = page.getByRole("region", { name: "自動ダイヤ設定" });
         const cashBeforePlan = tenThousandYen(await balance.textContent());
-        await auto.tap();
+        await tapMobileAction(page, auto);
         await autoPanel.getByRole("list", { name: "切り替える運行" }).getByRole("listitem").first().waitFor();
         const planCost = tenThousandYen(await autoPanel.locator(".vehicle-costs div").filter({ hasText: "追加購入費" }).locator("dd").textContent());
         await autoPanel.getByRole("button", { name: "取り消す" }).tap();
         assert.equal(tenThousandYen(await balance.textContent()), cashBeforePlan);
-        await auto.tap();
+        await tapMobileAction(page, auto);
         await autoPanel.getByRole("button", { name: "ダイヤを一括設定" }).tap();
         await page.getByText("自動ダイヤを適用しました。", { exact: true }).waitFor();
         assert.equal(tenThousandYen(await balance.textContent()), cashBeforePlan - planCost);
         await network.getByRole("button", { name: /^路線/ }).click();
         await page.getByRole("list", { name: "路線一覧" }).getByRole("button", { name: /Inland/ }).tap();
         await page.getByRole("group", { name: "路線工事" }).waitFor();
-        await page.getByRole("button", { name: "半自動ダイヤ設定", exact: true }).tap();
+        await tapMobileAction(page, page.getByRole("button", { name: "半自動ダイヤ設定", exact: true }));
         const semi = page.getByRole("region", { name: "半自動ダイヤ設定" });
         assert.equal(await page.getByRole("button", { name: "次の週へ" }).isDisabled(), true);
         assert.equal(await page.getByRole("group", { name: "路線工事" }).count(), 0);
@@ -451,7 +452,7 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
         assert.equal(await page.getByRole("button", { name: "次の週へ" }).isEnabled(), true);
         await page.getByRole("group", { name: "路線工事" }).waitFor();
 
-        await page.getByRole("button", { name: "タイトルへ", exact: true }).tap();
+        await tapMobileAction(page, page.getByRole("button", { name: "タイトルへ", exact: true }));
         await page.getByRole("button", { name: "タイトルに戻る" }).tap();
         const inlandMode = modeSettings.slice(modeSettings.lastIndexOf("#mode:"));
         const invalidModes = modeSettings +
@@ -480,7 +481,7 @@ module.exports = async function testScenario(browser, url, tenThousandYen) {
 
 async function testVehicleDevelopment(page, tenThousandYen) {
     const open = page.getByRole("button", { name: "車両開発", exact: true });
-    await open.tap();
+    await tapMobileAction(page, open);
     const panel = page.getByRole("region", { name: "車両開発" });
     const name = panel.getByLabel("車両名", { exact: true });
     const speed = panel.getByLabel(/最高速度/);
@@ -527,7 +528,7 @@ async function testVehicleDevelopment(page, tenThousandYen) {
     assert.match(await result.textContent(), /41 km\/h・標準軌・二階建て回転クロス/);
     assert.ok((await result.textContent()).includes(price));
     assert.equal(tenThousandYen(await balance.textContent()), tenThousandYen(before) - cost);
-    await open.tap();
+    await tapMobileAction(page, open);
 }
 
 function pixel(map) {

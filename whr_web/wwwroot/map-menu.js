@@ -96,6 +96,11 @@ window.whrMapMenu = {
         previousFocus = undefined;
         target?.focus();
     },
+    focusPanelTrigger(id) {
+        const button = document.querySelector(`[data-panel-trigger="${id}"]`);
+        const target = button?.getClientRects().length ? button : document.getElementById("mobile-actions-toggle");
+        target?.focus();
+    },
     focusPanel(id) {
         const element = document.getElementById(id);
         const target = element?.querySelector("h2") ?? element;
