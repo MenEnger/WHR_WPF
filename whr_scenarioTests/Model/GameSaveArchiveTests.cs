@@ -382,6 +382,30 @@ namespace whr_wpf.Model.Tests
 
         private static string SavePath(ScenarioFiles files) => Path.Combine(files.DirectoryPath, "記録" + GameSaveArchive.Extension);
 
+        [TestMethod]
+        public void SaveRestoreAcceptsTheFleetLimitAndRejectsOneUnitAboveIt()
+        {
+            using var files = new ScenarioFiles();
+            var (game, train) = StartWithOperationalStock(files);
+            var line = game.lines.Single();
+            line.ApplyServiceSetting(line.PreviewServiceSetting(train, 1, game), game);
+            var snapshot = game.CaptureSaveSnapshot();
+            int index = game.compositions.FindIndex(item => ReferenceEquals(item, train));
+            int limit = int.MaxValue - line.useCompositionNum;
+            snapshot.Compositions[index] = snapshot.Compositions[index] with { HeldUnits = limit };
+            var restored = GameInfo.RestoreSaveSnapshot(snapshot);
+            Assert.AreEqual(limit, restored.compositions[index].HeldUnits);
+            restored.lines.Single().ReduceOrRemoveLane(restored);
+            Assert.AreEqual(int.MaxValue, restored.compositions[index].HeldUnits);
+
+            string path = SavePath(files);
+            GameSaveArchive.Write(path, game, [MapPng], 1, showStationNames: true);
+            var json = ReadStateJson(path);
+            json["snapshot"]!["compositions"]![index]!["heldUnits"] = limit + 1;
+            WriteZip(path, ("state.json", Encoding.UTF8.GetBytes(json.ToJsonString())), ("map1.png", MapPng));
+            Assert.ThrowsException<InvalidDataException>(() => GameSaveArchive.Read(path));
+        }
+
         private static void SetDeclaredEntryLength(byte[] bytes, string entryName, int declaredLength)
         {
             // テスト用のコメントなしZIPから、中央ディレクトリ内の該当項目の宣言長を書き換える。

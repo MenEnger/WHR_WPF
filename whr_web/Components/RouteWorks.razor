@@ -260,6 +260,7 @@
             Reject("現在の条件では休止できません。");
             return;
         }
+        catch (InvalidOperationException failure) { Reject(failure.Message); return; }
         message = "路線を休止しました。";
         isError = false;
         await Applied.InvokeAsync();

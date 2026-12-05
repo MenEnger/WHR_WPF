@@ -88,6 +88,6 @@
 - 高。45 km 複線の直接便60本に直通60本を手動追加すると既存便の必要編成数が6から7に増え、配備は6のまま。一括は同条件を拒否する。確認済み。[Issue #176](https://github.com/MenEnger/WHR_WPF/issues/176)
 - 中。余剰1に最大整数の個数を購入すると、支払い後に在庫が負になる。初期・自作編成の購入APIで確認済み。[Issue #178](https://github.com/MenEnger/WHR_WPF/issues/178)
 - 中。休止区間を負の使用編成数と正の本数に書き換えたセーブを復元できる。潮凪地方と列島幹線3モードで確認済み。[Issue #177](https://github.com/MenEnger/WHR_WPF/issues/177)
-- 中。投入編成がある状態で余剰を上限まで購入し、単線を休止する操作で返却後の在庫が負になる。潮凪地方で確認済み。[Issue #180](https://github.com/MenEnger/WHR_WPF/issues/180)
+- 中。投入編成がある状態で余剰を上限まで購入し、単線を休止する操作で返却後の在庫が負になる。潮凪地方と初期・自作編成の回帰試験で確認した。購入・返却・初期値・復元の検査を [ADR 0107](decisions/0107-composition-fleet-limit.md) に記録した。[Issue #180](https://github.com/MenEnger/WHR_WPF/issues/180)
 
 操作順、影響、再現試験の参照を [調査記録](design/core-contract-audit-174.md) にまとめた。

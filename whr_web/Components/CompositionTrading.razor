@@ -86,7 +86,7 @@
         if (action == TradeAction.Buy)
         {
             long charge = price * count;
-            if (Target.HeldUnits > int.MaxValue - count) reason = "在庫の上限を超えます";
+            if (Game.GetCompositionPurchaseLimit(Target) < count) reason = "投入中の編成を含む保有数の上限を超えます。";
             else if (charge > Game.Money) reason = $"資金不足（{GameText.Yen(charge)}）";
             else return new(action, count, price, charge);
         }
@@ -150,6 +150,11 @@
         }
         catch (MoneyShortException) { Reject("購入資金が不足しています。"); return; }
         catch (StockShortageException) { Reject("売却する余剰編成が不足しています。"); return; }
+        catch (InvalidOperationException failure) when (shown.Action == TradeAction.Buy)
+        {
+            Reject(failure.Message);
+            return;
+        }
 
         isError = false;
         await Applied.InvokeAsync(shown.Action == TradeAction.Delete);

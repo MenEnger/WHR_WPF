@@ -305,6 +305,7 @@ namespace whr_wpf.Model
 		{
 			var (candidates, required, stock) = CalculateServiceSetting(composition, runningPerDay, gameInfo);
 			ValidateServiceStockReturn(composition);
+			gameInfo.CheckCompositionPurchase(composition, stock.Missing);
 			diagrams = candidates;
 			return new(this, gameInfo, composition, runningPerDay, required, stock.Missing,
 				sections: route.Select(line => (line, candidates[line])).ToImmutableArray());
