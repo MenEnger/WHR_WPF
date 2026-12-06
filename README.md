@@ -52,15 +52,15 @@ node tests/web/Smoke.cjs artifacts/web-publish/wwwroot
 
 ## 開発環境
 
-- Windows 10  
-- .NET 9 SDK（Windows x64）
-- Visual Studioを使う場合は.NET 9に対応したバージョン
+- [.NET 10 がサポートする Windows](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md)（x64）
+- [.NET 10 SDK（Windows x64）](https://dotnet.microsoft.com/download/dotnet/10.0)
+- Visual Studio を使う場合は Visual Studio 2026 18.0 以降を最新の更新まで適用し、「.NET デスクトップ開発」をインストール
 
 ### 開発環境セットアップ
 
 開発には以下の環境が必要となります。
 
-1. .NET 9 SDK（Windows x64）をインストールしてください。
+1. [.NET 10 SDK（Windows x64）](https://dotnet.microsoft.com/download/dotnet/10.0)をインストールしてください。
 1. リポジトリのルートで `dotnet build whr_wpf.sln` を実行してください。
 1. 出力フォルダの「世界鉄道網.exe」を実行し、タイトルで「列島幹線」を選んでください。
 1. 原作シナリオで遊ぶ場合は、オリジナル配布物の `jnr` フォルダを `whr_wpf/jnr` に配置して再ビルドしてください。「始めから」と「チュートリアル」で使用します。
@@ -77,7 +77,7 @@ node tests/web/Smoke.cjs artifacts/web-publish/wwwroot
 
 ### WPFのE2Eテスト
 
-Windowsにログインし、ロックを解除した対話セッションで、リポジトリのルートから実行します。.NET 9 SDKとWindows PowerShell 5.1を使います。
+Windowsにログインし、ロックを解除した対話セッションで、リポジトリのルートから実行します。.NET 10 SDK と Windows PowerShell 5.1を使います。
 
 ```powershell
 dotnet build whr_wpf/whr_wpf.csproj -o artifacts/e2e/app
@@ -110,13 +110,13 @@ powershell.exe -NoProfile -STA -ExecutionPolicy RemoteSigned -File tests/e2e/Sta
 
 ### 実行環境セットアップ
 
-EXEを実行する環境には、以下をインストールすることが必要となります。  
+ランタイムを同梱しない WPF 配布物を実行するには、以下をインストールします。
 開発環境としてセットアップしたものについては、本セクションの手順は不要です。
 「始めから」を使う場合は、上記の手順でEXEファイルと同じ階層に `jnr` フォルダーを配置してください。
 別のシナリオで遊ぶ場合は、タイトルの「シナリオ」から `index.mod`、地図画像、CSVが入ったフォルダーを選択してください。
 
-- .NET Desktop Runtime 9（Windows x64、最新の9.0.x）
-   <https://dotnet.microsoft.com/download/dotnet/9.0>
+- .NET Desktop Runtime 10（Windows x64、最新の 10.0.x）
+   <https://dotnet.microsoft.com/download/dotnet/10.0>
 
 ## オリジナル版より改良された箇所
 
