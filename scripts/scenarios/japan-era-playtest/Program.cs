@@ -5,6 +5,7 @@ using whr_wpf.Util;
 // ソリューション外のため、Coreの公開APIを変えたときは手動でビルドを確認する。
 // 各モードを「放置」と、想定攻略を機械的に行う「操作」で期限まで進め、達成時期を出力する。
 // 「高速網と路線整理」は、地方線を休止しない「操作（休止なし）」も出力し、休止が必須でないことを確かめる。
+// 「明治日本の鉄道開発」は、開業区間をすぐ運行して技術にも先に投資する「操作（順次運行・先行投資）」も出力し、資金が尽きて詰まないことを確かめる。
 // csproj で出力先へコピーした生成済みシナリオを読む。
 var scenario = Path.Combine(AppContext.BaseDirectory, "japan");
 var difficulty = args.Length > 0 ? Enum.Parse<DifficultyLevelEnum>(args[0]) : DifficultyLevelEnum.Normal;
@@ -38,6 +39,7 @@ static IEnumerable<(string Label, Action<GameInfo> Strategy)> Plays(string modeN
     yield return ("放置", null);
     yield return ("操作", Strategy.For(modeName, closeLocal: true));
     if (modeName == "高速網と路線整理") yield return ("操作（休止なし）", Strategy.For(modeName, closeLocal: false));
+    if (modeName == "明治日本の鉄道開発") yield return ("操作（順次運行・先行投資）", Strategy.MeijiStepwise);
 }
 
 /// <summary>想定攻略を単純化した操作。上手な遊び方ではなく、達成可能性の下限を見る。</summary>
@@ -50,11 +52,39 @@ static class Strategy
     // closeLocal は「高速網と路線整理」だけで使う。
     public static Action<GameInfo> For(string mode, bool closeLocal) => mode switch
     {
-        "明治日本の鉄道開発" => game => { Extend(game); if (BackboneLines(game).Take(5).All(line => line.IsExist)) Plan(game); },
+        "明治日本の鉄道開発" => game => { Extend(game); if (BackboneLines(game).Take(5).All(line => line.IsExist)) Plan(game); InvestSteam(game, early: false); },
         "新幹線の時代" => game => { Rebuild(game, 210, 150); Plan(game); },
         "高速網と路線整理" => game => { Rebuild(game, 270, 200); if (closeLocal) CloseLocalDeficits(game); Plan(game); },
         _ => throw new ArgumentException(mode)
     };
+
+    // 明治: 東京から隣接する最重要幹線を安い順に敷き、開業区間を初めから自動ダイヤ案で運行する。技術にも開始時から投資する。
+    public static void MeijiStepwise(GameInfo game)
+    {
+        var built = game.lines.Where(line => line.IsExist).ToList();
+        var next = BackboneLines(game)
+            .Where(line => !line.IsExist && built.Any(b => b.Start == line.Start || b.Start == line.End || b.End == line.Start || b.End == line.End))
+            .MinBy(line => ConstructCost(line, game));
+        if (next is not null && game.Money > ConstructCost(next, game) + 3000)
+            next.Construct(45, RailTypeEnum.Iron, false, RailGaugeEnum.Narrow, 1, TaihisenEnum.Every20km, game);
+        Plan(game);
+        InvestSteam(game, early: true);
+    }
+
+    private static long ConstructCost(Line line, GameInfo game) =>
+        line.CalcConstructCost(45, 1, RailTypeEnum.Iron, RailGaugeEnum.Narrow, false, TaihisenEnum.Every20km, game);
+
+    // 明治: 全通後は所持金300億円超で週5億円、100億円超で週1億円を蒸気の開発に投資し、それ以下は止める。
+    // early では全通前も、所持金100億円超なら週1億円を投資する。
+    private static void InvestSteam(GameInfo game, bool early)
+    {
+        if (!game.CanSteamDevelop()) return;
+        bool completed = BackboneLines(game).All(line => line.IsExist);
+        var amount = completed && game.Money > 300000 ? InvestmentAmountEnum.OK5
+            : (completed || early) && game.Money > 100000 ? InvestmentAmountEnum.OK1
+            : InvestmentAmountEnum.Nothing;
+        game.SetSteamInvestment(amount);
+    }
 
     private static IEnumerable<Line> BackboneLines(GameInfo game)
     {
@@ -76,7 +106,7 @@ static class Strategy
         catch (ServiceSettingRejectedException) { }
     }
 
-    // 明治: 東海道から順に、45 km/hの非電化狭軌単線で敷設する。東海道の全通までは運行しない。
+    // 明治: 東海道から順に、45 km/hの非電化狭軌単線で敷設する。開業済みの東京～横浜を除き、東海道の全通までは運行しない。
     private static void Extend(GameInfo game)
     {
         var next = BackboneLines(game).FirstOrDefault(line => !line.IsExist);

@@ -80,11 +80,12 @@ module.exports = async function testPublicJapan(browser, url) {
         await japan.click();
         await mode.selectOption({ label: "明治日本の鉄道開発" });
         await page.getByRole("button", { name: "経営を始める" }).click();
-        await page.getByText("1871年1月・第1週").waitFor();
-        assert.equal(await map.locator('[data-map-route="built"]').count(), 0);
-        assert.equal(await map.getByRole("button", { name: "東海道本線 東京〜横浜", exact: true }).getAttribute("data-map-route"), "planned");
+        await page.getByText("1872年1月・第1週").waitFor();
+        // 明治は東京～横浜だけが開業した状態から始まる（#187）。
+        assert.equal(await map.locator('[data-map-route="built"]').count(), 1);
+        assert.equal(await map.getByRole("button", { name: "東海道本線 東京〜横浜", exact: true }).getAttribute("data-map-route"), "built");
         await page.getByRole("button", { name: "次の週へ" }).click();
-        await page.getByText("1871年1月・第2週").waitFor();
+        await page.getByText("1872年1月・第2週").waitFor();
     } finally {
         await page.close();
     }

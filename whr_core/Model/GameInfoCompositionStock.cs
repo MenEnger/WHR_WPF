@@ -10,10 +10,15 @@ namespace whr_wpf.Model
         public int GetCompositionPurchaseLimit(IComposition composition)
         {
             ArgumentNullException.ThrowIfNull(composition);
-            int held = composition.HeldUnits;
-            if (held < 0) return 0;
-            var allocated = CountAllocatedCompositionUnits();
-            return (int)Math.Max(0, (long)int.MaxValue - held - allocated.GetValueOrDefault(composition));
+            if (composition.HeldUnits < 0) return 0;
+            return (int)Math.Max(0, int.MaxValue - GetCompositionOwnedUnits(composition));
+        }
+
+        /// <summary>編成の保有総数（余剰と、全区間・系統に投入中の数の合計）を返す。</summary>
+        public long GetCompositionOwnedUnits(IComposition composition)
+        {
+            ArgumentNullException.ThrowIfNull(composition);
+            return composition.HeldUnits + CountAllocatedCompositionUnits().GetValueOrDefault(composition);
         }
 
         internal void CheckCompositionPurchase(IComposition composition, int quantity)
