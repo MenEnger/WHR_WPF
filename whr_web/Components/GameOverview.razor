@@ -33,7 +33,11 @@
         </div>
         <div>
             <h3>現在の目標</h3>
-            <p>@(FreeMode ? "目標なし（フリーモード）" : GameText.Goals(Game.SelectedMode, Game.MYear))</p>
+            <p>@(FreeMode ? "目標なし（フリーモード）" : GameText.Goals(Game))</p>
+            @if (!FreeMode && GameText.SpeedGoalProgress(Game) is { } progress)
+            {
+                <p class="speed-goal-progress">@progress</p>
+            }
         </div>
     </div>
     @if (History is not null)

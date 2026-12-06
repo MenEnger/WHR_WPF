@@ -61,6 +61,8 @@ namespace whr_wpf.ViewModel.Info
 				if (gameInfo.SelectedMode.goalLineBestSpeed.Item1.HasValue)
 				{
 					text.Append($"{gameInfo.SelectedMode.goalLineBestSpeed.Item1.Value.ToName()}を{gameInfo.SelectedMode.goalLineBestSpeed.Item2}km/h以上に\n");
+					int unmet = gameInfo.UnmetLineSpeedGoalLines().Count;
+					if (unmet > 0) { text.Append($"　未達{unmet}区間\n"); }
 				}
 				if (gameInfo.SelectedMode.goalLineManage.HasValue) { text.Append($"{gameInfo.SelectedMode.goalLineManage.Value.ToName()}の収支を黒字に\n"); }
 				if (gameInfo.SelectedMode.goalMoney.HasValue) { text.Append($"所持金を{MoneyDisplayFormatter.Format(gameInfo.SelectedMode.goalMoney.Value)}以上に\n"); }

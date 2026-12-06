@@ -340,8 +340,7 @@ namespace whr_wpf.Model
 			{
 				(LineGoalTargetEnum?, int) goalLineBestSpeed = SelectedMode.goalLineBestSpeed;
 				LineGoalTargetEnum target = goalLineBestSpeed.Item1.Value;
-				if (!ExtractLinesByTargetType(target).All(line =>
-					line.TotalNumberTrips(false) > 0 && line.CalcHyokaSpeed() >= goalLineBestSpeed.Item2))
+				if (!ExtractLinesByTargetType(target).All(line => IsLineSpeedGoalMet(line, goalLineBestSpeed.Item2)))
 				{
 					return false;
 				}
@@ -370,6 +369,39 @@ namespace whr_wpf.Model
 			//最後まで目標チェックをパスしたとき、目標があれば目標達成、目標が無ければ目標未達成扱い
 			return HasGoal;
 		}
+
+		/// <summary>
+		/// 評価速度の目標に対する区間の状態を返す。速度目標がない、または区間が対象外なら null。
+		/// 達成判定（CheckAchievement）と同じ条件で「条件を満たす」かを決める。
+		/// </summary>
+		public LineSpeedGoalStatus EvaluateLineSpeedGoal(Line line)
+		{
+			if (SelectedMode?.goalLineBestSpeed.Item1 is not { } target || !ExtractLinesByTargetType(target).Contains(line)) { return null; }
+			int goal = SelectedMode.goalLineBestSpeed.Item2;
+			int speed = line.CalcHyokaSpeed();
+			LineSpeedGoalState state =
+				IsLineSpeedGoalMet(line, goal) ? LineSpeedGoalState.Met
+				: !line.IsExist ? LineSpeedGoalState.NotOperating
+				: line.TotalNumberTrips(false) == 0 ? LineSpeedGoalState.NoService
+				: LineSpeedGoalState.TooSlow;
+			return new LineSpeedGoalStatus(goal, speed, state);
+		}
+
+		/// <summary>
+		/// 評価速度の目標の対象のうち、条件を満たさない区間を路線の登録順で返す。目標がなければ空。
+		/// </summary>
+		public IReadOnlyList<Line> UnmetLineSpeedGoalLines()
+		{
+			if (SelectedMode?.goalLineBestSpeed.Item1 is not { } target) { return Array.Empty<Line>(); }
+			int goal = SelectedMode.goalLineBestSpeed.Item2;
+			return ExtractLinesByTargetType(target).Where(line => !IsLineSpeedGoalMet(line, goal)).ToList();
+		}
+
+		/// <summary>
+		/// 評価速度の目標の条件。旅客列車が走り、評価速度が目標以上であること。
+		/// </summary>
+		private static bool IsLineSpeedGoalMet(Line line, int goal) =>
+			line.TotalNumberTrips(false) > 0 && line.CalcHyokaSpeed() >= goal;
 
 		/// <summary>
 		/// 路線目標の対象の種類に応じて路線を抽出

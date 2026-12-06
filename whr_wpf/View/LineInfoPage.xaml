@@ -17,8 +17,9 @@
             <Label  Content="{Binding Section}" HorizontalContentAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Top" Width="205" Height="20" FontSize="16" Foreground="White" Padding="5,0,5,0"/>
             <Label  Content="{Binding GradeType}" HorizontalContentAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Top" Width="205" Height="20" FontSize="16" Foreground="White" Padding="5,0,5,0"/>
 
-            <Label  Content="{Binding Distance}" Margin="0,16,0,0" HorizontalContentAlignment="Left" HorizontalAlignment="Center" VerticalAlignment="Top" Width="250" Height="20" FontSize="16" Foreground="White" Padding="10,0,10,0"/>
+            <Label  Content="{Binding Distance}" Margin="0,6,0,0" HorizontalContentAlignment="Left" HorizontalAlignment="Center" VerticalAlignment="Top" Width="250" Height="20" FontSize="16" Foreground="White" Padding="10,0,10,0"/>
             <Label Content="{Binding LineStatus}" Foreground="White" Padding="10,0,10,0"/>
+            <Label  Content="{Binding SpeedGoal}" Visibility="{Binding SpeedGoalVisibility}" HorizontalContentAlignment="Left" HorizontalAlignment="Center" VerticalAlignment="Top" Width="250" Height="20" FontSize="16" Foreground="White" Padding="10,0,10,0"/>
             <StackPanel Visibility="{Binding EquipmentVisibility}">
                 <Label  Content="{Binding RailInfo}" HorizontalContentAlignment="Left" HorizontalAlignment="Center" VerticalAlignment="Top" Width="250" Height="20" FontSize="16" Foreground="White" Padding="10,0,10,0"/>
                 <Label  Content="{Binding BestSpeed}" HorizontalContentAlignment="Left" HorizontalAlignment="Center" VerticalAlignment="Top" Width="250" Height="20" FontSize="16" Foreground="White" Padding="10,0,10,0"/>
@@ -26,6 +27,7 @@
                 <Label  Content="{Binding Taihi}" HorizontalContentAlignment="Left" HorizontalAlignment="Center" VerticalAlignment="Top" Width="250" Height="20" FontSize="16" Foreground="White" Padding="10,0,10,0"/>
                 <Label  Content="{Binding Diagram}" HorizontalContentAlignment="Left" HorizontalAlignment="Center" VerticalAlignment="Top" Width="250" Height="20" FontSize="16" Foreground="White" Padding="10,0,10,0"/>
                 <Label  Content="{Binding Ryokaku}" HorizontalContentAlignment="Left" HorizontalAlignment="Center" VerticalAlignment="Top" Width="250" Height="20" FontSize="16" Foreground="White" Padding="10,0,10,0"/>
+                <Label  Content="{Binding HyokaSpeed}" Visibility="{Binding IsExist}" HorizontalContentAlignment="Left" HorizontalAlignment="Center" VerticalAlignment="Top" Width="250" Height="20" FontSize="16" Foreground="White" Padding="10,0,10,0"/>
                 <Label  Content="{Binding Kamotu}" HorizontalContentAlignment="Left" HorizontalAlignment="Center" VerticalAlignment="Top" Width="250" Height="20" FontSize="16" Foreground="White" Padding="10,0,10,0"/>
                 <Label  Content="{Binding Genkai}" HorizontalContentAlignment="Left" HorizontalAlignment="Center" VerticalAlignment="Top" Width="250" Height="20" FontSize="16" Foreground="White" Padding="10,0,10,0"/>
                 <Label  Content="{Binding Joshasuu}" HorizontalContentAlignment="Left" HorizontalAlignment="Center" VerticalAlignment="Top" Width="250" Height="20" FontSize="16" Foreground="White" Padding="10,0,10,0"/>
@@ -33,7 +35,7 @@
                 <Label  Content="{Binding Shushi}" HorizontalContentAlignment="Left" HorizontalAlignment="Center" VerticalAlignment="Top" Width="250" Height="20" FontSize="16" Foreground="{Binding ShushiColor}" Padding="10,0,10,0"/>
                 <Label  Content="{Binding TotalShushi}" HorizontalContentAlignment="Left" HorizontalAlignment="Center" VerticalAlignment="Top" Width="250" Height="20" FontSize="16" Foreground="{Binding TotalShushiColor}" Padding="10,0,10,0"/>
             </StackPanel>
-            <ComboBox x:Name="LineList" Margin="0,30,0,0" FontSize="16" DisplayMemberPath="Caption" SelectedValuePath="Line" DropDownClosed="LineList_DropDownClosed" TabIndex="1" />
+            <ComboBox x:Name="LineList" Margin="0,10,0,0" FontSize="16" DisplayMemberPath="Caption" SelectedValuePath="Line" DropDownClosed="LineList_DropDownClosed" TabIndex="1" />
             <Button x:Name="CloseBtn" Content="閉じる" Command="{Binding Close}" Height="30"/>
             <Button x:Name="ConstructBtn" Content="{Binding ConstructionLabel}" Command="{Binding Construction}" Height="30" ToolTip="{Binding ConstructionDescription}"/>
             <Button x:Name="ReformBtn" Content="路線改造"  Command="{Binding Reform}" Height="30" Visibility="{Binding IsExist}" ToolTip="路線を改造します。速度、路線本数、軌間、電化非電化、待避線の変更ができます" />

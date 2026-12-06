@@ -184,7 +184,7 @@
     {
         <section class="dashboard-heading" aria-labelledby="game-heading">
             <div><h1 id="game-heading" tabindex="-1" @ref="title">@game.SelectedMode.Name</h1>
-                <p>@(practice is not null ? "練習モード" : freeMode ? "フリーモード" : GameText.Goals(game.SelectedMode, game.MYear))</p>
+                <p>@(practice is not null ? "練習モード" : freeMode ? "フリーモード" : GameText.Goals(game))</p>
             </div>
 
         </section>

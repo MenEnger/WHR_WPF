@@ -87,18 +87,67 @@ internal static class GameText
         _ => "設定なし"
     };
 
-    public static string Goals(Mode mode, int deadline)
+    /// <summary>
+    /// 選択中のモードの目標と期限。評価速度の目標に未達の区間があれば、その数を添える。
+    /// </summary>
+    public static string Goals(GameInfo game)
     {
+        var mode = game.SelectedMode;
+        int deadline = game.MYear;
         var goals = new List<string>();
         if (mode.goalMoney is { } funds) goals.Add($"所持金{Yen(funds)}");
         if (mode.goalLineMake is { } construction) goals.Add($"{TargetName(construction)}の敷設");
         if (mode.goalLineManage is { } management) goals.Add($"{TargetName(management)}の黒字化");
         if (mode.goalLineBestSpeed.Item1 is { } routeSpeed)
-            goals.Add($"{TargetName(routeSpeed)}の評価速度 {mode.goalLineBestSpeed.Item2} km/h");
+        {
+            int unmet = game.UnmetLineSpeedGoalLines().Count;
+            goals.Add($"{TargetName(routeSpeed)}の評価速度 {mode.goalLineBestSpeed.Item2} km/h{(unmet > 0 ? $"（未達{unmet}区間）" : "")}");
+        }
         goals.AddRange(mode.goalTechDevelop.Select(item => item.Value > 0
             ? $"{PowerName(item.Key)} {item.Value} km/h" : $"{PowerName(item.Key)}の開発"));
         var deadlineText = deadline > 0 ? $"{deadline}年末までに" : "";
         return goals.Count > 0 ? $"目標：{deadlineText}{string.Join("、", goals)}" : deadline > 0 ? $"期限：{deadline}年末" : "期限なし";
+    }
+
+    /// <summary>区間の評価速度。旅客列車がなければ「運行なし」。</summary>
+    public static string EvaluationSpeed(Line line)
+        => line.TotalNumberTrips(false) == 0 ? "運行なし" : $"{line.CalcHyokaSpeed()} km/h";
+
+    /// <summary>
+    /// 評価速度の内訳。旅客列車がなければ null。ダイヤ設定なしで0のときは理由を示す。
+    /// </summary>
+    public static string? EvaluationSpeedBreakdown(Line line)
+    {
+        if (line.TotalNumberTrips(false) == 0) return null;
+        if (line.diagram == DiagramType.None) return "ダイヤ設定なしのため0";
+        var components = line.EvaluationSpeedComponents();
+        if (components.Count == 0) return null;
+        var parts = components.Select(component => $"{component.ThroughName ?? "直接"} {component.Speed} km/h");
+        return $"{string.Join("、", parts)}（本数で重み付けしない平均）";
+    }
+
+    /// <summary>評価速度の目標に対する区間の状態。</summary>
+    public static string SpeedGoalStatus(LineSpeedGoalStatus status) => status.State switch
+    {
+        LineSpeedGoalState.Met => $"目標 {status.GoalSpeed} km/h 以上（条件を満たす）",
+        LineSpeedGoalState.NotOperating => $"目標 {status.GoalSpeed} km/h：未営業",
+        LineSpeedGoalState.NoService => $"目標 {status.GoalSpeed} km/h：運行なし",
+        LineSpeedGoalState.TooSlow => $"目標 {status.GoalSpeed} km/h：あと {status.GoalSpeed - status.EvaluationSpeed} km/h",
+        _ => throw new ArgumentOutOfRangeException(nameof(status))
+    };
+
+    /// <summary>
+    /// 評価速度の目標の進み具合。目標がなければ null。未達の区間は登録順に最大3区間まで並べる。
+    /// </summary>
+    public static string? SpeedGoalProgress(GameInfo game)
+    {
+        if (game.SelectedMode.goalLineBestSpeed.Item1 is null) return null;
+        var unmet = game.UnmetLineSpeedGoalLines();
+        if (unmet.Count == 0) return "評価速度の目標：すべての対象区間が条件を満たしています（週の終わりに判定）";
+        const int shown = 3;
+        var names = unmet.Take(shown).Select(line => $"{line.Start.Name}〜{line.End.Name}");
+        var rest = unmet.Count > shown ? $"、ほか{unmet.Count - shown}区間" : "";
+        return $"評価速度の目標：未達{unmet.Count}区間（{string.Join("、", names)}{rest}）";
     }
 
     public static string ReadError(ScenarioReadException error)
