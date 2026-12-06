@@ -51,13 +51,18 @@ namespace whr_wpf.Model.Tests
         }
 
         [DataTestMethod]
-        [DataRow(Postwar, 1955, 1985, 51, 150, null)]
-        [DataRow(Reform, 1985, 2015, 51, 200, 5000000L)]
+        [DataRow(Postwar, 1955, 1985, 51, 150, null, 6000000L)]
+        [DataRow(Reform, 1985, 2015, 51, 200, 20000000L, 10000000L)]
         public void PostwarModesStartFromBuiltNetworkWithSpeedGoals(string modeName, int year, int deadline,
-            int operating, int speedGoal, long? moneyGoal)
+            int operating, int speedGoal, long? moneyGoal, long startMoney)
         {
+            var basePopulation = Load().stations.ToDictionary(station => station.Name, station => station.Population);
             var game = Start(modeName);
             Assert.AreEqual((year, 1, 1, 1955, deadline), (game.Year, game.Month, game.Week, game.BasicYear, game.MYear));
+            Assert.AreEqual(startMoney, game.Money);
+            // 戦後2モードは駅人口を2倍にして始める（people:2,1）。
+            foreach (var station in game.stations)
+                Assert.AreEqual(basePopulation[station.Name] * 2, station.Population, station.Name);
             Assert.AreEqual(operating, game.lines.Count(line => line.IsExist && line.runningPerDay > 0));
             Assert.AreEqual(operating, game.lines.Count(line => line.IsExist));
             Assert.AreEqual((LineGoalTargetEnum.MostImportant, speedGoal), game.SelectedMode.goalLineBestSpeed);
@@ -130,7 +135,7 @@ namespace whr_wpf.Model.Tests
             RebuildBackbone(game, fast, 270);
             Assert.IsTrue(BackboneLines(game).All(line => line.CalcHyokaSpeed() >= 200));
 
-            // 週次収支の後で判定するため、境界の差を十分に取る。
+            // 週次収支の後で判定するため、境界の差（100億円）を1週の収支より大きく取る。
             game.Money = game.SelectedMode.goalMoney!.Value - 100000;
             Assert.IsFalse(game.NextWeek().OfType<GoalsAchievedEvent>().Any());
             game.Money = game.SelectedMode.goalMoney!.Value + 100000;

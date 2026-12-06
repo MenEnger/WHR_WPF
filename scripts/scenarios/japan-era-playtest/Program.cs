@@ -4,6 +4,7 @@ using whr_wpf.Util;
 // 使い方: dotnet run -c Release --project scripts/scenarios/japan-era-playtest -- [難易度] [シード...]
 // ソリューション外のため、Coreの公開APIを変えたときは手動でビルドを確認する。
 // 各モードを「放置」と、想定攻略を機械的に行う「操作」で期限まで進め、達成時期を出力する。
+// 「高速網と路線整理」は、地方線を休止しない「操作（休止なし）」も出力し、休止が必須でないことを確かめる。
 // csproj で出力先へコピーした生成済みシナリオを読む。
 var scenario = Path.Combine(AppContext.BaseDirectory, "japan");
 var difficulty = args.Length > 0 ? Enum.Parse<DifficultyLevelEnum>(args[0]) : DifficultyLevelEnum.Normal;
@@ -11,13 +12,12 @@ int[] seeds = args.Length > 1 ? args.Skip(1).Select(int.Parse).ToArray() : [73, 
 var modes = ScenerioLoadUtil.LoadFile(scenario, null, new Random(1)).Modes.Select(mode => mode.Name).ToArray();
 
 foreach (var modeName in modes)
-foreach (var play in new[] { false, true })
+foreach (var (label, strategy) in Plays(modeName))
 foreach (var seed in seeds)
 {
     var game = ScenerioLoadUtil.LoadFile(scenario, null, new Random(seed));
     game.Difficulty = difficulty;
     game.StartMode(game.Modes.Single(mode => mode.Name == modeName));
-    var strategy = play ? Strategy.For(modeName) : null;
     string result = "未達";
     try
     {
@@ -29,8 +29,15 @@ foreach (var seed in seeds)
     }
     catch (GameOverException error) { result = $"{error.Failure.Year}年に終了（{error.Failure.Reason}）"; }
     var backbone = game.lines.Where(line => line.grade == LineGrade.MostImportant).ToArray();
-    Console.WriteLine($"{modeName}\t{(play ? "操作" : "放置")}\tシード{seed}\t{result}\t所持金{game.Money / 1000}億円\t" +
+    Console.WriteLine($"{modeName}\t{label}\tシード{seed}\t{result}\t所持金{game.Money / 1000}億円\t" +
         $"最重要幹線{backbone.Count(line => line.IsExist)}/{backbone.Length}区間\t最低評価速度{backbone.Min(line => line.CalcHyokaSpeed())} km/h");
+}
+
+static IEnumerable<(string Label, Action<GameInfo> Strategy)> Plays(string modeName)
+{
+    yield return ("放置", null);
+    yield return ("操作", Strategy.For(modeName, closeLocal: true));
+    if (modeName == "高速網と路線整理") yield return ("操作（休止なし）", Strategy.For(modeName, closeLocal: false));
 }
 
 /// <summary>想定攻略を単純化した操作。上手な遊び方ではなく、達成可能性の下限を見る。</summary>
@@ -40,11 +47,12 @@ static class Strategy
     private static readonly string[] Backbone =
         ["東京 横浜 静岡 名古屋 京都 大阪", "東京 宇都宮 福島 仙台 盛岡 青森", "大阪 岡山 広島 下関 小倉 博多"];
 
-    public static Action<GameInfo> For(string mode) => mode switch
+    // closeLocal は「高速網と路線整理」だけで使う。
+    public static Action<GameInfo> For(string mode, bool closeLocal) => mode switch
     {
         "明治日本の鉄道開発" => game => { Extend(game); if (BackboneLines(game).Take(5).All(line => line.IsExist)) Plan(game); },
         "新幹線の時代" => game => { Rebuild(game, 210, 150); Plan(game); },
-        "高速網と路線整理" => game => { Rebuild(game, 270, 200); CloseLocalDeficits(game); Plan(game); },
+        "高速網と路線整理" => game => { Rebuild(game, 270, 200); if (closeLocal) CloseLocalDeficits(game); Plan(game); },
         _ => throw new ArgumentException(mode)
     };
 
