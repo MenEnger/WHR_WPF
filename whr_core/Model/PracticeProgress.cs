@@ -3,7 +3,8 @@ namespace whr_wpf.Model
     /// <summary>練習の各段階が、ゲーム内で達成済みかを確認する。</summary>
     public sealed class PracticeProgress(GameInfo game, Line route, IComposition train)
     {
-        private readonly long initialUnits = train.HeldUnits;
+        // 購入段階は保有総数で判定する。他の区間・系統の投入数を増減しても、購入せずには進まない（#187）。
+        private readonly long initialUnits = game.GetCompositionOwnedUnits(train);
         private (int Year, int Month, int Week) assignmentDate;
 
         public Line Route => route;
@@ -21,7 +22,7 @@ namespace whr_wpf.Model
             bool ready = Step switch
             {
                 0 => IsRouteBuilt,
-                1 => (long)train.HeldUnits + (ReferenceEquals(route.useComposition, train) ? route.useCompositionNum : 0) > initialUnits,
+                1 => game.GetCompositionOwnedUnits(train) > initialUnits,
                 2 => IsAssigned,
                 3 => IsAssigned && (game.Year, game.Month, game.Week) != assignmentDate && route.passengersLastWeek > 0,
                 _ => false,

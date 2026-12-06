@@ -164,26 +164,41 @@ namespace whr_wpf.Model.Tests
         }
 
         [TestMethod]
-        public void MeijiStartsWithoutRailwaysAndCanExpandAndResume()
+        public void MeijiStartsWithTokyoYokohamaAndCanExpandAndResume()
         {
+            // 原作の1880年モードに倣い、1区間の開業・初期資金1000億円・人口×1で始める（#187）。
+            var basePopulation = Load().stations.ToDictionary(station => station.Name, station => station.Population);
             var game = Start(Meiji);
-            Assert.AreEqual((1871, 1871, 1901), (game.Year, game.BasicYear, game.MYear));
-            Assert.AreEqual(0, game.lines.Count(line => line.IsExist));
+            Assert.AreEqual((1872, 1872, 1912), (game.Year, game.BasicYear, game.MYear));
+            Assert.AreEqual(1000000L, game.Money);
+            foreach (var station in game.stations)
+                Assert.AreEqual(basePopulation[station.Name], station.Population, station.Name);
+            var opened = Section(game, "東京", "横浜");
+            Assert.AreEqual(opened, game.lines.Single(line => line.IsExist));
+            var train = game.compositions.Single();
+            Assert.AreEqual(PowerEnum.Steam, train.Power);
+            Assert.AreEqual((45, 1, RailGaugeEnum.Narrow, false, 4), (opened.bestSpeed, opened.LaneNum, opened.gauge, opened.IsElectrified, opened.runningPerDay));
+            Assert.AreSame(train, opened.useComposition);
+            Assert.AreEqual((4, 5L), (train.HeldUnits, game.GetCompositionOwnedUnits(train)));
             Assert.AreEqual(LineGoalTargetEnum.MostImportant, game.SelectedMode.goalLineMake);
+            CollectionAssert.AreEquivalent(new Dictionary<PowerEnum, int> { [PowerEnum.Steam] = 100 }, game.SelectedMode.goalTechDevelop);
             Assert.IsNull(game.SelectedMode.goalMoney);
-            Assert.AreEqual(PowerEnum.Steam, game.compositions.Single().Power);
 
             // 練習（ADR 0099）は、この開始状態の総武本線と唯一の初期編成を使う。
             var branch = Section(game, "千葉", "東京");
+            Assert.IsFalse(branch.IsExist);
             branch.Construct(45, RailTypeEnum.Iron, false, RailGaugeEnum.Narrow, 1, TaihisenEnum.Every20km, game);
-            branch.ApplyServiceSetting(branch.PreviewServiceSetting(game.compositions.Single(), 2, game), game);
+            branch.ApplyServiceSetting(branch.PreviewServiceSetting(train, 2, game), game);
             game.NextWeek();
             Assert.IsTrue(branch.incomeLastWeek > 0);
+            Assert.IsTrue(opened.incomeLastWeek > 0);
 
             var restored = GameInfo.RestoreSaveSnapshot(game.CaptureSaveSnapshot());
-            Assert.AreEqual((1871, 1871, 1, 2, 1901), (restored.BasicYear, restored.Year, restored.Month, restored.Week, restored.MYear));
+            Assert.AreEqual((1872, 1872, 1, 2, 1912), (restored.BasicYear, restored.Year, restored.Month, restored.Week, restored.MYear));
             Assert.AreEqual(2, restored.lines.Single(line => line.Name == "総武本線").runningPerDay);
+            Assert.AreEqual(4, Section(restored, "東京", "横浜").runningPerDay);
             Assert.AreEqual(LineGoalTargetEnum.MostImportant, restored.SelectedMode.goalLineMake);
+            Assert.AreEqual(100, restored.SelectedMode.goalTechDevelop[PowerEnum.Steam]);
         }
 
         [TestMethod]
@@ -200,31 +215,62 @@ namespace whr_wpf.Model.Tests
                     game.SelectedMode.goalLineBestSpeed.Item2, game.SelectedMode.goalMoney, game.SelectedMode.goalTechDevelop.Count));
 
             game.Money += 100000000;
-            foreach (var line in BackboneLines(game))
+            game.genkaiJoki = 100;
+            foreach (var line in BackboneLines(game).Where(line => !line.IsExist))
                 line.Construct(45, RailTypeEnum.Iron, false, RailGaugeEnum.Narrow, 1, TaihisenEnum.Every20km, game);
             Assert.IsFalse(game.NextWeek().OfType<GoalsAchievedEvent>().Any());
         }
 
         [TestMethod]
-        public void MeijiGoalNeedsWholeBackboneAndUnmetTargetStillExpires()
+        public void MeijiPracticePurchaseStepIgnoresUnitsReturnedFromTokyoYokohama()
+        {
+            // 練習の編成は開業済みの東京～横浜でも使われる。その区間を休止して戻った編成では購入段階を通らない（#187）。
+            var game = Start(Meiji);
+            var train = game.compositions.Single();
+            var branch = Section(game, "千葉", "東京");
+            var opened = Section(game, "東京", "横浜");
+            var progress = new PracticeProgress(game, branch, train);
+            branch.Construct(45, RailTypeEnum.Iron, false, RailGaugeEnum.Narrow, 1, TaihisenEnum.Every20km, game);
+            Assert.IsTrue(progress.ConfirmStep());
+
+            int held = train.HeldUnits;
+            Assert.IsTrue(opened.CanReduceOrRemoveLane());
+            opened.ReduceOrRemoveLane(game);
+            Assert.IsTrue(opened.IsSuspended);
+            Assert.AreEqual(held + 1, train.HeldUnits);
+            Assert.IsFalse(progress.ConfirmStep());
+
+            train.Purchase(game, 1);
+            Assert.IsTrue(progress.ConfirmStep());
+            Assert.AreEqual(2, progress.Step);
+        }
+
+        [TestMethod]
+        public void MeijiGoalNeedsWholeBackboneAndSteamSpeedAndUnmetTargetStillExpires()
         {
             var reached = Start(Meiji);
             var last = Section(reached, "小倉", "博多");
             reached.Money += 100000000;
-            foreach (var line in BackboneLines(reached).Where(line => line != last))
+            foreach (var line in BackboneLines(reached).Where(line => line != last && !line.IsExist))
                 line.Construct(45, RailTypeEnum.Iron, false, RailGaugeEnum.Narrow, 1, TaihisenEnum.Every20km, reached);
+            // 蒸気100 km/hだけでは、全通していないため達成しない。
+            reached.genkaiJoki = 100;
             Assert.IsFalse(reached.NextWeek().OfType<GoalsAchievedEvent>().Any());
+            // 全通だけでは、蒸気が100 km/hに届いていないため達成しない。
+            reached.genkaiJoki = 95;
             last.Construct(45, RailTypeEnum.Iron, false, RailGaugeEnum.Narrow, 1, TaihisenEnum.Every20km, reached);
+            Assert.IsFalse(reached.NextWeek().OfType<GoalsAchievedEvent>().Any());
+            reached.genkaiJoki = 100;
             Assert.IsTrue(reached.NextWeek().OfType<GoalsAchievedEvent>().Any());
-            Assert.AreEqual(1871 + 420, reached.MYear);
-            Assert.AreEqual(1871, GameInfo.RestoreSaveSnapshot(reached.CaptureSaveSnapshot()).BasicYear);
+            Assert.AreEqual(1872 + 420, reached.MYear);
+            Assert.AreEqual(1872, GameInfo.RestoreSaveSnapshot(reached.CaptureSaveSnapshot()).BasicYear);
 
             var expired = Start(Meiji);
-            expired.Year = 1901;
+            expired.Year = 1912;
             expired.Month = 12;
             expired.Week = 4;
             var error = Assert.ThrowsException<GameOverException>(() => expired.NextWeek());
-            Assert.AreEqual(new GameOverFailure(GameOverReason.DeadlineExceeded, 1902, 1901), error.Failure);
+            Assert.AreEqual(new GameOverFailure(GameOverReason.DeadlineExceeded, 1913, 1912), error.Failure);
         }
 
         [TestMethod]

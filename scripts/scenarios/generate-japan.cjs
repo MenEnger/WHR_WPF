@@ -194,6 +194,8 @@ function scenarioFiles(project) {
                 `${key}:${lineRows.map((_, id) => field === "opened" ? Number(opened.has(id)) : (opened.get(id)?.[field] ?? 0)).join(",")}`),
             ...(goals.build ? [`mmake:${goals.build}`] : []),
             ...(goals.speed ? [`mlbs:${goals.speed.join(",")}`] : []),
+            // tec は [動力（1=蒸気）, 速度]。
+            ...(goals.tec ? [`mtec:${goals.tec.join(",")}`] : []),
             ...(goals.money ? [`mmoney:${goals.money}`] : []), `myear:${mode.deadline}`, "#end"];
     });
     const settings = ["version:3", "basicyear:1955", "season:3", "steamyear:2030", "kamotu:1", "km:13",
