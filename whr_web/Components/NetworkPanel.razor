@@ -93,6 +93,10 @@
                 }
                 <dl><div><dt>距離</dt><dd>@routeDetails.Distance km</dd></div>
                     <div><dt>種別</dt><dd>@GameText.LineGradeName(routeDetails.grade)・@GameText.LinePropertyName(routeDetails.propertyType)</dd></div>
+                    @if (Game.EvaluateLineSpeedGoal(routeDetails) is { } speedGoal)
+                    {
+                        <div><dt>速度目標</dt><dd>@GameText.SpeedGoalStatus(speedGoal)</dd></div>
+                    }
                     @if (routeDetails.IsExist || routeDetails.IsSuspended)
                     {
                         <div><dt>軌道規格</dt><dd>@GameText.TrackStandard(routeDetails)</dd></div>
@@ -101,6 +105,14 @@
                         <div><dt>待避線</dt><dd>@GameText.PassingLoops(routeDetails.taihisen)</dd></div>
                         <div><dt>ダイヤ</dt><dd>@GameText.DiagramName(routeDetails.diagram)</dd></div>
                         <div><dt>旅客列車</dt><dd>@routeDetails.TotalNumberTrips(false) 本/日</dd></div>
+                        @if (routeDetails.IsExist)
+                        {
+                            <div><dt>評価速度</dt><dd>@GameText.EvaluationSpeed(routeDetails)</dd></div>
+                            @if (GameText.EvaluationSpeedBreakdown(routeDetails) is { } breakdown)
+                            {
+                                <div><dt>評価速度の内訳</dt><dd>@breakdown</dd></div>
+                            }
+                        }
                         <div><dt>貨物列車</dt><dd>@routeDetails.kamotsuNumLastWeek 本/日</dd></div>
                         <div><dt>限界本数</dt><dd>@routeDetails.GenkaiHonsuuUnderCurrent(Game.genkaikyoyo) 本/日</dd></div>
                         <div><dt>前週の乗車数</dt><dd>@((routeDetails.passengersLastWeek * 100L).ToString("N0")) 人</dd></div>

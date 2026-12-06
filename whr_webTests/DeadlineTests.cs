@@ -120,6 +120,30 @@ public sealed class DeadlineTests
         Assert.AreEqual("1881年12月・第3週", dates[^1]);
     }
 
+    [TestMethod]
+    public void HeadingAddsTheUnmetSpeedGoalSectionCount()
+    {
+        using var ui = new BunitContext();
+        ui.JSInterop.Mode = JSRuntimeMode.Loose;
+        GameInfo? started = null;
+        ui.Services.AddSingleton<Func<DifficultyLevelEnum, GameInfo>>((DifficultyLevelEnum difficulty) =>
+        {
+            started = Start(difficulty, goal: 9_000);
+            started.SelectedMode.goalLineBestSpeed = (LineGoalTargetEnum.MostImportant, 50);
+            var first = new Station { Name = "北" };
+            var last = new Station { Name = "南" };
+            started.lines.Add(new Line { Name = "未敷設の幹線", Start = first, End = last, Distance = 9, grade = LineGrade.MostImportant });
+            return started;
+        });
+        var screen = ui.Render<App>();
+        StartCoastal(screen);
+        StringAssert.Contains(screen.Find(".dashboard-heading p").TextContent, "最重要幹線の評価速度 50 km/h（未達1区間）");
+
+        started!.SelectedMode.ClearGoals();
+        screen.Find(".advance").Click();
+        Assert.IsFalse(screen.Find(".dashboard-heading p").TextContent.Contains("未達", StringComparison.Ordinal));
+    }
+
     internal static GameInfo Start(DifficultyLevelEnum difficulty, long goal)
     {
         var game = new GameInfo(new Random(1)) { Difficulty = difficulty };

@@ -68,6 +68,18 @@ namespace whr_wpf.ViewModel
 		public string Taihi => $"待避線　{line.taihisen.ToName()}";
 		public string Diagram => line.diagram.ToName();
 		public string Ryokaku => $"旅客列車　{line.TotalNumberTrips(false)}本/日";
+		/// <summary>評価速度。旅客列車がなければ「運行なし」。営業中の区間だけ表示する。</summary>
+		public string HyokaSpeed => line.TotalNumberTrips(false) == 0 ? "評価速度　運行なし" : $"評価速度　{line.CalcHyokaSpeed()}km/h";
+		/// <summary>評価速度の目標に対する状態。行の幅に収める短い文。目標がない・対象外なら空。</summary>
+		public string SpeedGoal => gameInfo.EvaluateLineSpeedGoal(line) is not { } status ? "" : status.State switch
+		{
+			LineSpeedGoalState.Met => $"目標{status.GoalSpeed}km/h：到達",
+			LineSpeedGoalState.NotOperating => $"目標{status.GoalSpeed}km/h：未営業",
+			LineSpeedGoalState.NoService => $"目標{status.GoalSpeed}km/h：運行なし",
+			LineSpeedGoalState.TooSlow => $"目標{status.GoalSpeed}km/h：あと{status.GoalSpeed - status.EvaluationSpeed}km/h",
+			_ => throw new System.ArgumentOutOfRangeException(nameof(status))
+		};
+		public Visibility SpeedGoalVisibility => SpeedGoal.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 		public string Kamotu => $"貨物運行数　{line.kamotsuNumLastWeek}本/日";
 		public string Genkai => $"限界本数　{line.GenkaiHonsuuUnderCurrent(gameInfo.genkaikyoyo)}本/日";
 		public string Joshasuu => $"乗車数　{((line.passengersLastWeek == 0) ? 0 : line.passengersLastWeek * 100)}人";

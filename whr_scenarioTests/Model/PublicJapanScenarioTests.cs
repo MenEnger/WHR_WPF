@@ -85,9 +85,11 @@ namespace whr_wpf.Model.Tests
         {
             var game = Start(Postwar);
             Assert.AreEqual(210, game.genkaiDenki);
+            CollectionAssert.AreEqual(BackboneLines(game).OrderBy(game.lines.IndexOf).ToArray(), game.UnmetLineSpeedGoalLines().ToArray(), "開始時は全区間が未達");
             var fast = DevelopFastTrain(game, 210);
             var last = Section(game, "東京", "横浜");
             RebuildBackbone(game, fast, 200, except: last);
+            CollectionAssert.AreEqual(new[] { last }, game.UnmetLineSpeedGoalLines().ToArray());
 
             Assert.IsFalse(game.NextWeek().OfType<GoalsAchievedEvent>().Any());
             Assert.AreEqual(1985, game.MYear);
@@ -99,6 +101,8 @@ namespace whr_wpf.Model.Tests
             var through = game.diagrams.Single(diagram => diagram.Name == "太平洋連絡急行");
             through.ApplyServiceSetting(through.PreviewServiceSetting(slow, 2, game), game);
             Assert.IsTrue(Section(game, "東京", "横浜").CalcHyokaSpeed() < 150);
+            Assert.AreEqual(LineSpeedGoalState.TooSlow, game.EvaluateLineSpeedGoal(Section(game, "東京", "横浜"))!.State);
+            Assert.IsTrue(Section(game, "東京", "横浜").EvaluationSpeedComponents().Single(component => component.ThroughName == "太平洋連絡急行").Speed < 150, "遅い直通列車が内訳に出る");
             Assert.IsFalse(game.NextWeek().OfType<GoalsAchievedEvent>().Any());
 
             through.ApplyServiceSetting(through.PreviewServiceSetting(fast, 2, game), game);
@@ -108,8 +112,11 @@ namespace whr_wpf.Model.Tests
             var northEnd = Section(game, "盛岡", "青森");
             northEnd.ApplyServiceSetting(northEnd.PreviewServiceSetting(fast, 0, game), game);
             Assert.AreEqual(0, northEnd.TotalNumberTrips(false));
+            CollectionAssert.AreEqual(new[] { northEnd }, game.UnmetLineSpeedGoalLines().ToArray());
+            Assert.AreEqual(LineSpeedGoalState.NoService, game.EvaluateLineSpeedGoal(northEnd)!.State);
             Assert.IsFalse(game.NextWeek().OfType<GoalsAchievedEvent>().Any());
             northEnd.ApplyServiceSetting(northEnd.PreviewServiceSetting(fast, 2, game), game);
+            Assert.AreEqual(0, game.UnmetLineSpeedGoalLines().Count);
             var achieved = game.NextWeek().OfType<GoalsAchievedEvent>().Single();
             Assert.AreEqual((1985, 1955 + 420), (achieved.PreviousDeadline, achieved.FreeModeDeadline));
         }

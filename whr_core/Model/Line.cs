@@ -1322,18 +1322,27 @@ namespace whr_wpf.Model
 		public int CalcHyokaSpeed()
 		{
 			// 投入編成のある路線運行・系統運行の平均。本数による重み付けはしない。
+			var components = EvaluationSpeedComponents();
+			return components.Count == 0 ? 0 : (int)(components.Sum(component => (long)component.Speed) / components.Count);
+		}
 
-			if (!IsExist || diagram == DiagramType.None) { return 0; }
-			var speeds = new List<int>();
+		/// <summary>
+		/// 評価速度（hyoka）の計算に入る運行ごとの平均速度。直接便、区間を通る直通系統の順に並べる。
+		/// 未営業かダイヤ設定なしなら空。
+		/// </summary>
+		public IReadOnlyList<EvaluationSpeedComponent> EvaluationSpeedComponents()
+		{
+			var components = new List<EvaluationSpeedComponent>();
+			if (!IsExist || diagram == DiagramType.None) { return components; }
 			if (useCompositionNum > 0 && useComposition != null)
 			{
-				speeds.Add(CalcAverageSpeed(useComposition, diagram));
+				components.Add(new EvaluationSpeedComponent(null, CalcAverageSpeed(useComposition, diagram)));
 			}
 			foreach (var keito in belongingKeitoDiagrams.Where(keito => keito.useCompositionNum > 0 && keito.useComposition != null))
 			{
-				speeds.Add(CalcAverageSpeed(keito.useComposition, diagram));
+				components.Add(new EvaluationSpeedComponent(keito.Name, CalcAverageSpeed(keito.useComposition, diagram)));
 			}
-			return speeds.Count == 0 ? 0 : (int)(speeds.Sum(speed => (long)speed) / speeds.Count);
+			return components;
 		}
 
 		/// <summary>
